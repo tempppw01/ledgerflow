@@ -3,6 +3,12 @@
 > 这份文件由 `node scripts/generate-changelog.mjs` 从 `release-notes/` 生成,**不要手改**。
 > 每条右侧链接指向该版本的完整说明。
 
+## 0.53.x
+
+| 版本 | 说明 |
+| --- | --- |
+| [v0.53.0](release-notes/RELEASE_NOTES_v0.53.0.md) | 没登录也能用了:演示模式,录入的数据一个字节都不进数据库 |
+
 ## 0.52.x
 
 | 版本 | 说明 |

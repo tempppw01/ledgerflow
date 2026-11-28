@@ -34,6 +34,12 @@ export const RELEASE_HISTORY_LIMIT = 10;
 // prettier-ignore
 export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
   {
+    version: '0.53.0',
+    publishedOn: '2026-11-29',
+    title: '没登录也能用了:演示模式,录入的数据一个字节都不进数据库',
+    summary: '以前没登录只有一个登录框 —— 想先看看这个账本长什么样,只能先注册一个账号。现在点「先不登录,进入演示模式」,记一笔、看图表、看分析,整套都能走完;只是这些数据不会写进数据库,也不会在你随后登录的真实账本里出现。'
+  },
+  {
     version: '0.52.4',
     publishedOn: '2026-11-28',
     title: '回收站两处漏网:清空不再绕过账户规则,恢复交易不再留下已删分类的引用',
@@ -86,11 +92,5 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     publishedOn: '2026-11-27',
     title: '修:一批"看着没事、实际坏了"的样式问题',
     summary: '这一轮的主题不是加功能,而是把界面到底有没有按设计渲染出来这件事量一遍。一共 39 个提交,没有一个是靠"读代码觉得不对"改的 —— 每一条都有截图、计算样式或浏览器实测数据支撑。有三条属于用户能直接踩到的问题,先说这三条。'
-  },
-  {
-    version: '0.50.55',
-    publishedOn: '2026-11-25',
-    title: '修:6 处无障碍问题,其中两处是功能坏了,不只是"体验不好"',
-    summary: '这一轮不再修账务逻辑,而是对照 W3C WCAG 2.2 逐条实测"这个界面到底能不能用"。一共修了 6 项,但真正值得先说清楚的是其中两条 —— 它们不是"少个标签",而是功能对特定用户完全不可用。'
   }
 ];
