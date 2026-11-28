@@ -11,6 +11,7 @@ import {
 import { ThemeSwitcher } from '../../features/theme-switcher/ThemeSwitcher';
 import { LanguageSwitcher } from '../../features/language-switcher/LanguageSwitcher';
 import { useAuth } from '../../features/auth/ui/authContext';
+import { useDemoMode } from '../../features/auth/ui/demoMode';
 import { useMenuKeyboard } from '../../shared/lib/useMenuKeyboard';
 import { useDialogFocus } from '../../shared/lib/useDialogFocus';
 import { resolvePageTitle, useDocumentTitle } from '../../shared/lib/documentTitle';
@@ -95,6 +96,7 @@ function renderNavIcon(item: { icon: string; iconSrc?: string }, className: stri
 export function AppLayout() {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
+  const { isDemo, exitDemo } = useDemoMode();
   const tFallback = useCallback(
     (key: string, fallback: string) => {
       const translated = t(key);
@@ -139,8 +141,8 @@ export function AppLayout() {
   const accountMenuListRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
 
-  const navSections: Array<{ title: string; items: NavItem[] }> = useMemo(
-    () => [
+  const navSections: Array<{ title: string; items: NavItem[] }> = useMemo(() => {
+    const sections: Array<{ title: string; items: NavItem[] }> = [
       {
         /*
          * 组名不能和组内第一项同名:助手项的名字是**动态**的(getAssistantModeLabel),
@@ -275,12 +277,22 @@ export function AppLayout() {
           }
         ]
       }
-    ],
-    [assistantWorkspaceMode, recycleBinIconUrl, t, tFallback]
-  );
+    ];
 
-  const mobileQuickGroups: Array<{ title: string; items: QuickEntry[] }> = useMemo(
-    () => [
+    /*
+     * 演示模式没有数据库,「备份设置」那一页在演示态只是一句说明,侧栏里留着它
+     * 只会让人点进去发现是空的。入口藏掉,说明交给常驻角标和那个页面本身。
+     */
+    return isDemo
+      ? sections.map((section) => ({
+          ...section,
+          items: section.items.filter((item) => item.to !== '/database-settings')
+        }))
+      : sections;
+  }, [assistantWorkspaceMode, isDemo, recycleBinIconUrl, t, tFallback]);
+
+  const mobileQuickGroups: Array<{ title: string; items: QuickEntry[] }> = useMemo(() => {
+    const groups: Array<{ title: string; items: QuickEntry[] }> = [
       {
         title: tFallback('nav.commonFeatures', '常用功能'),
         items: [
@@ -400,9 +412,15 @@ export function AppLayout() {
           }
         ]
       }
-    ],
-    [assistantWorkspaceMode, recycleBinIconUrl, t, tFallback]
-  );
+    ];
+
+    return isDemo
+      ? groups.map((group) => ({
+          ...group,
+          items: group.items.filter((item) => item.to !== '/database-settings')
+        }))
+      : groups;
+  }, [assistantWorkspaceMode, isDemo, recycleBinIconUrl, t, tFallback]);
 
   const isAssistantWorkspace = location.pathname.startsWith('/assistant');
 
@@ -655,7 +673,7 @@ export function AppLayout() {
         navigate('/help');
       }
 
-      if (event.key === 'D' || event.key === 'd') {
+      if (!isDemo && (event.key === 'D' || event.key === 'd')) {
         event.preventDefault();
         navigate('/database-settings');
       }
@@ -668,7 +686,7 @@ export function AppLayout() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navigate]);
+  }, [isDemo, navigate]);
 
   useEffect(() => {
     if (mobileNavOpen || settingsOverlayOpen) {
@@ -1002,8 +1020,11 @@ export function AppLayout() {
                 <span className="topbar-account-avatar" aria-hidden="true">
                   <img src={DEFAULT_ANIME_AVATAR_URL} alt="" />
                 </span>
-                <span className="topbar-account-name" title={user.email}>
-                  {user.displayName}
+                <span
+                  className="topbar-account-name"
+                  title={isDemo ? tf('demo.label', '演示模式') : user.email}
+                >
+                  {isDemo ? tf('demo.label', '演示模式') : user.displayName}
                 </span>
                 <img
                   className={`topbar-account-chevron ${accountMenuOpen ? 'is-open' : ''}`.trim()}
@@ -1026,52 +1047,75 @@ export function AppLayout() {
                     </span>
                     <div className="topbar-account-menu-identity">
                       <small>{tFallback('layout.currentAccount', '当前账号')}</small>
-                      <strong>{user.displayName}</strong>
-                      <span>{user.email}</span>
+                      <strong>{isDemo ? tf('demo.label', '演示模式') : user.displayName}</strong>
+                      <span>
+                        {isDemo ? tf('demo.notSignedIn', '未登录 · 数据仅在本页有效') : user.email}
+                      </span>
                     </div>
                   </div>
                   <div className="topbar-account-menu-divider" />
-                  <button
-                    type="button"
-                    className="topbar-account-menu-item"
-                    role="menuitem"
-                    onClick={openSettingsOverlay}
-                  >
-                    <span className="topbar-account-menu-item-icon" aria-hidden="true">
-                      <img src={SETTINGS_ICON_URL} alt="" />
-                    </span>
-                    <span className="topbar-account-menu-item-copy">
-                      <strong>{tFallback('layout.accountSettings', '账号设置')}</strong>
-                      <small>{tFallback('layout.accountSettingsHint', '个人资料与账户安全')}</small>
-                    </span>
-                    <img
-                      className="topbar-account-menu-item-chevron"
-                      src={CHEVRON_DOWN_ICON_URL}
-                      alt=""
-                      aria-hidden="true"
-                    />
-                  </button>
-                  <div className="topbar-account-menu-divider is-compact" />
-                  <button
-                    type="button"
-                    className="topbar-account-menu-item is-danger"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      void logout();
-                    }}
-                  >
-                    <span className="topbar-account-menu-symbol" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" focusable="false">
-                        <path d="M10 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-2" />
-                        <path d="M3 12h11" />
-                        <path d="m7 8-4 4 4 4" />
-                      </svg>
-                    </span>
-                    <span className="topbar-account-menu-item-copy">
-                      <strong>{tFallback('layout.logout', '退出登录')}</strong>
-                    </span>
-                  </button>
+                  {!isDemo ? (
+                    <>
+                      <button
+                        type="button"
+                        className="topbar-account-menu-item"
+                        role="menuitem"
+                        onClick={openSettingsOverlay}
+                      >
+                        <span className="topbar-account-menu-item-icon" aria-hidden="true">
+                          <img src={SETTINGS_ICON_URL} alt="" />
+                        </span>
+                        <span className="topbar-account-menu-item-copy">
+                          <strong>{tFallback('layout.accountSettings', '账号设置')}</strong>
+                          <small>
+                            {tFallback('layout.accountSettingsHint', '个人资料与账户安全')}
+                          </small>
+                        </span>
+                        <img
+                          className="topbar-account-menu-item-chevron"
+                          src={CHEVRON_DOWN_ICON_URL}
+                          alt=""
+                          aria-hidden="true"
+                        />
+                      </button>
+                      <div className="topbar-account-menu-divider is-compact" />
+                      <button
+                        type="button"
+                        className="topbar-account-menu-item is-danger"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          void logout();
+                        }}
+                      >
+                        <span className="topbar-account-menu-symbol" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" focusable="false">
+                            <path d="M10 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-2" />
+                            <path d="M3 12h11" />
+                            <path d="m7 8-4 4 4 4" />
+                          </svg>
+                        </span>
+                        <span className="topbar-account-menu-item-copy">
+                          <strong>{tFallback('layout.logout', '退出登录')}</strong>
+                        </span>
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="topbar-account-menu-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        exitDemo();
+                      }}
+                    >
+                      <span className="topbar-account-menu-item-copy">
+                        <strong>{tf('demo.signIn', '登录以使用你的账本')}</strong>
+                        <small>{tf('demo.signInHint', '演示数据不会带入账号')}</small>
+                      </span>
+                    </button>
+                  )}
                 </div>
               ) : null}
             </div>
@@ -1132,7 +1176,9 @@ export function AppLayout() {
                   aria-hidden="true"
                 />
                 <div>
-                  <p className="mobile-nav-name">{user.displayName}</p>
+                  <p className="mobile-nav-name">
+                    {isDemo ? tf('demo.label', '演示模式') : user.displayName}
+                  </p>
                   <p className="mobile-nav-subtitle">
                     {tf('layout.drawerSubtitle', '{{today}} · 让今天的账目保持清晰')
                       .split('{{today}}')

@@ -1,13 +1,14 @@
 import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { DatabaseInitializationGate } from '../../features/database-provider/ui/DatabaseInitializationGate';
+import { DemoModeProvider } from '../../features/auth/ui/DemoModeProvider';
 import { AppLayout } from '../../widgets/layout/AppLayout';
 import { NotFoundPage, RouteErrorPage } from './RouteErrorPage';
+import { DatabaseSettingsRoute } from './DatabaseSettingsRoute';
 import {
   AboutPage,
   AssistantPage,
   BalanceChangesPage,
   CategoriesAccountsPage,
-  DatabaseSettingsPage,
   ExchangePage,
   FinancePage,
   FinancialAnalysisPage,
@@ -30,9 +31,16 @@ export const router = createBrowserRouter([
     path: '/',
     errorElement: <RouteErrorPage />,
     element: (
-      <DatabaseInitializationGate>
-        <AppLayout />
-      </DatabaseInitializationGate>
+      /*
+       * DemoModeProvider 放在最外层:未登录时的演示模式要能**绕过数据库那一整层**,
+       * 所以「是不是演示态」这件事必须比 DatabaseInitializationGate 更早存在,
+       * 后者才能在演示态直接放行(见它的 isDemo 分支)。
+       */
+      <DemoModeProvider>
+        <DatabaseInitializationGate>
+          <AppLayout />
+        </DatabaseInitializationGate>
+      </DemoModeProvider>
     ),
     children: [
       { index: true, element: <HomeRoute /> },
@@ -46,7 +54,7 @@ export const router = createBrowserRouter([
       { path: 'settings', element: <SettingsPage /> },
       { path: 'about', element: <AboutPage /> },
       { path: 'assistant', element: <AssistantPage /> },
-      { path: 'database-settings', element: <DatabaseSettingsPage /> },
+      { path: 'database-settings', element: <DatabaseSettingsRoute /> },
       { path: 'exchange', element: <ExchangePage /> },
       { path: 'finance', element: <FinancePage /> },
       { path: 'investments', element: <InvestmentsPage /> },

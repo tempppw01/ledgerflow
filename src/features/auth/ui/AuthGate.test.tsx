@@ -2,6 +2,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthGate } from './AuthGate';
+import { useAuth } from './authContext';
+import { DemoModeProvider } from './DemoModeProvider';
 
 const mocks = vi.hoisted(() => ({
   getAuthStatus: vi.fn(),
@@ -42,9 +44,11 @@ describe('AuthGate', () => {
     });
 
     render(
-      <AuthGate>
-        <div>账本内容</div>
-      </AuthGate>
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
     );
 
     expect(await screen.findByRole('heading', { name: '创建第一个账号' })).toBeInTheDocument();
@@ -60,9 +64,11 @@ describe('AuthGate', () => {
     });
 
     render(
-      <AuthGate>
-        <div>账本内容</div>
-      </AuthGate>
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
     );
 
     expect(await screen.findByText('账本内容')).toBeInTheDocument();
@@ -73,9 +79,11 @@ describe('AuthGate', () => {
     mocks.getAuthStatus.mockReturnValue(new Promise(() => undefined));
 
     render(
-      <AuthGate>
-        <div>账本内容</div>
-      </AuthGate>
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
     );
 
     expect(screen.queryByText('账本内容')).not.toBeInTheDocument();
@@ -87,9 +95,11 @@ describe('AuthGate', () => {
     mocks.getAuthStatus.mockRejectedValue(new Error('network unavailable'));
 
     render(
-      <AuthGate>
-        <div>账本内容</div>
-      </AuthGate>
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
     );
 
     expect(screen.queryByText('账本内容')).not.toBeInTheDocument();
@@ -104,13 +114,16 @@ describe('AuthGate', () => {
       registrationOpen: false,
       user: null
     });
+    localStorage.setItem('ledgerflow-prefer-login', '1');
     mocks.loginAccount.mockResolvedValue({ ok: true, user });
     const actor = userEvent.setup();
 
     render(
-      <AuthGate>
-        <div>账本内容</div>
-      </AuthGate>
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
     );
     await screen.findByRole('heading', { name: '登录 LedgerFlow' });
     await actor.type(screen.getByLabelText('邮箱'), 'owner@example.com');
@@ -131,6 +144,7 @@ describe('AuthGate', () => {
       registrationOpen: false,
       user: null
     });
+    localStorage.setItem('ledgerflow-prefer-login', '1');
     mocks.requestAccountPasswordReset.mockResolvedValue({
       ok: true,
       message: '如果该邮箱已注册,密码重置邮件将在几分钟内送达。'
@@ -138,9 +152,11 @@ describe('AuthGate', () => {
     const actor = userEvent.setup();
 
     render(
-      <AuthGate>
-        <div>账本内容</div>
-      </AuthGate>
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
     );
     await screen.findByRole('heading', { name: '登录 LedgerFlow' });
     await actor.click(screen.getByRole('button', { name: '忘记密码?' }));
@@ -169,9 +185,11 @@ describe('AuthGate', () => {
     const actor = userEvent.setup();
 
     render(
-      <AuthGate>
-        <div>账本内容</div>
-      </AuthGate>
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
     );
     expect(await screen.findByRole('heading', { name: '设置新密码' })).toBeInTheDocument();
 
@@ -187,7 +205,7 @@ describe('AuthGate', () => {
     expect(screen.getByText('密码已重置\uFF0C请使用新密码登录。')).toBeInTheDocument();
     expect(window.location.search).toBe('');
   });
-/*
+  /*
    * 账号错误**大多是表单级**的:describeAuthError 那些是凭据不对/网络不通/服务不可用 ——
    * 分不清是邮箱还是密码错,挂到某个字段上反而是错的。
    * 唯一字段级的是「两次新密码不一致」,它明确指向确认密码框。
@@ -204,9 +222,11 @@ describe('AuthGate', () => {
     const actor = userEvent.setup();
 
     render(
-      <AuthGate>
-        <div>账本内容</div>
-      </AuthGate>
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
     );
     expect(await screen.findByRole('heading', { name: '设置新密码' })).toBeInTheDocument();
 
@@ -223,3 +243,146 @@ describe('AuthGate', () => {
   });
 });
 
+/*
+ * 演示模式:未登录也能用应用,但**一次都不碰数据库**。
+ *
+ * 这里钉住的是「谁能进去、进去之后会看到什么、以及怎么回到真账号」这三件事;
+ * 「演示数据一个字节都不上传」由 SqlDataSyncGate.test.tsx 的演示用例钉住,
+ * 「演示态不请求数据库」由 DatabaseInitializationGate.test.tsx 钉住。
+ */
+function demoProbe() {
+  return function Probe() {
+    const { user } = useAuth();
+    return <div>账本身份:{user.ledgerUserId}</div>;
+  };
+}
+
+describe('AuthGate 的演示模式', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('未登录、且这台实例已经有账号时,自动进演示模式', async () => {
+    mocks.getAuthStatus.mockResolvedValue({
+      ok: true,
+      authenticated: false,
+      registrationOpen: false,
+      user: null
+    });
+    const Probe = demoProbe();
+
+    render(
+      <DemoModeProvider>
+        <AuthGate>
+          <Probe />
+        </AuthGate>
+      </DemoModeProvider>
+    );
+
+    expect(await screen.findByText('账本身份:demo-local')).toBeInTheDocument();
+    // 演示数据不写库、刷新即丢 —— 这句话必须在界面上,不能只写在代码注释里
+    expect(screen.getByText(/数据不会写入数据库/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '登录 LedgerFlow' })).not.toBeInTheDocument();
+  });
+
+  it('首次运行(一个账号都没有)不自动进演示,而是请用户创建第一个账号', async () => {
+    mocks.getAuthStatus.mockResolvedValue({
+      ok: true,
+      authenticated: false,
+      registrationOpen: true,
+      user: null
+    });
+
+    render(
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
+    );
+
+    expect(await screen.findByRole('heading', { name: '创建第一个账号' })).toBeInTheDocument();
+    expect(screen.queryByText('账本内容')).not.toBeInTheDocument();
+    // 但入口仍然在:不想注册的人可以直接试
+    expect(screen.getByRole('button', { name: '先不登录,进入演示模式' })).toBeInTheDocument();
+  });
+
+  it('在登录卡上点演示入口就能进去,再从角标回到登录卡', async () => {
+    mocks.getAuthStatus.mockResolvedValue({
+      ok: true,
+      authenticated: false,
+      registrationOpen: true,
+      user: null
+    });
+    const actor = userEvent.setup();
+
+    render(
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
+    );
+    await screen.findByRole('heading', { name: '创建第一个账号' });
+
+    await actor.click(screen.getByRole('button', { name: '先不登录,进入演示模式' }));
+    expect(await screen.findByText('账本内容')).toBeInTheDocument();
+
+    await actor.click(screen.getByRole('button', { name: '登录以使用你的账本' }));
+    expect(await screen.findByRole('heading', { name: '创建第一个账号' })).toBeInTheDocument();
+    expect(screen.queryByText('账本内容')).not.toBeInTheDocument();
+  });
+
+  it('退出演示之后不会又被自动带回演示', async () => {
+    mocks.getAuthStatus.mockResolvedValue({
+      ok: true,
+      authenticated: false,
+      registrationOpen: false,
+      user: null
+    });
+    const actor = userEvent.setup();
+
+    const { container } = render(
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
+    );
+
+    // 第一次是自动进去的
+    expect(await screen.findByText('账本内容')).toBeInTheDocument();
+    await actor.click(screen.getByRole('button', { name: '登录以使用你的账本' }));
+
+    expect(await screen.findByRole('heading', { name: '登录 LedgerFlow' })).toBeInTheDocument();
+    expect(container.textContent).not.toContain('账本内容');
+    // 用户表达过「我要用真账号」,这条标记必须落下来
+    expect(localStorage.getItem('ledgerflow-prefer-login')).toBe('1');
+  });
+
+  it('演示态不因为挂载而再问一次账号服务', async () => {
+    mocks.getAuthStatus.mockResolvedValue({
+      ok: true,
+      authenticated: false,
+      registrationOpen: false,
+      user: null
+    });
+
+    render(
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
+    );
+    await screen.findByText('账本内容');
+
+    // 自动进演示只发生一次;演示期间不该再有账号请求
+    await waitFor(() => expect(mocks.getAuthStatus).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mocks.getAuthStatus).toHaveBeenCalledTimes(1);
+  });
+});

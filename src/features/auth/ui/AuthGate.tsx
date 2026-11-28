@@ -23,6 +23,7 @@ const AUTH_ERROR_ID = 'auth-error';
 import { useTFallback } from '../../../shared/lib/useTFallback';
 import { PasswordInput } from '../../../shared/ui/PasswordInput';
 import { AuthContext } from './authContext';
+import { DEMO_USER, rememberLoginPreference, useDemoMode } from './demoMode';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
 
@@ -47,6 +48,7 @@ function clearPasswordResetTokenFromUrl() {
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const tf = useTFallback();
+  const { isDemo, autoEnterDemo, enterDemo, exitDemo } = useDemoMode();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [resetToken, setResetToken] = useState(readPasswordResetToken);
@@ -70,6 +72,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
       const status = await getAuthStatus();
       setUser(status.user);
       setRegistrationOpen(status.registrationOpen);
+      /*
+       * 未登录,而且这台实例**已经有账号**(registrationOpen 为假 =
+       * 服务端口径的 mode open,或 first-user 但账号数已不为 0)→ 自动进演示模式。
+       *
+       * 首次运行(一个账号都还没有)刻意**不**自动进演示:那时卡片上的
+       * 「创建第一个账号」才是这台实例唯一该做的事,把它藏到演示后面是错的。
+       */
+      if (!status.user && !status.registrationOpen && !resetToken) {
+        autoEnterDemo();
+      }
       setMode((current) =>
         current === 'forgot' || current === 'reset'
           ? current
@@ -84,11 +96,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [tf]);
+  }, [autoEnterDemo, resetToken, tf]);
 
   useEffect(() => {
+    // 演示态不请求账号服务:演示模式要能在「账号服务连不上」时照常可用。
+    if (isDemo) return;
     void loadStatus();
-  }, [loadStatus]);
+  }, [isDemo, loadStatus]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -116,6 +130,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
       if (mode === 'reset') {
         await resetAccountPassword({ token: resetToken, newPassword: password });
+        try {
+          window.localStorage.setItem('ledgerflow-prefer-login', '1');
+        } catch {
+          // The password reset has succeeded; continue even if browser storage is unavailable.
+        }
         clearPasswordResetTokenFromUrl();
         setUser(null);
         setResetToken('');
@@ -158,6 +177,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     try {
       await logoutAccount();
     } finally {
+      /*
+       * 「退出登录」也算用户表达过要用真账号:不记这个标记的话,退出后刷新页面会
+       * 被自动带进演示模式 —— 用户刚刚明确要求离开账本,回来却看到另一个界面,
+       * 那不是他要的。新访客(从没登录过、也从没退过)才会自动进演示。
+       */
+      rememberLoginPreference();
       setUser(null);
       setMode('login');
       setResetToken('');
@@ -178,6 +203,26 @@ export function AuthGate({ children }: { children: ReactNode }) {
   );
 
   const showingReset = mode === 'reset' && Boolean(resetToken);
+
+  /*
+   * 演示态的 context:useAuth() 的四个调用方(顶栏账号菜单、设置页、两处记账草稿)都要拿到 user。
+   * 这里给的是 DEMO_USER 这个空壳 —— 它的 ledgerUserId 是 demo-local,草稿因此按演示身份分键,
+   * 不会和任何真实账号的草稿混在一起;界面上凡是会显示账号信息的地方都换成了 demo.* 的文案。
+   */
+  const demoContextValue = useMemo(
+    () => ({
+      user: DEMO_USER,
+      logout: async () => {
+        exitDemo();
+      },
+      updateProfile: async () => DEMO_USER
+    }),
+    [exitDemo]
+  );
+
+  if (isDemo) {
+    return <AuthContext.Provider value={demoContextValue}>{children}</AuthContext.Provider>;
+  }
 
   if (loading && !showingReset) {
     return (
@@ -380,6 +425,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
             {tf('auth.registrationClosed', '当前实例未开放自助注册，请使用已有账号登录。')}
           </p>
         )}
+
+        {mode === 'login' || mode === 'register' ? (
+          <>
+            <button type="button" className="auth-mode-button" onClick={enterDemo}>
+              {tf('auth.enterDemo', '先不登录,进入演示模式')}
+            </button>
+            <p className="auth-registration-note">
+              {tf('auth.enterDemoHint', '演示模式不写入数据库,数据只留在当前页面。')}
+            </p>
+          </>
+        ) : null}
+
+        {error && (mode === 'login' || mode === 'register') ? (
+          <button type="button" className="auth-retry-button" onClick={() => void loadStatus()}>
+            {tf('auth.retry', '重新检查账号服务')}
+          </button>
+        ) : null}
 
         {error && (mode === 'login' || mode === 'register') ? (
           <button type="button" className="auth-retry-button" onClick={() => void loadStatus()}>

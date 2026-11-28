@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { fetchEmbeddings } from '../../features/assistant/api/openaiEmbeddingClient';
 import { fetchAiModels, sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import { useAuth } from '../../features/auth/ui/authContext';
+import { useDemoMode } from '../../features/auth/ui/demoMode';
 import {
   changeAccountPassword,
   verifyAccountPassword,
@@ -271,6 +272,7 @@ export function SettingsPage({
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user, updateProfile } = useAuth();
+  const { isDemo } = useDemoMode();
   // 偏好里的两项:默认打开页面(仅本地)与本位币(随账本同步)
   const defaultLandingPath = useAppPreferences((state) => state.defaultLandingPath);
   const setDefaultLandingPath = useAppPreferences((state) => state.setDefaultLandingPath);
@@ -314,7 +316,26 @@ export function SettingsPage({
   const setBulkRecategorizeConcurrency = useAiSettings((s) => s.setBulkRecategorizeConcurrency);
 
   const currentLanguage = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'zh';
-  const [activeWorkspace, setActiveWorkspace] = useState<SettingsWorkspace>('account');
+  const [activeWorkspace, setActiveWorkspace] = useState<SettingsWorkspace>(
+    isDemo ? 'preferences' : 'account'
+  );
+
+  /* 演示态不提供账号/数据管理,也不发出那些账号/数据库请求。 */
+  const availableWorkspaces = useMemo(
+    () =>
+      isDemo
+        ? SETTINGS_WORKSPACES.filter(
+            (workspace) => workspace.value !== 'account' && workspace.value !== 'data'
+          )
+        : SETTINGS_WORKSPACES,
+    [isDemo]
+  );
+
+  useEffect(() => {
+    if (isDemo && (activeWorkspace === 'account' || activeWorkspace === 'data')) {
+      setActiveWorkspace('preferences');
+    }
+  }, [activeWorkspace, isDemo]);
   const [toastVisible, setToastVisible] = useState(false);
   const [displayName, setDisplayName] = useState(user.displayName);
   const [profileStatus, setProfileStatus] = useState<StatusMessage>(null);
@@ -445,8 +466,9 @@ export function SettingsPage({
   }, []);
 
   useEffect(() => {
+    if (isDemo) return;
     void loadAccountSessions();
-  }, [loadAccountSessions, user.id]);
+  }, [isDemo, loadAccountSessions, user.id]);
 
   const loadDataStatus = useCallback(async () => {
     try {
@@ -463,9 +485,9 @@ export function SettingsPage({
   }, []);
 
   useEffect(() => {
-    if (activeWorkspace !== 'data') return;
+    if (isDemo || activeWorkspace !== 'data') return;
     void loadDataStatus();
-  }, [activeWorkspace, loadDataStatus]);
+  }, [activeWorkspace, isDemo, loadDataStatus]);
 
   const handleResetDatabase = async () => {
     if (resetting) return;
@@ -821,7 +843,7 @@ export function SettingsPage({
         </div>
 
         <nav className="settings-console-tabs" aria-label={t('settings.tabsAria')} role="tablist">
-          {SETTINGS_WORKSPACES.map((workspace) => (
+          {availableWorkspaces.map((workspace) => (
             <button
               key={workspace.value}
               type="button"
@@ -883,7 +905,11 @@ export function SettingsPage({
                       }
                       onClick={() => setAccentTheme(accent)}
                     >
-                      <span className="settings-accent-swatch" data-accent-swatch={accent} aria-hidden="true" />
+                      <span
+                        className="settings-accent-swatch"
+                        data-accent-swatch={accent}
+                        aria-hidden="true"
+                      />
                       {t('settings.preferences.accent.' + accent)}
                     </button>
                   ))}
@@ -895,7 +921,9 @@ export function SettingsPage({
                 <span>{t('settings.preferences.currencyLabel')}</span>
                 <select
                   value={baseCurrency}
-                  onChange={(event) => handleBaseCurrencyChange(event.target.value as LedgerBaseCurrency)}
+                  onChange={(event) =>
+                    handleBaseCurrencyChange(event.target.value as LedgerBaseCurrency)
+                  }
                   aria-label={t('settings.preferences.currencyLabel')}
                 >
                   {LEDGER_BASE_CURRENCIES.map((code) => (

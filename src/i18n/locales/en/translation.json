@@ -77,7 +77,20 @@
     "resetEmailSent": "If that email is registered, a password reset email will arrive within a few minutes.",
     "resetSucceeded": "Your password has been reset. Sign in with the new one.",
     "networkUnreachable": "Cannot reach the account service. Check your network and try again.",
-    "serviceUnavailable": "The account service is temporarily unavailable. Please try again later."
+    "serviceUnavailable": "The account service is temporarily unavailable. Please try again later.",
+    "enterDemo": "Continue without signing in",
+    "enterDemoHint": "Demo mode never writes to the database. Data stays on this page only."
+  },
+  "demo": {
+    "label": "Demo mode",
+    "badge": "Demo mode: data is never written to the database and is cleared on refresh or sign-in.",
+    "signIn": "Sign in to use your ledger",
+    "signInHint": "Demo data will not be transferred to your account",
+    "notSignedIn": "Not signed in · data stays on this page",
+    "fromSetupHint": "You can explore the ledger before initializing a database. Demo mode never writes to any database.",
+    "enterFromSetup": "Enter demo mode",
+    "databaseTitle": "No database in demo mode",
+    "databaseBody": "Export, import, backup, and restore all require a database and are unavailable in demo mode. Sign in to use them."
   },
   "databaseSetup": {
     "initializationTitle": "Initialize data storage",

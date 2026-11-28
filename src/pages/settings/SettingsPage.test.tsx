@@ -13,6 +13,8 @@ const apiMocks = vi.hoisted(() => ({
   getRelationalDataStatus: vi.fn()
 }));
 
+const settingsDemoState = vi.hoisted(() => ({ isDemo: false }));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
@@ -39,6 +41,13 @@ vi.mock('../../shared/api/authClient', () => ({
   revokeOtherAccountSessions: vi.fn()
 }));
 
+vi.mock('../../features/auth/ui/demoMode', async () => {
+  const actual = await vi.importActual<typeof import('../../features/auth/ui/demoMode')>(
+    '../../features/auth/ui/demoMode'
+  );
+  return { ...actual, useDemoMode: () => ({ ...settingsDemoState }) };
+});
+
 vi.mock('../../shared/api/relationalDataClient', () => ({
   getRelationalDataStatus: apiMocks.getRelationalDataStatus,
   resetRelationalData: apiMocks.resetRelationalData
@@ -50,6 +59,7 @@ describe('SettingsPage data reset', () => {
   });
 
   beforeEach(() => {
+    settingsDemoState.isDemo = false;
     window.localStorage.clear();
     apiMocks.getAccountSessions.mockReset().mockResolvedValue({ sessions: [] });
     apiMocks.getRelationalDataStatus.mockReset().mockResolvedValue({
@@ -105,5 +115,56 @@ describe('SettingsPage data reset', () => {
     expect(memoriesClear).toHaveBeenCalledTimes(1);
     expect(budgetClear).toHaveBeenCalledTimes(1);
     expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+});
+
+/*
+ * 演示模式的设置页:账号栏与数据栏都要消失。
+ *
+ * 为什么必须藏起来而不是"点了报错":这两栏里有 getAccountSessions / getRelationalDataStatus
+ * 两个**自动请求**(挂载即发),以及 resetRelationalData 这条会清库的按钮 ——
+ * 演示模式没有数据库,让它们发出去就是「演示态碰到了数据库」。
+ */
+describe('SettingsPage 在演示模式下藏起账号与数据两栏', () => {
+  beforeEach(() => {
+    settingsDemoState.isDemo = true;
+    apiMocks.getAccountSessions.mockReset().mockResolvedValue({ sessions: [] });
+    apiMocks.getRelationalDataStatus.mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('只留本机与 AI 相关的栏,默认落在偏好栏', () => {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.queryByRole('tab', { name: 'settings.workspaces.account' })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'settings.workspaces.data' })).not.toBeInTheDocument();
+    // 偏好栏是默认落点
+    expect(screen.getByRole('tab', { name: 'settings.workspaces.preferences' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+  });
+
+  it('不因为挂载就请求账号会话或数据库状态', async () => {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    );
+
+    // 给那两个 effect 一个真的跑起来的机会
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(apiMocks.getAccountSessions).not.toHaveBeenCalled();
+    expect(apiMocks.getRelationalDataStatus).not.toHaveBeenCalled();
   });
 });

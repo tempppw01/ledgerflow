@@ -77,7 +77,20 @@
     "resetEmailSent": "如果该邮箱已注册，密码重置邮件将在几分钟内送达。",
     "resetSucceeded": "密码已重置，请使用新密码登录。",
     "networkUnreachable": "连接不上账号服务,请检查网络后重试。",
-    "serviceUnavailable": "账号服务暂时不可用,请稍后再试。"
+    "serviceUnavailable": "账号服务暂时不可用,请稍后再试。",
+    "enterDemo": "先不登录,进入演示模式",
+    "enterDemoHint": "演示模式不写入数据库,数据只留在当前页面。"
+  },
+  "demo": {
+    "label": "演示模式",
+    "badge": "演示模式:数据不会写入数据库,刷新或登录后会清空。",
+    "signIn": "登录以使用你的账本",
+    "signInHint": "演示数据不会带入账号",
+    "notSignedIn": "未登录 · 数据仅在本页有效",
+    "fromSetupHint": "还没初始化数据库也可以先看看这个账本:演示模式不会写入任何数据库。",
+    "enterFromSetup": "进入演示模式",
+    "databaseTitle": "演示模式没有数据库",
+    "databaseBody": "导出、导入、备份与恢复都要读写数据库,演示模式下不可用。登录后就能用。"
   },
   "databaseSetup": {
     "initializationTitle": "初始化数据存储",

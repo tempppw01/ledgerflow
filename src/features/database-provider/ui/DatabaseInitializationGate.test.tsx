@@ -2,8 +2,12 @@ import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseInitializationGate } from './DatabaseInitializationGate';
+import { DemoModeProvider } from '../../auth/ui/DemoModeProvider';
 
-const getDatabaseSetupStatusMock = vi.hoisted(() => vi.fn());
+const { getDatabaseSetupStatusMock, demoState } = vi.hoisted(() => ({
+  getDatabaseSetupStatusMock: vi.fn(),
+  demoState: { isDemo: false }
+}));
 
 vi.mock('../../../shared/api/databaseProviderClient', () => ({
   getDatabaseSetupStatus: () => getDatabaseSetupStatusMock(),
@@ -14,6 +18,12 @@ vi.mock('../../auth/ui/AuthGate', () => ({
   AuthGate: ({ children }: { children: ReactNode }) => children
 }));
 
+vi.mock('../../auth/ui/demoMode', async () => {
+  const actual =
+    await vi.importActual<typeof import('../../auth/ui/demoMode')>('../../auth/ui/demoMode');
+  return { ...actual, useDemoMode: () => ({ ...demoState, enterDemo: vi.fn() }) };
+});
+
 vi.mock('./SqlDataSyncGate', () => ({
   SqlDataSyncGate: ({ children }: { children: ReactNode }) => children
 }));
@@ -21,8 +31,25 @@ vi.mock('./SqlDataSyncGate', () => ({
 describe('DatabaseInitializationGate', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    demoState.isDemo = false;
     localStorage.clear();
     sessionStorage.clear();
+  });
+
+  it('demo mode bypasses database status checks and initialization', async () => {
+    demoState.isDemo = true;
+
+    render(
+      <DemoModeProvider>
+        <DatabaseInitializationGate>
+          <div>应用内容</div>
+        </DatabaseInitializationGate>
+      </DemoModeProvider>
+    );
+
+    expect(await screen.findByText('应用内容')).toBeInTheDocument();
+    expect(getDatabaseSetupStatusMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('heading', { name: '初始化数据存储' })).not.toBeInTheDocument();
   });
 
   it('blocks the application until a database provider is initialized', async () => {

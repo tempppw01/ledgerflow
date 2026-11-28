@@ -5,20 +5,15 @@ import {
   importRelationalData
 } from '../../../shared/api/relationalDataClient';
 import { useAppPreferences } from '../../../shared/store/useAppPreferences';
-import {
-  LEDGER_BASE_CURRENCIES,
-  type LedgerBaseCurrency
-} from '../../../shared/lib/format';
+import { LEDGER_BASE_CURRENCIES, type LedgerBaseCurrency } from '../../../shared/lib/format';
 import { type FinanceDataSnapshot, useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { useGlobalMemoryStore } from '../../../shared/store/useGlobalMemoryStore';
 import { useSmartBudgetStore } from '../../../shared/store/useSmartBudgetStore';
 import { clearScopedBrowserData } from '../model/deploymentScope';
 import { useTFallback } from '../../../shared/lib/useTFallback';
+import { useDemoMode } from '../../auth/ui/demoMode';
 import { useUnsyncedChangesGuard } from '../../../shared/hooks/useUnsyncedChangesGuard';
-import {
-  describeDroppedGroups,
-  findDroppedSyncGroups
-} from '../model/syncCountMismatch';
+import { describeDroppedGroups, findDroppedSyncGroups } from '../model/syncCountMismatch';
 
 interface SqlDataSyncGateProps {
   children: ReactNode;
@@ -63,7 +58,9 @@ const LOCAL_ONLY_PREFERENCE_KEYS: ReadonlySet<string> = new Set([
 
 /** 只接受已知币种;其它一律 undefined(调用方据此决定是"保持原值"还是"忽略")。 */
 function normalizeBaseCurrency(value: unknown): LedgerBaseCurrency | undefined {
-  const code = String(value ?? '').trim().toUpperCase();
+  const code = String(value ?? '')
+    .trim()
+    .toUpperCase();
   return (LEDGER_BASE_CURRENCIES as readonly string[]).includes(code)
     ? (code as LedgerBaseCurrency)
     : undefined;
@@ -130,6 +127,12 @@ function hasMeaningfulLocalLedgerData() {
 export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
   const { t } = useTranslation();
   const tf = useTFallback();
+  /*
+   * 演示模式的纵深防御:正常情况下演示态根本不会挂这个组件(见 DatabaseInitializationGate),
+   * 但整份快照的读取与推送都长在这里,所以它自己也要认得演示态 —— 万一以后有人把演示内容
+   * 重新包进来,也不能往数据库写一个字节。
+   */
+  const { isDemo } = useDemoMode();
   const financeHydrated = useFinanceStore((state) => state.hasHydrated);
   const [ready, setReady] = useState(false);
   const [pendingEmptyCloudImport, setPendingEmptyCloudImport] = useState(false);
@@ -157,10 +160,10 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
   const baseRevisionRef = useRef('');
 
   // 有未同步的改动时,离开页面前让浏览器弹确认框(数据只在内存里,关掉就没了)
-  useUnsyncedChangesGuard(hasUnsyncedChanges);
+  useUnsyncedChangesGuard(hasUnsyncedChanges && !isDemo);
 
   useEffect(() => {
-    if (!financeHydrated || initializedRef.current) return;
+    if (isDemo || !financeHydrated || initializedRef.current) return;
     let cancelled = false;
 
     const initialize = async () => {
@@ -173,7 +176,10 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
           bootstrap = await getRelationalBootstrap();
         } catch (reason) {
           if (cancelled) return;
-          const message = reason instanceof Error ? reason.message : tf('dataBackup.sync.sqlLoadFailed', 'SQL 数据库载入失败。');
+          const message =
+            reason instanceof Error
+              ? reason.message
+              : tf('dataBackup.sync.sqlLoadFailed', 'SQL 数据库载入失败。');
           console.warn('[SqlDataSyncGate] Failed to read cloud ledger, pausing sync:', message);
           setError('readFailed');
           return;
@@ -230,8 +236,7 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
           }));
           useSmartBudgetStore.getState().replaceAllData({
             confirmedPlan:
-              preferences.smartBudgetPlan &&
-              typeof preferences.smartBudgetPlan === 'object'
+              preferences.smartBudgetPlan && typeof preferences.smartBudgetPlan === 'object'
                 ? (preferences.smartBudgetPlan as never)
                 : null,
             history: Array.isArray(preferences.smartBudgetHistory)
@@ -249,7 +254,10 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
             await importRelationalData(getPayload());
           } catch (reason) {
             if (cancelled) return;
-            const message = reason instanceof Error ? reason.message : tf('dataBackup.sync.sqlWriteFailed', 'SQL 数据库写入失败。');
+            const message =
+              reason instanceof Error
+                ? reason.message
+                : tf('dataBackup.sync.sqlWriteFailed', 'SQL 数据库写入失败。');
             console.warn(
               '[SqlDataSyncGate] Initial cloud import failed, continuing offline:',
               message
@@ -274,14 +282,17 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
 
     void initialize().catch((reason) => {
       if (cancelled) return;
-      const message = reason instanceof Error ? reason.message : tf('dataBackup.sync.ledgerInitFailed', '账本初始化失败。');
+      const message =
+        reason instanceof Error
+          ? reason.message
+          : tf('dataBackup.sync.ledgerInitFailed', '账本初始化失败。');
       console.warn('[SqlDataSyncGate] Failed to initialize ledger:', message);
       setError('initFailed');
     });
     return () => {
       cancelled = true;
     };
-  }, [financeHydrated, loadAttempt, tf]);
+  }, [financeHydrated, isDemo, loadAttempt, tf]);
 
   const retryInitialLoad = () => {
     initializedRef.current = false;
@@ -303,7 +314,10 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
       setReady(true);
       setNotice(null);
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : tf('dataBackup.sync.sqlWriteFailed', 'SQL 数据库写入失败。');
+      const message =
+        reason instanceof Error
+          ? reason.message
+          : tf('dataBackup.sync.sqlWriteFailed', 'SQL 数据库写入失败。');
       setNotice(
         isLedgerIdConflict(message)
           ? { kind: 'initialConflict' }
@@ -320,7 +334,7 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
   };
 
   useEffect(() => {
-    if (!ready) return;
+    if (isDemo || !ready) return;
     const scheduleSync = (delayMs = 500) => {
       if (pausedRef.current) return;
       dirtyRef.current = true;
@@ -376,7 +390,7 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
                   ? { kind: 'syncConflict' }
                   : message
                     ? { kind: 'syncFailure', detail: message }
-                  : { kind: 'syncRetry' }
+                    : { kind: 'syncRetry' }
             );
           })
           .finally(() => {
@@ -404,7 +418,10 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
      * 后者看着更直接,但如果哪里就地改了数组(引用不变),它会把真改动误判成"没变"而**漏传**;
      * 这里反过来 —— 认不出来就照旧上传,只砍掉能证明是纯本地的那一次。
      */
-    let previousPreferencesState = useAppPreferences.getState() as unknown as Record<string, unknown>;
+    let previousPreferencesState = useAppPreferences.getState() as unknown as Record<
+      string,
+      unknown
+    >;
     const unsubscribePreferences = useAppPreferences.subscribe((state) => {
       const nextState = state as unknown as Record<string, unknown>;
       const changedKeys = Object.keys(nextState).filter(
@@ -426,11 +443,19 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
       unsubscribeSmartBudget();
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     };
-  }, [ready, tf]);
+  }, [isDemo, ready, tf]);
 
   const noticeText = notice
     ? t(`dataSync.${notice.kind}`, 'detail' in notice ? { detail: notice.detail } : undefined)
     : '';
+
+  /*
+   * 演示态:直接放行 children,既不显示载入卡,也不显示「云端账本为空」的导入卡片 ——
+   * 那两条都会把用户引向数据库,而演示模式对数据库一无所知。
+   */
+  if (isDemo) {
+    return <>{children}</>;
+  }
 
   if (pendingEmptyCloudImport) {
     return (
@@ -438,8 +463,13 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
         <div className="auth-card">
           <div className="auth-card-head">
             <div>
-              <h1>{tf('dataBackup.sync.cloudEmptyTitle', "当前部署的云端账本为空")}</h1>
-              <p>{tf('dataBackup.sync.cloudEmptyBody', " 浏览器里还有一份本机账本。只有确认它属于当前部署时才导入\uFF0C否则请使用空白账本。 ")}</p>
+              <h1>{tf('dataBackup.sync.cloudEmptyTitle', '当前部署的云端账本为空')}</h1>
+              <p>
+                {tf(
+                  'dataBackup.sync.cloudEmptyBody',
+                  ' 浏览器里还有一份本机账本。只有确认它属于当前部署时才导入\uFF0C否则请使用空白账本。 '
+                )}
+              </p>
             </div>
           </div>
           <button
@@ -448,14 +478,18 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
             disabled={importingLocalData}
             onClick={() => void importLocalLedgerData()}
           >
-            {importingLocalData ? tf('dataBackup.sync.importing', '正在导入...') : tf('dataBackup.sync.importLocalLedger', '导入本机账本到当前账号')}
+            {importingLocalData
+              ? tf('dataBackup.sync.importing', '正在导入...')
+              : tf('dataBackup.sync.importLocalLedger', '导入本机账本到当前账号')}
           </button>
           <button
             type="button"
             className="auth-mode-button"
             disabled={importingLocalData}
             onClick={useBlankCloudLedger}
-          >{tf('dataBackup.sync.useBlankLedger', " 使用空白账本 ")}</button>
+          >
+            {tf('dataBackup.sync.useBlankLedger', ' 使用空白账本 ')}
+          </button>
         </div>
       </section>
     );

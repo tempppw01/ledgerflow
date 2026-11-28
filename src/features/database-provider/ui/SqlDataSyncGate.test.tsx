@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SqlDataSyncGate } from './SqlDataSyncGate';
 
 const mocks = vi.hoisted(() => {
+  const demoState = { isDemo: false };
   const financeState = {
     transactions: [{ id: 'old-transaction' }] as unknown[],
     categories: [] as unknown[],
@@ -44,12 +45,19 @@ const mocks = vi.hoisted(() => {
     replaceAllData: vi.fn()
   };
 
+  const financeListeners: Array<() => void> = [];
   const useFinanceStore = Object.assign(
     (selector: (state: typeof financeState) => unknown) => selector(financeState),
     {
       getState: () => financeState,
       setState: vi.fn(),
-      subscribe: () => () => undefined
+      subscribe: (listener: () => void) => {
+        financeListeners.push(listener);
+        return () => {
+          const index = financeListeners.indexOf(listener);
+          if (index >= 0) financeListeners.splice(index, 1);
+        };
+      }
     }
   );
   let preferencesListener: ((state: typeof preferencesState) => void) | null = null;
@@ -92,6 +100,7 @@ const mocks = vi.hoisted(() => {
   );
 
   return {
+    demoState,
     financeState,
     preferencesState,
     memoryState,
@@ -106,10 +115,20 @@ const mocks = vi.hoisted(() => {
       currentPreferencesState = { ...preferencesState };
       preferencesListener?.(currentPreferencesState);
     },
+    beforeUnloadListenerCount: 0,
     getRelationalBootstrap: vi.fn(),
+    emitFinanceChange: () => {
+      financeListeners.slice().forEach((listener) => listener());
+    },
     importRelationalData: vi.fn(),
     clearScopedBrowserData: vi.fn()
   };
+});
+
+vi.mock('../../auth/ui/demoMode', async () => {
+  const actual =
+    await vi.importActual<typeof import('../../auth/ui/demoMode')>('../../auth/ui/demoMode');
+  return { ...actual, useDemoMode: () => ({ ...mocks.demoState }) };
 });
 
 vi.mock('../../../shared/api/relationalDataClient', () => ({
@@ -150,6 +169,7 @@ function emptyBootstrap() {
 describe('SqlDataSyncGate initial cloud handling', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.demoState.isDemo = false;
     mocks.financeState.transactions = [{ id: 'old-transaction' }];
     mocks.financeState.hasHydrated = true;
     mocks.memoryState.memories = [];
@@ -233,5 +253,79 @@ describe('SqlDataSyncGate 的同步触发条件', () => {
 
     mocks.emitPreferencesChange({ monthlyIncome: 26000 });
     await waitFor(() => expect(mocks.importRelationalData).toHaveBeenCalledTimes(2));
+  });
+});
+
+/*
+ * 演示模式的纵深防御。演示态本来就不会挂这个组件(见 DatabaseInitializationGate 的 isDemo 分支),
+ * 但整份快照的读取与写入都长在这里,所以它自己也必须认得演示态 ——
+ * 万一以后有人把演示内容重新包进来,下面这些断言就是最后一道闸门。
+ */
+describe('SqlDataSyncGate 在演示模式下不碰数据库', () => {
+  const SETTLE_MS = 700;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.demoState.isDemo = true;
+    mocks.financeState.transactions = [{ id: 'demo-transaction' }];
+    mocks.financeState.hasHydrated = true;
+    mocks.memoryState.memories = [];
+    mocks.preferencesState.monthlyIncome = 0;
+    mocks.getRelationalBootstrap.mockResolvedValue(emptyBootstrap());
+    mocks.importRelationalData.mockResolvedValue({ ok: true });
+  });
+
+  it('直接放行 children,连引导读取都不发', async () => {
+    render(
+      <SqlDataSyncGate>
+        <div>演示内容</div>
+      </SqlDataSyncGate>
+    );
+
+    expect(screen.getByText('演示内容')).toBeInTheDocument();
+    // 载入卡与「云端账本为空」的导入卡都不该出现:它们会把用户引向数据库
+    expect(screen.queryByRole('heading', { name: '正在载入账本' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: '当前部署的云端账本为空' })
+    ).not.toBeInTheDocument();
+
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    expect(mocks.getRelationalBootstrap).not.toHaveBeenCalled();
+    expect(mocks.importRelationalData).not.toHaveBeenCalled();
+  });
+
+  it('录入数据(store 变更)之后仍然一个字节都不上传', async () => {
+    render(
+      <SqlDataSyncGate>
+        <div>演示内容</div>
+      </SqlDataSyncGate>
+    );
+    expect(await screen.findByText('演示内容')).toBeInTheDocument();
+
+    mocks.financeState.transactions = [{ id: 'demo-transaction' }, { id: 'demo-transaction-2' }];
+    mocks.emitFinanceChange();
+    mocks.emitPreferencesChange({ monthlyIncome: 26000 });
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+
+    expect(mocks.importRelationalData).not.toHaveBeenCalled();
+  });
+
+  it('不注册「离开页面」拦截:演示数据本来就不保存,拦不下来反而是骚扰', async () => {
+    const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
+    try {
+      render(
+        <SqlDataSyncGate>
+          <div>演示内容</div>
+        </SqlDataSyncGate>
+      );
+      expect(await screen.findByText('演示内容')).toBeInTheDocument();
+
+      const beforeUnloadRegistrations = addEventListenerSpy.mock.calls.filter(
+        ([eventName]) => eventName === 'beforeunload'
+      );
+      expect(beforeUnloadRegistrations).toHaveLength(0);
+    } finally {
+      addEventListenerSpy.mockRestore();
+    }
   });
 });

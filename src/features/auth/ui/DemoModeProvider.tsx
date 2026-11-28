@@ -1,0 +1,70 @@
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { clearLedgerMemory } from '../../../shared/store/clearLedgerMemory';
+import { useTFallback } from '../../../shared/lib/useTFallback';
+import { DemoModeContext, prefersLogin, rememberLoginPreference } from './demoMode';
+
+/**
+ * 演示模式的常驻角标。
+ *
+ * 它承担三件事,缺一件用户就会误判自己在用真实账本:
+ *   1. 说清现在是什么模式(未登录 = 演示);
+ *   2. 说清数据的去向(**不写入数据库**,刷新或登录后清空);
+ *   3. 给一条明确的路回到真账号(登录)。
+ *
+ * 样式复用同步提示那套 `.sql-sync-notice`(右下角固定、可换行、窄屏有自己的位置),
+ * 但**没有关闭按钮**:模式提示不该被关掉,否则用户会忘了自己在一个不保存数据的界面上。
+ */
+export function DemoModeNotice({ onExit }: { onExit: () => void }) {
+  const tf = useTFallback();
+
+  return (
+    <div className="sql-sync-notice is-warning demo-mode-notice" role="status" aria-live="polite">
+      <span className="sql-sync-notice-dot" aria-hidden="true" />
+      <span>{tf('demo.badge', '演示模式:数据不会写入数据库,刷新或登录后会清空。')}</span>
+      <button type="button" onClick={onExit}>
+        {tf('demo.signIn', '登录以使用你的账本')}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * 演示模式的状态层。放在路由最外层:未登录时的演示模式要能绕过数据库那一整层,
+ * 所以「是不是演示态」必须比 DatabaseInitializationGate 更早存在。
+ */
+export function DemoModeProvider({ children }: { children: ReactNode }) {
+  const [isDemo, setIsDemo] = useState(false);
+
+  const enterDemo = useCallback(() => {
+    /*
+     * 进演示前先清空账本内存。必做:退出登录不会清账本(那些 store 只活在内存里),
+     * 于是「A 退出登录 → B 点演示模式」会看到 A 的账户与流水。演示账本一律从空开始。
+     */
+    clearLedgerMemory();
+    setIsDemo(true);
+  }, []);
+
+  const autoEnterDemo = useCallback(() => {
+    if (prefersLogin()) return;
+    enterDemo();
+  }, [enterDemo]);
+
+  const exitDemo = useCallback(() => {
+    rememberLoginPreference();
+    // 演示期间录入的东西留在演示里:它从没进过数据库,也不该混进随后登录的真实账本。
+    clearLedgerMemory();
+    setIsDemo(false);
+  }, []);
+
+  const value = useMemo(
+    () => ({ isDemo, enterDemo, autoEnterDemo, exitDemo }),
+    [autoEnterDemo, enterDemo, exitDemo, isDemo]
+  );
+
+  return (
+    <DemoModeContext.Provider value={value}>
+      {children}
+      {isDemo ? <DemoModeNotice onExit={exitDemo} /> : null}
+    </DemoModeContext.Provider>
+  );
+}
