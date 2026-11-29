@@ -150,6 +150,36 @@ interface UseAssistantWorkbenchInput {
   globalMemories?: GlobalMemoryItem[];
 }
 
+interface PendingImpactConfirmation {
+  toolName: string;
+  target: string;
+}
+
+function hasExplicitImpactConfirmation(text: string, target: string): boolean {
+  let normalized = text.trim().replace(/[，。！!？?\s]/g, '');
+  if (!normalized || /不|别|不要|暂时|先不|取消|等等|为什么|怎么|能不能|是否/.test(normalized)) {
+    return false;
+  }
+  if (target.startsWith('name:')) {
+    const targetName = target.slice('name:'.length).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    normalized = normalized.replace(new RegExp(targetName, 'gi'), '');
+  }
+  return /^(是的|对|好|好的|可以|同意|确认|确定|继续|执行|删吧|删除吧|没问题)(删除|删掉|移除|执行)?(这个|该|上述)?(账户|分类|账单)?(吧|呀|啊)?$/i.test(
+    normalized
+  );
+}
+
+function getImpactTarget(call: ChatToolCall): string {
+  try {
+    const args = JSON.parse(call.arguments) as Record<string, unknown>;
+    const id = typeof args.id === 'string' ? args.id.trim() : '';
+    const name = typeof args.name === 'string' ? args.name.trim() : '';
+    return id ? `id:${id}` : name ? `name:${name}` : '';
+  } catch {
+    return '';
+  }
+}
+
 export interface AssistantRecognizeOptions {
   /**
    * bill:走账单识别 JSON 流程,产出待确认草稿;
@@ -659,6 +689,8 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
    * Agent 多轮循环:模型可以先查账户/分类/账单或负债/还款流水,再增删改,最后用自然语言总结。
    * 每轮都支持流式输出;个别服务商不支持 tools 时自动降级为普通对话。
    */
+  const pendingImpactConfirmationRef = useRef<PendingImpactConfirmation | null>(null);
+
   const runAgentConversation = async (options: {
     systemPrompt: string;
     text: string;
@@ -693,6 +725,10 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     let reasoning = '';
     let toolsAvailable = true;
     let lastActionSummary = '';
+    const pendingImpactConfirmation = pendingImpactConfirmationRef.current;
+    const userExplicitlyConfirmedImpact =
+      pendingImpactConfirmation !== null &&
+      hasExplicitImpactConfirmation(options.text, pendingImpactConfirmation.target);
 
     for (let round = 0; round < MAX_AGENT_ROUNDS; round += 1) {
       let streamedText = '';
@@ -854,6 +890,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
 
       const roundViews: AgentActionView[] = [];
       let confirmationRequired = false;
+      let blockedByConfirmation = false;
       for (const call of calls) {
         // 模型在同一响应中不能把工具自己的“需要确认”回执当作用户授权。
         // 在得到真实账本影响后立即终止本轮，待用户下一条消息确认后再继续。
@@ -874,16 +911,47 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
           continue;
         }
 
+        const callTarget = getImpactTarget(call);
+        const isMatchingImpactConfirmation =
+          userExplicitlyConfirmedImpact &&
+          pendingImpactConfirmation?.toolName === call.name &&
+          pendingImpactConfirmation.target === callTarget;
+        if (
+          pendingImpactConfirmation &&
+          (call.name !== pendingImpactConfirmation.toolName ||
+            callTarget !== pendingImpactConfirmation.target ||
+            !userExplicitlyConfirmedImpact)
+        ) {
+          const confirmationError = '尚未收到针对该项影响的明确确认；本次操作未执行。';
+          messages.push({
+            role: 'tool',
+            text: JSON.stringify({ ok: false, error: confirmationError }),
+            toolCallId: call.id
+          });
+          content = confirmationError;
+          setRawContent(content);
+          blockedByConfirmation = true;
+          break;
+        }
         const execution = options.executeTool(call);
         execution.undo.forEach((entry) => agentUndoRef.current.set(entry.id, entry.run));
         roundViews.push(...execution.views);
         messages.push({ role: 'tool', text: execution.content, toolCallId: call.id });
         try {
           const toolResult = JSON.parse(execution.content) as {
+            ok?: unknown;
             requiresConfirmation?: unknown;
             error?: unknown;
           };
           confirmationRequired = toolResult.requiresConfirmation === true;
+          if (confirmationRequired) {
+            pendingImpactConfirmationRef.current = {
+              toolName: call.name,
+              target: callTarget
+            };
+          } else if (isMatchingImpactConfirmation && toolResult.ok === true) {
+            pendingImpactConfirmationRef.current = null;
+          }
           if (confirmationRequired && typeof toolResult.error === 'string') {
             content = toolResult.error;
             setRawContent(content);
@@ -902,7 +970,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
         lastActionSummary = roundViews.map((view) => view.label).join(';');
         setAgentActions((prev) => [...prev, ...roundViews]);
       }
-      if (confirmationRequired) break;
+      if (confirmationRequired || blockedByConfirmation) break;
     }
 
     if (!content.trim()) {
