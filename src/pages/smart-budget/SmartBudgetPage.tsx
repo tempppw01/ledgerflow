@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatCurrency, formatDateTime } from '../../shared/lib/format';
 import { useTFallback } from '../../shared/lib/useTFallback';
-import { filterCountableTransactions, summarizeTransactions } from '../../shared/lib/transactionMetrics';
+import {
+  filterCountableTransactions,
+  summarizeTransactions
+} from '../../shared/lib/transactionMetrics';
 import { sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import { useAiSettings } from '../../shared/store/useAiSettings';
 import {
@@ -47,6 +50,7 @@ import {
 import { BudgetAiPanel } from '../../features/smart-budget/ui/BudgetAiPanel';
 import { BudgetHistoryPanel } from '../../features/smart-budget/ui/BudgetHistoryPanel';
 import { BudgetDetailDrawer } from '../../features/smart-budget/ui/BudgetDetailDrawer';
+import { buildBudgetAdviceSystemPrompt } from '../../features/smart-budget/model/budgetAdvicePrompt';
 
 const SMART_BUDGET_DRAFT_KEY = 'ledgerflow-smart-budget-wizard-draft-v1';
 const WIZARD_STEP_COUNT = 5;
@@ -323,7 +327,15 @@ export function SmartBudgetPage() {
         },
         tf
       ),
-    [overview.executionRate, overview.overspentCount, overview.totalBudget, monthTotals, trackingRows, pacing, tf]
+    [
+      overview.executionRate,
+      overview.overspentCount,
+      overview.totalBudget,
+      monthTotals,
+      trackingRows,
+      pacing,
+      tf
+    ]
   );
 
   const comparison = useMemo(() => {
@@ -582,8 +594,7 @@ export function SmartBudgetPage() {
         baseUrl,
         apiKey,
         model,
-        systemPrompt:
-          '你是预算优化助手。仅输出 JSON：{"summary":"一句话总结","suggestions":["建议1","建议2"],"focusCategories":[{"category":"分类名","action":"increase|decrease|keep","reason":"原因"}] }。focusCategories 最多 6 项。',
+        systemPrompt: buildBudgetAdviceSystemPrompt(),
         messages: [
           {
             role: 'user',

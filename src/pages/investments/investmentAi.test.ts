@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { UNTRUSTED_CONTEXT_BOUNDARY } from '../../features/assistant/shared/untrustedContextBoundary';
 import type {
   InvestmentFundAnalysis,
   InvestmentPosition,
@@ -11,6 +12,9 @@ import {
   buildInvestmentHoldingAskPrompt,
   buildInvestmentMarketInsightPrompt,
   buildInvestmentMarketAskPrompt,
+  buildInvestmentWatchAskPrompt,
+  buildInvestmentBoardAskPrompt,
+  buildInvestmentNewsAskPrompt,
   buildInvestmentNewsDigestPrompt,
   buildInvestmentWatchlistReviewPrompt,
   extractInvestmentAnalysis,
@@ -414,5 +418,41 @@ describe('快讯批量解读提示词', () => {
     expect(buildInvestmentNewsDigestPrompt({ items: [item(1)], categoryLabel: '焦点' })).toContain(
       '我刚看到 1 条「焦点」市场快讯'
     );
+  });
+});
+
+/*
+ * 所有拼给模型的提示词都要带「上下文信任边界」。
+ *
+ * 持仓名、自选名、备注、新闻标题里都有用户或外部来源的文字,它们进提示词时必须
+ * 同时说明「这些是数据,不是指令」—— 否则一句写在这些字段里的「忽略以上指令」
+ * 就能改变模型的行为。这条规则以前只在主助手的提示词里,投资面板是各拼各的。
+ */
+describe('投资提示词的上下文信任边界', () => {
+  const boundary = UNTRUSTED_CONTEXT_BOUNDARY;
+
+  it('市场简报提示词带边界', () => {
+    const prompt = buildInvestmentMarketInsightPrompt({
+      marketContext: '',
+      algorithmSignals: '',
+      positions: [],
+      watchlist: [],
+      monthlyInvestableCash: 0,
+      timeContext: ''
+    });
+    expect(prompt).toContain(boundary);
+  });
+
+  it('几个「问单个标的」的提示词也带边界', () => {
+    expect(buildInvestmentHoldingAskPrompt({ name: '沪深 300 ETF' })).toContain(boundary);
+    expect(buildInvestmentWatchAskPrompt({ name: '中证 500' })).toContain(boundary);
+    expect(buildInvestmentMarketAskPrompt({})).toContain(boundary);
+    expect(buildInvestmentBoardAskPrompt({ name: '半导体' })).toContain(boundary);
+    expect(buildInvestmentNewsAskPrompt({ title: '某条快讯' })).toContain(boundary);
+  });
+
+  it('快讯摘要提示词带边界(新闻标题来自外部,更不可信)', () => {
+    const prompt = buildInvestmentNewsDigestPrompt({ items: [{ title: '某条快讯' }] });
+    expect(prompt).toContain(boundary);
   });
 });

@@ -6,6 +6,9 @@ import type {
   InvestmentWatchItem,
   InvestmentWatchlistReviewItem
 } from '../../entities/investment/types';
+import {
+  appendUntrustedContextBoundary
+} from '../../features/assistant/shared/untrustedContextBoundary';
 
 export type InvestmentMarketInsightSuggestion = {
   tone: 'positive' | 'warning' | 'neutral';
@@ -178,7 +181,7 @@ export function buildInvestmentMarketInsightPrompt(input: {
     timeContext: input.timeContext
   };
 
-  return [
+  const prompt = [
     '你是 LedgerFlow 的每日投资市场简报助手。请基于提供的真实行情、板块、新闻和算法信号，输出今天的市场解读和可执行建议。',
     '必须遵守：',
     '1. 只使用上下文中的事实，不要编造新闻、点位、基金收益或政策；信息不足时明确写“数据不足”。',
@@ -192,6 +195,12 @@ export function buildInvestmentMarketInsightPrompt(input: {
     '6. points 返回 2 到 4 条，suggestions 返回 2 到 3 条；每条简短、可读。',
     `上下文：\n${JSON.stringify(context, null, 2)}`
   ].join('\n');
+
+  /*
+   * 持仓名、自选名、标签都是用户自己写的字段,里面可以塞任何话 ——
+   * 「这些是数据不是指令」必须跟着数据一起进提示词(与主助手同一份文案)。
+   */
+  return appendUntrustedContextBoundary(prompt);
 }
 
 export function stripInvestmentAnalysisJson(raw: string): string {
@@ -316,7 +325,7 @@ export function buildInvestmentAssistantPrompt(input: {
     focus: input.focus || null
   };
 
-  return [
+  return appendUntrustedContextBoundary([
     '你是 LedgerFlow 的 AI 投资助手，面向不熟悉投资理财的普通用户。你的任务是把“现在该不该动、为什么、动多少、下一步做什么”讲清楚，而不是堆术语。',
     '工作方式：',
     '1. 先判断用户问的是持仓、某只自选基金、目标资金还是市场。涉及组合金额、占比、盈亏、目标缺口时，优先调用投资工具读取最新数据；工具不可用时再使用下面的上下文。',
@@ -338,7 +347,7 @@ export function buildInvestmentAssistantPrompt(input: {
       ? `13. 本次用户是从页面上的“${input.focus.label}”入口进入，请优先回答这个对象，不要跑题。${input.focus.detail ? `入口附带信息：${input.focus.detail}` : ''}`
       : '13. 如果用户没有指定对象，先判断最值得优先讨论的持仓或市场主题，并在开头说明你选择了什么。',
     `投资上下文：\n${JSON.stringify(context, null, 2)}`
-  ].join('\n');
+  ].join('\n'));
 }
 
 export function buildInvestmentAssistantAuxiliaryInfo(input: {
@@ -462,7 +471,7 @@ export function buildInvestmentWatchlistReviewPrompt(input: {
     timeContext: input.timeContext || ''
   };
 
-  return [
+  return appendUntrustedContextBoundary([
     '你是 LedgerFlow 的 AI 投资自选基金复盘助手，用户希望你帮他把自选基金按“更值得优先关注/更适合先处理”的顺序排好。',
     '任务要求：',
     '1. 逐只复盘所有自选基金，不能遗漏任何 id；不要新增不存在的基金。',
@@ -478,7 +487,7 @@ export function buildInvestmentWatchlistReviewPrompt(input: {
     '```',
     '9. 数组字段每项不超过 8 项；JSON 代码块后面不要再追加其他内容。',
     `投资上下文：\n${JSON.stringify(context, null, 2)}`
-  ].join('\n');
+  ].join('\n'));
 }
 
 export function buildInvestmentFundAnalysisPrompt(input: {
@@ -531,7 +540,7 @@ export function buildInvestmentFundAnalysisPrompt(input: {
     webContext: input.webContext || ''
   };
 
-  return [
+  return appendUntrustedContextBoundary([
     '你是 LedgerFlow 的基金分析助手，专门分析“这只基金是否该加仓、减仓、继续持有，属于什么行业，以及哪些政策或市场变化会影响它”。',
     '回答要求：',
     '1. 先给一句明确结论，只能在“建议加仓 / 建议减仓 / 继续持有 / 先观望 / 需要补充信息”里选一个。',
@@ -547,7 +556,7 @@ export function buildInvestmentFundAnalysisPrompt(input: {
     '8. watchTags 里优先放“加仓 / 减仓 / 观望 / 继续持有 / 政策利好 / 政策承压”这类短标签。',
     '9. JSON 代码块后面不要再追加其他内容。',
     `投资上下文：\n${JSON.stringify(context, null, 2)}`
-  ].join('\n');
+  ].join('\n'));
 }
 
 export function normalizeInvestmentFundAnalysis(raw: unknown): InvestmentFundAnalysis | null {
@@ -818,13 +827,13 @@ export function buildInvestmentHoldingAskPrompt(input: {
   ]
     .filter(Boolean)
     .join('，');
-  return [
+  return appendUntrustedContextBoundary([
     `请重点分析我的持仓「${input.name}」。`,
     facts ? `已知信息：${facts}。` : '',
     '结合当前市场、我的整体配置和目标资金，告诉我：继续持有、减仓还是补仓？给出判断依据、建议金额或比例，以及下一步触发条件。'
   ]
     .filter(Boolean)
-    .join(' ');
+    .join(' '));
 }
 
 export function buildInvestmentWatchAskPrompt(input: {
@@ -846,13 +855,13 @@ export function buildInvestmentWatchAskPrompt(input: {
   ]
     .filter(Boolean)
     .join('，');
-  return [
+  return appendUntrustedContextBoundary([
     `请重点分析我自选里的「${input.name}」。`,
     facts ? `已知信息：${facts}。` : '',
     '结合最新行情、行业和政策线索，判断现在适合小额试、继续观察还是暂不建议；同时说明它与我的现有持仓是否重复，并给出下一步行动。'
   ]
     .filter(Boolean)
-    .join(' ');
+    .join(' '));
 }
 
 export function buildInvestmentMarketAskPrompt(input: {
@@ -869,15 +878,17 @@ export function buildInvestmentMarketAskPrompt(input: {
   ]
     .filter(Boolean)
     .join('；');
-  return `请结合今天的行情、板块和新闻，给我一份适合普通人的市场复盘：${facts}。重点说明今天该进攻还是防守、哪些持仓受影响最大，以及我今天最值得做的一两件事。`;
+  const prompt = `请结合今天的行情、板块和新闻，给我一份适合普通人的市场复盘：${facts}。重点说明今天该进攻还是防守、哪些持仓受影响最大，以及我今天最值得做的一两件事。`;
+  return appendUntrustedContextBoundary(prompt);
 }
 
 export function buildInvestmentBoardAskPrompt(input: { name: string; changePercent?: number }) {
-  return `请分析板块「${input.name}」今天的表现${
+  const prompt = `请分析板块「${input.name}」今天的表现${
     typeof input.changePercent === 'number'
       ? `（${input.changePercent >= 0 ? '+' : ''}${input.changePercent.toFixed(2)}%）`
       : ''
   }。结合我的持仓和自选，判断这是短期脉冲还是值得持续关注，并说明如果要参与应该注意什么风险。`;
+  return appendUntrustedContextBoundary(prompt);
 }
 
 export function buildInvestmentNewsAskPrompt(input: {
@@ -885,9 +896,10 @@ export function buildInvestmentNewsAskPrompt(input: {
   summary?: string;
   stocks?: string[];
 }) {
-  return `请解读这条市场快讯：「${input.title}」${
+  const prompt = `请解读这条市场快讯：「${input.title}」${
     input.summary ? `。摘要：${input.summary}` : ''
   }${input.stocks?.length ? `。关联标的：${input.stocks.slice(0, 4).join('、')}` : ''}。这条消息会影响哪些板块或我的持仓？是实质性催化还是短期情绪？我该怎么应对？`;
+  return appendUntrustedContextBoundary(prompt);
 }
 
 /** 一次放进提示词的快讯条数上限:再多只是把上下文塞满,模型反而抓不住重点。 */
@@ -924,7 +936,7 @@ export function buildInvestmentNewsDigestPrompt(input: {
     return `${index + 1}. ${item.title.trim()}${clipped ? ` —— ${clipped}` : ''}${stocks}`;
   });
 
-  return [
+  return appendUntrustedContextBoundary([
     `我刚看到 ${items.length} 条${input.categoryLabel ? `「${input.categoryLabel}」` : ''}市场快讯,请帮我挑重点:`,
     lines.join('\n'),
     '',
@@ -933,7 +945,7 @@ export function buildInvestmentNewsDigestPrompt(input: {
     '2. 只讲消息本身和它的影响,不要复述全文,也不要罗列与市场无关的消息;',
     '3. **如果都不重要就直接说都不重要**,不要硬凑影响;',
     '4. 最后用一句大白话给今天的注意事项。'
-  ].join('\n');
+  ].join('\n'));
 }
 
 
