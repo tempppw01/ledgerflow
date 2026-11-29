@@ -12399,10 +12399,16 @@ body.categories-accounts-resizing {
     align-items: flex-start;
   }
 
-  /* 演示横幅有两个操作按钮,窄屏时保持内容易读,动作各占一行便于触达。 */
+  /*
+   * 演示横幅在窄屏默认只露一行说明 + 一个「▾」:
+   * 两个动作按钮整行宽、各 40px 高,摊开时在页面上盖出一块 327×88 的命中区。
+   * 实测(390×844,汇率页)10 个数字键里有 6 个的中心落在这一块上 ——
+   * 点「7」触发的是「载入示例账本」。收起来以后只有 44×44 的「▾」会拦点击。
+   * 桌面端两个按钮并排、26px 高,不需要折叠,所以这套规则只写在窄屏里。
+   */
   .demo-mode-notice {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px 10px;
     padding: 10px 12px;
@@ -12412,12 +12418,41 @@ body.categories-accounts-resizing {
     grid-column: 2;
   }
 
-  .demo-mode-notice button {
-    grid-column: 2;
+  /*
+   * 两个类选择器不是多余的:`.sql-sync-notice button` 是 (0,1,1),
+   * 单写 `.demo-mode-notice-toggle` 只有 (0,1,0) —— 会输给它里面的 min-height: 26px,
+   * 触碰目标就掉回 26px(实测过)。
+   */
+  .demo-mode-notice > .demo-mode-notice-toggle {
+    display: inline-grid;
+    grid-column: 3;
+    place-items: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  /* 折叠时整块不显示 —— display:none 同时把它们移出可访问性树,和 aria-expanded 说得一致。 */
+  .demo-mode-notice > button:not(.demo-mode-notice-toggle) {
+    display: none;
+  }
+
+  .demo-mode-notice.is-actions-open > button:not(.demo-mode-notice-toggle) {
+    display: block;
+    grid-column: 1 / -1;
     width: 100%;
     min-height: 40px;
-    justify-self: stretch;
     font-size: 12px;
+    text-align: center;
+  }
+}
+
+@media (min-width: 641px) {
+  /* 「▾」只是窄屏的折叠入口:桌面端两个动作本来就并排露着。 */
+  .demo-mode-notice-toggle {
+    display: none;
   }
 }
 

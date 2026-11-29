@@ -17,10 +17,39 @@ import { DemoModeContext, prefersLogin, rememberLoginPreference } from './demoMo
 export function DemoModeNotice({ onExit }: { onExit: () => void }) {
   const tf = useTFallback();
 
+  /*
+   * 窄屏(≤640px)默认只露一行说明,两个动作收在「▾」后面 —— 不是为了好看:
+   * 这两个按钮在窄屏是整行宽的,摊开时实测盖住页面上 6/10 个数字键
+   * (点「7」命中的是「载入示例账本」)。桌面端两个按钮并排、只占 26px 高,不需要折叠。
+   */
+  const [actionsOpen, setActionsOpen] = useState(false);
+
   return (
-    <div className="sql-sync-notice is-warning demo-mode-notice" role="status" aria-live="polite">
+    <div
+      className={`sql-sync-notice is-warning demo-mode-notice${actionsOpen ? ' is-actions-open' : ''}`}
+      role="status"
+      aria-live="polite"
+    >
       <span className="sql-sync-notice-dot" aria-hidden="true" />
       <span>{tf('demo.badge', '演示模式:数据不会写入数据库,刷新或登录后会清空。')}</span>
+      <button
+        type="button"
+        className="demo-mode-notice-toggle"
+        aria-expanded={actionsOpen}
+        aria-label={
+          actionsOpen
+            ? tf('demo.collapseActions', '收起演示模式操作')
+            : tf('demo.expandActions', '展开演示模式操作')
+        }
+        title={
+          actionsOpen
+            ? tf('demo.collapseActions', '收起演示模式操作')
+            : tf('demo.expandActions', '展开演示模式操作')
+        }
+        onClick={() => setActionsOpen((current) => !current)}
+      >
+        <span aria-hidden="true">{actionsOpen ? '▴' : '▾'}</span>
+      </button>
       <button type="button" onClick={onExit}>
         {tf('demo.signIn', '登录以使用你的账本')}
       </button>

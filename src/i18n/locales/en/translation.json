@@ -85,6 +85,8 @@
     "label": "Demo mode",
     "badge": "Demo mode: data is never written to the database and is cleared on refresh or sign-in.",
     "signIn": "Sign in to use your ledger",
+    "expandActions": "Show demo mode actions",
+    "collapseActions": "Hide demo mode actions",
     "signInHint": "Demo data will not be transferred to your account",
     "notSignedIn": "Not signed in · data stays on this page",
     "fromSetupHint": "You can explore the ledger before initializing a database. Demo mode never writes to any database.",

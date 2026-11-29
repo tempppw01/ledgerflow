@@ -85,6 +85,8 @@
     "label": "演示模式",
     "badge": "演示模式:数据不会写入数据库,刷新或登录后会清空。",
     "signIn": "登录以使用你的账本",
+    "expandActions": "展开演示模式操作",
+    "collapseActions": "收起演示模式操作",
     "signInHint": "演示数据不会带入账号",
     "notSignedIn": "未登录 · 数据仅在本页有效",
     "fromSetupHint": "还没初始化数据库也可以先看看这个账本:演示模式不会写入任何数据库。",
