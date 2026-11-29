@@ -710,6 +710,18 @@ function getMarketTone(value?: number | null) {
   return 'is-flat';
 }
 
+/*
+ * 「大盘」那个百分数 = **指数涨跌幅的平均值**,不是用户自己的当日盈亏。
+ *
+ * 这一点在界面上必须说清楚:页头那行是「0 只自选 · 大盘 +8.36%」,而同一块里的大数字是
+ * 用户持仓市值 —— 标签只写「今日」时,读起来就成了「我今天赚了 8.36%」(实测示例账本
+ * 0 持仓时显示的是 +8.36%,而它就是五只指数的平均:(3.73+7.24+11.61+15.07+4.17)/5)。
+ * 所以标签用「大盘 / Index」,和 AI 播报里那句「大盘 {index}」保持同一套说法。
+ *
+ * ⚠ 这里对 `overview.quotes` **全部**取平均,前提是它们都是指数
+ * (客户端请求的就是 1.000001 / 0.399001 / 0.399006 / 1.000688 / 1.000300)。
+ * 哪天把自选基金或个股混进这个列表,这个数就不再是「大盘」,标签也就跟着失真。
+ */
 function getAverageMarketChange(overview: EastmoneyMarketOverview | null) {
   const changes = (overview?.quotes || [])
     .map((quote) => quote.changePercent)
@@ -5460,7 +5472,7 @@ export function InvestmentsPage() {
               '{count}',
               String(investmentWatchlist.length)
             )}{' '}
-            · {tf('investments.todayPrefix', '今日')} {formatMarketPercent(averageMarketChange)}
+            · {tf('investments.marketIndexPrefix', '大盘')} {formatMarketPercent(averageMarketChange)}
           </span>
           <small>
             {tf('investments.dataUpdatedPrefix', '数据更新')} ·{' '}
@@ -5494,7 +5506,7 @@ export function InvestmentsPage() {
               '{count}',
               String(investmentWatchlist.length)
             )}{' '}
-            · {tf('investments.todayPrefix', '今日')} {formatMarketPercent(averageMarketChange)} ·{' '}
+            · {tf('investments.marketIndexPrefix', '大盘')} {formatMarketPercent(averageMarketChange)} ·{' '}
             {tf('investments.marketPrefix', '行情')}{' '}
             {formatMarketClock(marketOverview?.updatedAt, language) ||
               tf('investments.refreshPending', '待刷新')}

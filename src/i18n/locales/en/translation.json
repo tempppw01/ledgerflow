@@ -2326,7 +2326,7 @@
     "eyebrow": "INVESTMENT CONTROL",
     "title": "Investments",
     "overviewAria": "Current investment overview",
-    "todayPrefix": "Today",
+    "marketIndexPrefix": "Index",
     "dataUpdatedPrefix": "Data updated",
     "refreshPending": "Waiting to refresh",
     "aiBarAria": "AI investment assistant entry",

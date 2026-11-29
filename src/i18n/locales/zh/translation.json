@@ -2326,7 +2326,7 @@
     "eyebrow": "投资管理",
     "title": "投资理财",
     "overviewAria": "当前投资概览",
-    "todayPrefix": "今日",
+    "marketIndexPrefix": "大盘",
     "dataUpdatedPrefix": "数据更新",
     "refreshPending": "待刷新",
     "aiBarAria": "AI 投资助手入口",
