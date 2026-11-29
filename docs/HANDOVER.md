@@ -125,6 +125,21 @@
 
 三个分支都仍在远端。确认新行为没问题后,删掉它们即可 —— 合并后的历史里已经含有这些改动。
 
+**2026-11-30 更新:本地已清理完毕。** 远端仍保留 `proposal/*` 那三条(等确认后再删)。
+删除前逐条核过内容,两条 `codex/*` 也一并处理了 —— 它们各有一条未合并的提交,
+核完发现**没有独有内容**:
+
+- `codex/credit-parser-fix`(522ebeb):它改的 `features/assistant/creditAssistant/`
+  两个文件与 main **逐字节相同**(`git diff main <branch> -- <路径>` 为空),
+  也就是说那批加固早就在 main 里了;
+- `codex/protect-unremembered-ai-secrets`(f18701d):同样主题的提交
+  `f77aee8 Harden AI request streaming and timeouts` 已在 main 历史里,
+  而 main 里 `withAiRequestTimeout` / `getAiRequestTimeoutMs` 的出现次数与分支一致,
+  并且 main 还多了 276 行后续工作 —— 分支是 main 的子集;
+- `proposal/integration-both` 是那个合并分支:两个父提交都已在 main 里,合并结果没有新内容。
+
+想找回任何一个,分支尖端仍在 reflog 里:`git branch <名字> <哈希>`。
+
 ## 三、验过、**没有问题**的部分(别重复挖)
 
 - **数据出入口**:本地 JSON 备份往返(真实数据逐字段对比)、服务器恢复点、SQL 导出(全表兜底
