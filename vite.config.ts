@@ -73,7 +73,23 @@ function manualChunks(id: string) {
   // 1. pdf-lib / fontkit 体积大且只在导出、拆 PDF 等场景使用，必须单独留在 vendor-pdf；
   // 2. React 运行时、路由、表单、i18n、query 状态库拆开后，更容易定位包体回退；
   // 3. 新增重依赖时优先补到这里，而不是让其重新落回默认 vendor。
-  if (id.includes('/node_modules/pdf-lib/') || id.includes('/node_modules/fontkit/')) {
+  // **连它们的传递依赖一起匹配**:只写 '/node_modules/pdf-lib/' 与 '/node_modules/fontkit/'
+  // 会漏掉 fontkit 拉进来的 brotli / pako / tiny-inflate / unicode-* / restructure ——
+  // 它们会落进兜底的 vendor,而 vendor 是首屏 preload 的。实测:改前 vendor 418 kB
+  // (gzip 229 kB)被写进 index.html 的 modulepreload,里面装的正是这些
+  // 「只有导出 PDF 才用到」的解压表与字符表。分包规则漏一层依赖,体积就回到首屏。
+  const pdfOnlyPackages = [
+    '/node_modules/pdf-lib/',
+    '/node_modules/@pdf-lib/',
+    '/node_modules/fontkit/',
+    '/node_modules/brotli/',
+    '/node_modules/pako/',
+    '/node_modules/tiny-inflate/',
+    '/node_modules/unicode-properties/',
+    '/node_modules/unicode-trie/',
+    '/node_modules/restructure/'
+  ];
+  if (pdfOnlyPackages.some((packagePath) => id.includes(packagePath))) {
     return 'vendor-pdf';
   }
 

@@ -668,3 +668,31 @@ v0.50.50 的说明里我写过"这个流程没有在浏览器里重新验过"。
 注意:哈希对**数据和时刻**敏感(行情数字会变),所以只能「改前改后紧接着各跑一次」对比,
 不能拿几天前的值当基准。真要动手,顺序建议是:先让 form-controls 权重胜出 → 再拆页面 CSS →
 用上面这套哈希 + 跨断点(≤768px / ≤1180px)各跑一遍。
+
+### 已做:把 fontkit 的传递依赖划进 vendor-pdf(首屏 −196 kB gzip,2026-11-30)
+
+上一条量 CSS 时顺带量了 JS:首屏最大的单块是 `vendor-*.js`(418 kB raw / **229 kB gzip**),
+而且它被写进了 `dist/index.html` 的 `modulepreload` —— 也就是每个用户首次加载都要下。
+
+查它是谁:**fontkit 的传递依赖**(`brotli` / `pako` / `tiny-inflate` / `unicode-*` /
+`restructure`)—— 这些包只有导出/拆分 PDF 才用到,而 `manualChunks` 里那条规则只匹配
+`/node_modules/pdf-lib/` 与 `/node_modules/fontkit/`,**漏了一层依赖**,它们就落进了兜底的
+`vendor`,于是被首屏 preload 的一起捎上。
+
+修法就是把匹配范围扩到这些包名(`vite.config.ts` 的 `pdfOnlyPackages`)。实测:
+
+|                          | 改前               | 改后                               |
+| ------------------------ | ------------------ | ---------------------------------- |
+| 首屏 JS + CSS(gzip 合计) | 546 kB             | **350 kB**                         |
+| 其中 `vendor`            | 229 kB gzip(首屏)  | 33 kB gzip                         |
+| `vendor-pdf`             | 456 kB raw(懒加载) | 777 kB raw / 322 kB gzip(仍懒加载) |
+
+首屏少下 **196 kB gzip(约 −36%)**,而 PDF 导出/拆页仍然可用 —— 它是动态 `import()`,
+需要时才会去取 `vendor-pdf`。
+
+验证方式:`npm run preview` 起生产产物 → 浏览器进演示模式 → 载入示例账本 →
+依次打开订阅/交易/投资/预算四页(元素数 256 / 597 / 665 / 202,与 dev 模式一致),
+控制台 17 条报错**全部是 `/api/*`(preview 没有后端)**,没有任何 chunk 加载失败。
+
+一个附带代价:`vendor-pdf` 进了 PWA 预缓存列表,离线包大约多 320 kB ——
+换来的是离线状态下也能导出 PDF,属可接受。
