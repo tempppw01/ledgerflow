@@ -1902,6 +1902,14 @@
     },
     "notice": {
       "alreadyGenerated": "An expense for “{name}” was already recorded today — nothing was added twice."
+    },
+    "candidates": {
+      "find": "Find subscriptions missing from the list",
+      "title": "These look like subscriptions you have not added yet:",
+      "empty": "Nothing in the ledger looks like an unregistered subscription.",
+      "row": "Seen {count} times in six months, averaging {amount}",
+      "add": "Add subscription",
+      "dismiss": "Dismiss"
     }
   },
   "dataBackup": {

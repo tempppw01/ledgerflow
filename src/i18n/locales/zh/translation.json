@@ -1902,6 +1902,14 @@
     },
     "notice": {
       "alreadyGenerated": "今天已经为「{name}」生成过支出,没有重复记账。"
+    },
+    "candidates": {
+      "find": "从账单里找没登记的订阅",
+      "title": "账单里这几个像是订阅,还没登记:",
+      "empty": "没有找到像订阅、又还没登记的支出。",
+      "row": "近半年出现 {count} 次,平均 {amount}",
+      "add": "加入订阅",
+      "dismiss": "关闭"
     }
   },
   "dataBackup": {

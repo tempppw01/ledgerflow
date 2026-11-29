@@ -9,6 +9,10 @@ import type {
 import { formatDate, formatMoneyByCurrency } from '../../shared/lib/format';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { EmptyState } from '../../shared/ui/EmptyState';
+import {
+  findSubscriptionCandidates,
+  type SubscriptionCandidate
+} from '../../features/subscriptions/model/subscriptionCandidates';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { DatePicker } from '../../shared/ui/DatePicker';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
@@ -318,6 +322,8 @@ export function SubscriptionsPage() {
   const tf = useTFallback();
   const navigate = useNavigate();
   const subscriptions = useFinanceStore((s) => s.subscriptions);
+  const transactions = useFinanceStore((s) => s.transactions);
+  const categories = useFinanceStore((s) => s.categories);
   const accounts = useFinanceStore((s) => s.accounts);
   const addSubscription = useFinanceStore((s) => s.addSubscription);
   const updateSubscription = useFinanceStore((s) => s.updateSubscription);
@@ -328,7 +334,9 @@ export function SubscriptionsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   /** 状态筛选:概览药丸点一下就过滤清单(原来药丸是死的,点了没反应)。 */
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'due-soon' | 'expired' | 'attention'>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'active' | 'due-soon' | 'expired' | 'attention'
+  >('all');
   /** 同一时间只展开一张卡的「更多」,避免又变成一排按钮。 */
   const [openActionsId, setOpenActionsId] = useState<string | null>(null);
   /** 新增表单默认收起:管理页第一眼该看到清单。 */
@@ -387,6 +395,33 @@ export function SubscriptionsPage() {
       .sort((a, b) => a.currency.localeCompare(b.currency));
   }, [subscriptions]);
 
+  /*
+   * 「从账单里找没登记的订阅」:判定用共享模型(subscriptionCandidates),
+   * 与助手 find_subscription_candidates 是同一份规则 —— 页面与助手给同一个答案。
+   */
+  const [candidateList, setCandidateList] = useState<SubscriptionCandidate[] | null>(null);
+
+  const findCandidatesFromLedger = () => {
+    const result = findSubscriptionCandidates({ transactions, categories, subscriptions });
+    setCandidateList(result.candidates.filter((item) => !item.alreadyTracked).slice(0, 5));
+  };
+
+  const addCandidate = (candidate: SubscriptionCandidate) => {
+    addSubscription({
+      name: candidate.name,
+      kind: candidate.kindValue as SubscriptionKind,
+      amount: candidate.averageAmount,
+      currency: 'CNY',
+      billingCycle: 'monthly',
+      accountId: undefined,
+      provider: undefined,
+      note: '来自账单识别(订阅页)',
+      renewalDate: undefined,
+      expireDate: undefined,
+      autoRenew: true
+    });
+    setCandidateList((prev) => (prev ? prev.filter((item) => item.name !== candidate.name) : prev));
+  };
   const rows = useMemo(
     () =>
       [...subscriptions].sort((a, b) => {
@@ -469,7 +504,9 @@ export function SubscriptionsPage() {
     // 自定义周期必须给出天数:否则卡片只会渲染出「每 — 天」这种残句,
     // 而且折算月均会走 fallback 把整笔金额当成「每月」,把月合计放大好几倍。
     if (form.billingCycle === 'custom' && !(Number(form.customCycleDays) > 0)) {
-      setError(tf('subscriptions.error.customCycleDaysRequired', '选择自定义周期时,请填写大于 0 的天数。'));
+      setError(
+        tf('subscriptions.error.customCycleDaysRequired', '选择自定义周期时,请填写大于 0 的天数。')
+      );
       return;
     }
 
@@ -552,9 +589,7 @@ export function SubscriptionsPage() {
 
   return (
     <div
-      className={`subscriptions-page vi-page${
-        formOpen || editingId ? '' : ' is-form-collapsed'
-      }`}
+      className={`subscriptions-page vi-page${formOpen || editingId ? '' : ' is-form-collapsed'}`}
     >
       <section className="subscriptions-hero vi-hero">
         <div className="subscriptions-header">
@@ -569,8 +604,18 @@ export function SubscriptionsPage() {
                 [
                   ['all', tf('subscriptions.summary.total', '总数'), summary.total, ''],
                   ['active', tf('subscriptions.summary.active', '活跃中'), summary.active, ''],
-                  ['due-soon', tf('subscriptions.summary.dueSoon', '即将到期'), summary.dueSoon, ' is-warning'],
-                  ['expired', tf('subscriptions.summary.expired', '已到期'), summary.expired, ' is-danger']
+                  [
+                    'due-soon',
+                    tf('subscriptions.summary.dueSoon', '即将到期'),
+                    summary.dueSoon,
+                    ' is-warning'
+                  ],
+                  [
+                    'expired',
+                    tf('subscriptions.summary.expired', '已到期'),
+                    summary.expired,
+                    ' is-danger'
+                  ]
                 ] as const
               ).map(([key, label, count, tone]) => (
                 <button
@@ -665,7 +710,9 @@ export function SubscriptionsPage() {
               {formOpen || editingId || Number(form.amount) > 0 ? (
                 <div className="subscriptions-form-preview">
                   <span>{tf('subscriptions.form.monthlyAverage', '折算月均')}</span>
-                  <strong>{formatMoneyByCurrency(formMonthlyPreview, form.currency || 'CNY')}</strong>
+                  <strong>
+                    {formatMoneyByCurrency(formMonthlyPreview, form.currency || 'CNY')}
+                  </strong>
                   <em>
                     {form.billingCycle === 'custom'
                       ? tf('subscriptions.form.customCycleHint', '按自定义周期折算')
@@ -689,247 +736,260 @@ export function SubscriptionsPage() {
           </div>
 
           {formOpen || editingId ? (
-          <>
-          <div
-            className="subscriptions-template-panel"
-            aria-label={tf('subscriptions.form.templatesAria', '订阅预设模板')}
-          >
-            <div className="subscriptions-template-copy">
-              <h4>{tf('subscriptions.form.templatesTitle', '从常用模板开始')}</h4>
-            </div>
-            <div className="subscriptions-template-list">
-              {SUBSCRIPTION_TEMPLATES.map((template) => (
-                <button
-                  key={template.id}
-                  type="button"
-                  className="subscriptions-template-item"
-                  onClick={() => applySubscriptionTemplate(template)}
-                >
-                  <SubscriptionBrandLogo
-                    mark={resolveBrandMark(template.name, template.provider)}
-                    size="sm"
-                    fallback={
-                      <span className={`subscriptions-template-logo is-${template.logoKind}`}>
-                        <SubscriptionTemplateLogo kind={template.logoKind} />
+            <>
+              <div
+                className="subscriptions-template-panel"
+                aria-label={tf('subscriptions.form.templatesAria', '订阅预设模板')}
+              >
+                <div className="subscriptions-template-copy">
+                  <h4>{tf('subscriptions.form.templatesTitle', '从常用模板开始')}</h4>
+                </div>
+                <div className="subscriptions-template-list">
+                  {SUBSCRIPTION_TEMPLATES.map((template) => (
+                    <button
+                      key={template.id}
+                      type="button"
+                      className="subscriptions-template-item"
+                      onClick={() => applySubscriptionTemplate(template)}
+                    >
+                      <SubscriptionBrandLogo
+                        mark={resolveBrandMark(template.name, template.provider)}
+                        size="sm"
+                        fallback={
+                          <span className={`subscriptions-template-logo is-${template.logoKind}`}>
+                            <SubscriptionTemplateLogo kind={template.logoKind} />
+                          </span>
+                        }
+                      />
+                      <span className="subscriptions-template-main">
+                        <strong>{template.name}</strong>
+                        <small>{template.provider}</small>
                       </span>
-                    }
-                  />
-                  <span className="subscriptions-template-main">
-                    <strong>{template.name}</strong>
-                    <small>{template.provider}</small>
-                  </span>
-                  <span className="subscriptions-template-price">
-                    {formatMoneyByCurrency(template.amount, template.currency)}
-                    <small>{tf('subscriptions.card.perMonth', '/月')}</small>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+                      <span className="subscriptions-template-price">
+                        {formatMoneyByCurrency(template.amount, template.currency)}
+                        <small>{tf('subscriptions.card.perMonth', '/月')}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          <form className="subscriptions-form" onSubmit={handleSubmit}>
-            <div className="subscriptions-form-section subscriptions-form-full">
-              <div className="subscriptions-form-section-head">
-                <h4>{tf('subscriptions.form.basicTitle', '基础信息')}</h4>
-              </div>
-              <div className="subscriptions-form-grid subscriptions-form-grid-primary">
-                <label className="subscriptions-field subscriptions-field-wide">
-                  <span>{tf('subscriptions.form.name', '名称')}</span>
-                  <input
-                    value={form.name}
-                    onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-                    placeholder={tf(
-                      'subscriptions.form.namePlaceholder',
-                      '例如：Spotify / 中国移动 / 健身月卡'
-                    )}
-                  />
-                </label>
-                <label className="subscriptions-field">
-                  <span>{tf('subscriptions.form.kind', '类型')}</span>
-                  <select
-                    value={form.kind}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, kind: e.target.value as SubscriptionKind }))
-                    }
-                  >
-                    <option value="digital">{tf('subscriptions.kind.digital', '数字订阅')}</option>
-                    <option value="mobile">{tf('subscriptions.kind.mobile', '话费/通信')}</option>
-                    <option value="membership">
-                      {tf('subscriptions.kind.membership', '会员卡')}
-                    </option>
-                    <option value="other">{tf('subscriptions.kind.other', '其他')}</option>
-                  </select>
-                </label>
-                <label className="subscriptions-field">
-                  <span>{tf('subscriptions.form.amount', '金额')}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.amount}
-                    onChange={(e) => setForm((prev) => ({ ...prev, amount: e.target.value }))}
-                  />
-                </label>
-                <label className="subscriptions-field">
-                  <span>{tf('subscriptions.form.currency', '币种')}</span>
-                  <input
-                    value={form.currency}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, currency: e.target.value.toUpperCase() }))
-                    }
-                    placeholder="CNY / USD / HKD"
-                  />
-                </label>
-                <label className="subscriptions-field">
-                  <span>{tf('subscriptions.form.cycle', '计费周期')}</span>
-                  <select
-                    value={form.billingCycle}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        billingCycle: e.target.value as SubscriptionBillingCycle
-                      }))
-                    }
-                  >
-                    <option value="monthly">{tf('subscriptions.cycle.monthly', '每月')}</option>
-                    <option value="quarterly">
-                      {tf('subscriptions.cycle.quarterly', '每季度')}
-                    </option>
-                    <option value="semiannual">
-                      {tf('subscriptions.cycle.semiannual', '每半年')}
-                    </option>
-                    <option value="yearly">{tf('subscriptions.cycle.yearly', '每年')}</option>
-                    <option value="custom">{tf('subscriptions.cycle.custom', '自定义')}</option>
-                  </select>
-                </label>
-                {form.billingCycle === 'custom' ? (
-                  <label className="subscriptions-field">
-                    <span>{tf('subscriptions.form.customDays', '自定义天数')}</span>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={form.customCycleDays}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, customCycleDays: e.target.value }))
-                      }
-                    />
-                  </label>
-                ) : null}
-              </div>
-            </div>
+              <form className="subscriptions-form" onSubmit={handleSubmit}>
+                <div className="subscriptions-form-section subscriptions-form-full">
+                  <div className="subscriptions-form-section-head">
+                    <h4>{tf('subscriptions.form.basicTitle', '基础信息')}</h4>
+                  </div>
+                  <div className="subscriptions-form-grid subscriptions-form-grid-primary">
+                    <label className="subscriptions-field subscriptions-field-wide">
+                      <span>{tf('subscriptions.form.name', '名称')}</span>
+                      <input
+                        value={form.name}
+                        onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                        placeholder={tf(
+                          'subscriptions.form.namePlaceholder',
+                          '例如：Spotify / 中国移动 / 健身月卡'
+                        )}
+                      />
+                    </label>
+                    <label className="subscriptions-field">
+                      <span>{tf('subscriptions.form.kind', '类型')}</span>
+                      <select
+                        value={form.kind}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, kind: e.target.value as SubscriptionKind }))
+                        }
+                      >
+                        <option value="digital">
+                          {tf('subscriptions.kind.digital', '数字订阅')}
+                        </option>
+                        <option value="mobile">
+                          {tf('subscriptions.kind.mobile', '话费/通信')}
+                        </option>
+                        <option value="membership">
+                          {tf('subscriptions.kind.membership', '会员卡')}
+                        </option>
+                        <option value="other">{tf('subscriptions.kind.other', '其他')}</option>
+                      </select>
+                    </label>
+                    <label className="subscriptions-field">
+                      <span>{tf('subscriptions.form.amount', '金额')}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={form.amount}
+                        onChange={(e) => setForm((prev) => ({ ...prev, amount: e.target.value }))}
+                      />
+                    </label>
+                    <label className="subscriptions-field">
+                      <span>{tf('subscriptions.form.currency', '币种')}</span>
+                      <input
+                        value={form.currency}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, currency: e.target.value.toUpperCase() }))
+                        }
+                        placeholder="CNY / USD / HKD"
+                      />
+                    </label>
+                    <label className="subscriptions-field">
+                      <span>{tf('subscriptions.form.cycle', '计费周期')}</span>
+                      <select
+                        value={form.billingCycle}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            billingCycle: e.target.value as SubscriptionBillingCycle
+                          }))
+                        }
+                      >
+                        <option value="monthly">{tf('subscriptions.cycle.monthly', '每月')}</option>
+                        <option value="quarterly">
+                          {tf('subscriptions.cycle.quarterly', '每季度')}
+                        </option>
+                        <option value="semiannual">
+                          {tf('subscriptions.cycle.semiannual', '每半年')}
+                        </option>
+                        <option value="yearly">{tf('subscriptions.cycle.yearly', '每年')}</option>
+                        <option value="custom">{tf('subscriptions.cycle.custom', '自定义')}</option>
+                      </select>
+                    </label>
+                    {form.billingCycle === 'custom' ? (
+                      <label className="subscriptions-field">
+                        <span>{tf('subscriptions.form.customDays', '自定义天数')}</span>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={form.customCycleDays}
+                          onChange={(e) =>
+                            setForm((prev) => ({ ...prev, customCycleDays: e.target.value }))
+                          }
+                        />
+                      </label>
+                    ) : null}
+                  </div>
+                </div>
 
-            <div className="subscriptions-form-section subscriptions-form-full">
-              <div className="subscriptions-form-section-head">
-                <h4>{tf('subscriptions.form.billingTitle', '扣费与日期')}</h4>
-              </div>
-              <div className="subscriptions-form-grid">
-                <label className="subscriptions-field">
-                  <span>{tf('subscriptions.form.account', '扣费账户')}</span>
-                  <select
-                    value={form.accountId}
-                    onChange={(e) => setForm((prev) => ({ ...prev, accountId: e.target.value }))}
-                  >
-                    <option value="">{tf('subscriptions.form.accountNone', '未指定')}</option>
-                    {accounts.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="subscriptions-field subscriptions-field-wide">
-                  <span>{tf('subscriptions.form.provider', '所属平台 / 商户')}</span>
-                  <input
-                    value={form.provider}
-                    onChange={(e) => setForm((prev) => ({ ...prev, provider: e.target.value }))}
-                    placeholder={tf(
-                      'subscriptions.form.providerPlaceholder',
-                      '例如 Apple、腾讯视频、中国移动'
-                    )}
-                  />
-                </label>
-                <label className="subscriptions-field">
-                  <span>{tf('subscriptions.form.renewalDate', '续费日')}</span>
-                  <DatePicker
-                    value={form.renewalDate}
-                    onChange={(value) => handleDateFieldChange('renewalDate', value)}
-                    ariaLabel={tf('subscriptions.form.renewalDate', '续费日')}
-                  />
-                </label>
-                <label className="subscriptions-field">
-                  <span>{tf('subscriptions.form.expireDate', '到期日')}</span>
-                  <DatePicker
-                    value={form.expireDate}
-                    onChange={(value) => handleDateFieldChange('expireDate', value)}
-                    ariaLabel={tf('subscriptions.form.expireDate', '到期日')}
-                  />
-                </label>
-                {/*
+                <div className="subscriptions-form-section subscriptions-form-full">
+                  <div className="subscriptions-form-section-head">
+                    <h4>{tf('subscriptions.form.billingTitle', '扣费与日期')}</h4>
+                  </div>
+                  <div className="subscriptions-form-grid">
+                    <label className="subscriptions-field">
+                      <span>{tf('subscriptions.form.account', '扣费账户')}</span>
+                      <select
+                        value={form.accountId}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, accountId: e.target.value }))
+                        }
+                      >
+                        <option value="">{tf('subscriptions.form.accountNone', '未指定')}</option>
+                        {accounts.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="subscriptions-field subscriptions-field-wide">
+                      <span>{tf('subscriptions.form.provider', '所属平台 / 商户')}</span>
+                      <input
+                        value={form.provider}
+                        onChange={(e) => setForm((prev) => ({ ...prev, provider: e.target.value }))}
+                        placeholder={tf(
+                          'subscriptions.form.providerPlaceholder',
+                          '例如 Apple、腾讯视频、中国移动'
+                        )}
+                      />
+                    </label>
+                    <label className="subscriptions-field">
+                      <span>{tf('subscriptions.form.renewalDate', '续费日')}</span>
+                      <DatePicker
+                        value={form.renewalDate}
+                        onChange={(value) => handleDateFieldChange('renewalDate', value)}
+                        ariaLabel={tf('subscriptions.form.renewalDate', '续费日')}
+                      />
+                    </label>
+                    <label className="subscriptions-field">
+                      <span>{tf('subscriptions.form.expireDate', '到期日')}</span>
+                      <DatePicker
+                        value={form.expireDate}
+                        onChange={(value) => handleDateFieldChange('expireDate', value)}
+                        ariaLabel={tf('subscriptions.form.expireDate', '到期日')}
+                      />
+                    </label>
+                    {/*
                   两个日期都空时必须说清后果,而不是让用户以为「加了订阅就有提醒」:
                   订阅状态是拿 expireDate || renewalDate 算的,两个都空就永远是「正常」,
                   首页「未来与待办」也会跳过它(那里要求有日期才排期)。
                 */}
-                {form.renewalDate || form.expireDate ? null : (
-                  <p className="subscriptions-field-wide subscriptions-field-warning">
-                    {tf(
-                      'subscriptions.form.noDateWarning',
-                      '没有日期就不会提醒:填上续费日或到期日,这条订阅才会出现在首页「未来与待办」。'
+                    {form.renewalDate || form.expireDate ? null : (
+                      <p className="subscriptions-field-wide subscriptions-field-warning">
+                        {tf(
+                          'subscriptions.form.noDateWarning',
+                          '没有日期就不会提醒:填上续费日或到期日,这条订阅才会出现在首页「未来与待办」。'
+                        )}
+                      </p>
                     )}
-                  </p>
-                )}
-                <label className="subscriptions-field">
-                  <span>{tf('subscriptions.form.status', '状态')}</span>
-                  <select
-                    value={form.status}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, status: e.target.value as SubscriptionStatus }))
-                    }
-                  >
-                    <option value="active">{tf('subscriptions.status.active', '正常')}</option>
-                    <option value="paused">{tf('subscriptions.status.paused', '已暂停')}</option>
-                  </select>
-                </label>
-                <label className="subscriptions-checkbox subscriptions-field">
-                  <input
-                    type="checkbox"
-                    checked={form.autoRenew}
-                    onChange={(e) => setForm((prev) => ({ ...prev, autoRenew: e.target.checked }))}
-                  />
-                  <span>{tf('subscriptions.form.autoRenew', '自动续费')}</span>
-                </label>
-              </div>
-            </div>
+                    <label className="subscriptions-field">
+                      <span>{tf('subscriptions.form.status', '状态')}</span>
+                      <select
+                        value={form.status}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            status: e.target.value as SubscriptionStatus
+                          }))
+                        }
+                      >
+                        <option value="active">{tf('subscriptions.status.active', '正常')}</option>
+                        <option value="paused">
+                          {tf('subscriptions.status.paused', '已暂停')}
+                        </option>
+                      </select>
+                    </label>
+                    <label className="subscriptions-checkbox subscriptions-field">
+                      <input
+                        type="checkbox"
+                        checked={form.autoRenew}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, autoRenew: e.target.checked }))
+                        }
+                      />
+                      <span>{tf('subscriptions.form.autoRenew', '自动续费')}</span>
+                    </label>
+                  </div>
+                </div>
 
-            <label className="subscriptions-field subscriptions-form-full">
-              <span>{tf('subscriptions.form.note', '备注')}</span>
-              <textarea
-                value={form.note}
-                onChange={(e) => setForm((prev) => ({ ...prev, note: e.target.value }))}
-                rows={4}
-                placeholder={tf(
-                  'subscriptions.form.notePlaceholder',
-                  '可记录套餐说明、会员权益、卡号尾号等'
-                )}
-              />
-            </label>
-            {error ? (
-              <p className="assistant-wb-issue error subscriptions-form-full">{error}</p>
-            ) : null}
-            <div className="subscriptions-actions subscriptions-form-full">
-              <button type="submit" className="primary">
-                {editingId
-                  ? tf('subscriptions.form.saveEdit', '保存修改')
-                  : tf('subscriptions.form.createTitle', '新增订阅')}
-              </button>
-              {editingId ? (
-                <button type="button" onClick={resetForm}>
-                  {tf('subscriptions.form.cancelEdit', '取消编辑')}
-                </button>
-              ) : null}
-            </div>
-          </form>
-          </>
+                <label className="subscriptions-field subscriptions-form-full">
+                  <span>{tf('subscriptions.form.note', '备注')}</span>
+                  <textarea
+                    value={form.note}
+                    onChange={(e) => setForm((prev) => ({ ...prev, note: e.target.value }))}
+                    rows={4}
+                    placeholder={tf(
+                      'subscriptions.form.notePlaceholder',
+                      '可记录套餐说明、会员权益、卡号尾号等'
+                    )}
+                  />
+                </label>
+                {error ? (
+                  <p className="assistant-wb-issue error subscriptions-form-full">{error}</p>
+                ) : null}
+                <div className="subscriptions-actions subscriptions-form-full">
+                  <button type="submit" className="primary">
+                    {editingId
+                      ? tf('subscriptions.form.saveEdit', '保存修改')
+                      : tf('subscriptions.form.createTitle', '新增订阅')}
+                  </button>
+                  {editingId ? (
+                    <button type="button" onClick={resetForm}>
+                      {tf('subscriptions.form.cancelEdit', '取消编辑')}
+                    </button>
+                  ) : null}
+                </div>
+              </form>
+            </>
           ) : null}
         </section>
 
@@ -944,6 +1004,9 @@ export function SubscriptionsPage() {
             <div className="vi-section-title">
               <h3>{tf('subscriptions.list.title', '订阅清单')}</h3>
             </div>
+            <button type="button" onClick={findCandidatesFromLedger}>
+              {tf('subscriptions.candidates.find', '从账单里找没登记的订阅')}
+            </button>
             {summary.total > 0 ? (
               <span className="metric-chip metric-chip-highlight">
                 {tf('subscriptions.list.count', '已录入')}
@@ -952,6 +1015,43 @@ export function SubscriptionsPage() {
             ) : null}
           </div>
 
+          {candidateList ? (
+            <div className="subscriptions-notice" role="status">
+              <div>
+                <strong>
+                  {tf('subscriptions.candidates.title', '账单里这几个像是订阅,还没登记:')}
+                </strong>
+                {candidateList.length === 0 ? (
+                  <p>
+                    {tf('subscriptions.candidates.empty', '没有找到像订阅、又还没登记的支出。')}
+                  </p>
+                ) : (
+                  <ul>
+                    {candidateList.map((candidate) => (
+                      <li key={candidate.name}>
+                        <span>
+                          {candidate.name} ·{' '}
+                          {tf('subscriptions.candidates.row', '近半年出现 {count} 次,平均 {amount}')
+                            .replace('{count}', String(candidate.occurrences))
+                            .replace('{amount}', `¥${candidate.averageAmount.toFixed(2)}`)}
+                        </span>
+                        <button type="button" onClick={() => addCandidate(candidate)}>
+                          {tf('subscriptions.candidates.add', '加入订阅')}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setCandidateList(null)}
+                aria-label={tf('subscriptions.candidates.dismiss', '关闭')}
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
           {rows.length > 0 && visibleRows.length === 0 ? (
             <EmptyState
               title={tf('subscriptions.list.noMatchTitle', '这个状态暂时没有订阅')}

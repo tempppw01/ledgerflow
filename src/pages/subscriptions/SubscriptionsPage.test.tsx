@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubscriptionItem } from '../../entities/subscription/types';
+import type { Category } from '../../entities/category/types';
+import type { TransactionItem } from '../../entities/transaction/types';
 import { SubscriptionsPage } from './SubscriptionsPage';
 
 /**
@@ -20,6 +22,8 @@ const financeStoreMock = vi.hoisted(() => ({
   state: {
     subscriptions: [] as SubscriptionItem[],
     accounts: [] as never[],
+    transactions: [] as TransactionItem[],
+    categories: [] as Category[],
     addSubscription: vi.fn(),
     updateSubscription: vi.fn(),
     removeSubscription: vi.fn(),
@@ -64,6 +68,8 @@ function renderPage() {
 describe('SubscriptionsPage', () => {
   beforeEach(() => {
     financeStoreMock.state = {
+      transactions: [] as TransactionItem[],
+      categories: [] as Category[],
       subscriptions: [
         subscription('sub-expired', 'Spotify Premium', 'expired'),
         subscription('sub-due', 'iCloud+ 200GB', 'due-soon'),
@@ -186,6 +192,8 @@ describe('SubscriptionsPage', () => {
 describe('订阅表单的日期提醒', () => {
   beforeEach(() => {
     financeStoreMock.state = {
+      transactions: [] as TransactionItem[],
+      categories: [] as Category[],
       subscriptions: [subscription('sub-active', 'Netflix 标准版', 'active')],
       accounts: [],
       addSubscription: vi.fn(),
@@ -214,5 +222,59 @@ describe('订阅表单的日期提醒', () => {
 
     // 夹具的续费日是 2026-11-20,不该再提示「没有日期就不会提醒」
     expect(screen.queryByText(/没有日期就不会提醒/)).not.toBeInTheDocument();
+  });
+
+  /*
+   * 「从账单里找没登记的订阅」入口。
+   *
+   * 判定用的是共享模型(与助手 find_subscription_candidates 同一份规则)——
+   * 所以这里只钉「接线」:按钮能算出候选、加入时会写回订阅、没有候选时说清楚。
+   */
+  describe('订阅页 · 从账单找没登记的订阅', () => {
+    function expense(id: string, note: string, amount = 68) {
+      return {
+        id,
+        type: 'expense' as const,
+        categoryId: 'cat-1',
+        accountId: 'acc-1',
+        amount,
+        date: '2026-11-15',
+        note,
+        tags: [],
+        status: 'completed' as const
+      };
+    }
+
+    it('列出候选,点「加入订阅」后写回订阅并从候选里移除', async () => {
+      financeStoreMock.state.transactions = [
+        expense('tx-1', '某某视频会员'),
+        expense('tx-2', '某某视频会员', 78)
+      ];
+      renderPage();
+
+      fireEvent.click(screen.getByRole('button', { name: '从账单里找没登记的订阅' }));
+
+      expect(screen.getByText(/某某视频会员/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '加入订阅' }));
+
+      expect(financeStoreMock.state.addSubscription).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: '某某视频会员',
+          kind: 'membership',
+          billingCycle: 'monthly'
+        })
+      );
+      // 加过之后就从候选里消失了(不需要用户再点一次关闭)
+      await waitFor(() => expect(screen.queryByText(/某某视频会员/)).not.toBeInTheDocument());
+    });
+
+    it('没有候选时说清楚,而不是留一个空面板', () => {
+      financeStoreMock.state.transactions = [expense('tx-3', '买了一台显示器', 1299)];
+      renderPage();
+
+      fireEvent.click(screen.getByRole('button', { name: '从账单里找没登记的订阅' }));
+
+      expect(screen.getByText(/没有找到像订阅/)).toBeInTheDocument();
+    });
   });
 });
