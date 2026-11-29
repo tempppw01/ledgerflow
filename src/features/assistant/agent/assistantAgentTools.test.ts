@@ -303,7 +303,9 @@ describe('assistantAgentTools', () => {
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('adjust_account_balance');
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('delete_account');
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('restore_account');
-    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('修改或删除账单前');
+    // 改/删账单必须点名工具:只说「调用工具」模型会自己挑,挑成 create 就多记一笔
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('update_transaction');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('delete_transaction');
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('linkedTransactionCount');
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('confirmLinkedTransactions=true');
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('校准实际余额');
@@ -1209,5 +1211,36 @@ describe('助手生成订阅支出', () => {
     const { payload } = generate({});
     expect(payload.ok).toBe(false);
     expect(payload.error).toContain('list_subscriptions');
+  });
+});
+
+/*
+ * 工具清单与系统提示词必须一一对得上。
+ *
+ * 这个测试是给「下一个人」写的:往 ASSISTANT_AGENT_TOOLS 里加工具很容易,
+ * 忘了在提示词里说清「什么时候用它、别用它做什么」却很难被发现 —— 模型只会
+ * 在一半情况下想起来用。反过来,提示词里提了一个不存在的工具名更糟:
+ * 模型会去调一个不存在的函数,用户看到的是「助手好像傻了」。
+ */
+describe('工具与系统提示词一一对应', () => {
+  const toolNames = ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name);
+
+  it('每个工具都在提示词里有对应规则', () => {
+    const missing = toolNames.filter((name) => !ASSISTANT_AGENT_INSTRUCTIONS.includes(name));
+    expect(missing).toEqual([]);
+  });
+
+  it('提示词里提到的工具名都真实存在', () => {
+    const mentioned = new Set(ASSISTANT_AGENT_INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []);
+    const unknown = [...mentioned].filter((name) => !toolNames.includes(name));
+    expect(unknown).toEqual([]);
+  });
+
+  it('工具名不重复,且每个都带 description 和 object 入参', () => {
+    expect(new Set(toolNames).size).toBe(toolNames.length);
+    ASSISTANT_AGENT_TOOLS.forEach((tool) => {
+      expect(tool.function.description?.trim().length ?? 0).toBeGreaterThan(0);
+      expect(tool.function.parameters).toMatchObject({ type: 'object' });
+    });
   });
 });

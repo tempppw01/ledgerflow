@@ -621,7 +621,7 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '2. 用户明确要求开户时调用 create_account;账户类型只使用现金、借记卡、储蓄卡或虚拟账户。信用卡、借款等负债请在负债模式处理。',
   '3. 用户要求给账户改名或改类型时调用 update_account;校准实际余额时调用 adjust_account_balance。操作前先调用 list_accounts 确认唯一账户;同一轮拿到明确 id 后直接复用,不要为每个后续动作重复查询同一账户。',
   '4. 用户说了明确的账目内容就调用 create_transactions 落账;信息不足时先问一句再动手。',
-  '5. 修改或删除账单前必须先 query_transactions 找到目标账单 id,拿到明确 id 后再调用工具;',
+  '5. 改动已有账单前必须先 query_transactions 找到目标账单 id:改金额/分类/日期用 update_transaction,删除用 delete_transaction(进回收站,可撤销)。',
   '   如果匹配到多笔且无法确定,先列出候选让用户选择,不要批量删除。',
   '6. 删除账户前检查关联流水数。只要 linkedTransactionCount 大于 0,必须先向用户说明影响并等待明确确认,之后才能再次调用 delete_account 并传 confirmLinkedTransactions=true。',
   '7. 用户要找回已删除账户时,先调用 list_accounts(includeTrashed=true),再调用 restore_account。',
