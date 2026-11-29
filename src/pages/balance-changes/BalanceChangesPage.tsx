@@ -4,6 +4,10 @@ import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { useTFallback } from '../../shared/lib/useTFallback';
 import { formatCurrencyFixed2 } from '../../shared/lib/format';
 import { toLocalDateKey, todayLocalDateKey } from '../../shared/lib/localDate';
+import {
+  BALANCE_CHANGE_TYPES,
+  BALANCE_CHANGE_TYPE_KEYS
+} from '../../features/balance-changes/model/balanceChangeLabels';
 import { EmptyState } from '../../shared/ui/EmptyState';
 
 /**
@@ -23,25 +27,11 @@ import { EmptyState } from '../../shared/ui/EmptyState';
  *
  * 筛选与分页写进 URL,刷新/返回都还在(与交易页一致)。
  */
-const TYPE_OPTIONS = [
-  'transaction-income',
-  'transaction-expense',
-  'transaction-budget',
-  'transaction-repayment',
-  'transaction-refund',
-  'manual-adjustment'
-] as const;
-
+/* 类型与文案来自 features/balance-changes/model/balanceChangeLabels.ts —— 助手也用同一份。 */
+const TYPE_OPTIONS = BALANCE_CHANGE_TYPES;
 type TypeOption = (typeof TYPE_OPTIONS)[number];
 
-const TYPE_LABEL_KEYS: Record<TypeOption, string> = {
-  'transaction-income': 'transactionIncome',
-  'transaction-expense': 'transactionExpense',
-  'transaction-budget': 'transactionBudget',
-  'transaction-repayment': 'transactionRepayment',
-  'transaction-refund': 'transactionRefund',
-  'manual-adjustment': 'manualAdjustment'
-};
+const TYPE_LABEL_KEYS = BALANCE_CHANGE_TYPE_KEYS;
 
 const RANGE_OPTIONS = ['all', '7d', '30d', '90d', 'month'] as const;
 type RangeOption = (typeof RANGE_OPTIONS)[number];
@@ -82,8 +72,7 @@ interface EntryRow {
  */
 function fill(template: string, values: Record<string, string | number>) {
   return Object.entries(values).reduce(
-    (text, [key, value]) =>
-      text.replace(new RegExp(`\\{\\{?${key}\\}?\\}`, 'g'), String(value)),
+    (text, [key, value]) => text.replace(new RegExp(`\\{\\{?${key}\\}?\\}`, 'g'), String(value)),
     template
   );
 }
@@ -262,16 +251,7 @@ export function BalanceChangesPage() {
         b.id.localeCompare(a.id)
     );
     return result;
-  }, [
-    accountFilter,
-    accounts,
-    entries,
-    keyword,
-    rangeFilter,
-    tf,
-    transactions,
-    typeFilter
-  ]);
+  }, [accountFilter, accounts, entries, keyword, rangeFilter, tf, transactions, typeFilter]);
 
   /** 汇总口径 = 筛选后的全部,不是当前页。 */
   const summary = useMemo(() => {
@@ -344,7 +324,10 @@ export function BalanceChangesPage() {
   const visibleGroups = dayGroups.slice((safePage - 1) * daysPerPage, safePage * daysPerPage);
   const hasAnyEntry = entries.length > 0;
   const isFiltered =
-    Boolean(keyword.trim()) || typeFilter !== 'all' || accountFilter !== 'all' || rangeFilter !== 'all';
+    Boolean(keyword.trim()) ||
+    typeFilter !== 'all' ||
+    accountFilter !== 'all' ||
+    rangeFilter !== 'all';
 
   useEffect(() => {
     if (page !== safePage) {
@@ -366,7 +349,10 @@ export function BalanceChangesPage() {
     <tr className="balance-change-detail-row" key={`${row.id}-detail`}>
       <td colSpan={6}>
         <div className="balance-change-detail">
-          <div className="balance-change-flow" aria-label={tf('balanceChanges.flowAria', '余额变化路径')}>
+          <div
+            className="balance-change-flow"
+            aria-label={tf('balanceChanges.flowAria', '余额变化路径')}
+          >
             <div>
               <span>{tf('balanceChanges.before', '变动前')}</span>
               <strong>{formatCurrencyFixed2(row.beforeBalance)}</strong>
@@ -415,12 +401,20 @@ export function BalanceChangesPage() {
         <div>
           <dt>{tf('balanceChanges.metrics.increase', '增加')}</dt>
           <dd className="is-positive">{formatCurrencyFixed2(summary.increase)}</dd>
-          <small>{fill(tf('balanceChanges.entryCount', '{{value}} 笔'), { value: summary.increaseCount })}</small>
+          <small>
+            {fill(tf('balanceChanges.entryCount', '{{value}} 笔'), {
+              value: summary.increaseCount
+            })}
+          </small>
         </div>
         <div>
           <dt>{tf('balanceChanges.metrics.decrease', '减少')}</dt>
           <dd className="is-negative">{formatCurrencyFixed2(summary.decrease)}</dd>
-          <small>{fill(tf('balanceChanges.entryCount', '{{value}} 笔'), { value: summary.decreaseCount })}</small>
+          <small>
+            {fill(tf('balanceChanges.entryCount', '{{value}} 笔'), {
+              value: summary.decreaseCount
+            })}
+          </small>
         </div>
         <div>
           <dt>{tf('balanceChanges.metrics.count', '笔数')}</dt>
@@ -507,7 +501,9 @@ export function BalanceChangesPage() {
       ) : (
         <>
           <table className="balance-change-table">
-            <caption className="visually-hidden">{tf('balanceChanges.tableCaption', '余额变动记录')}</caption>
+            <caption className="visually-hidden">
+              {tf('balanceChanges.tableCaption', '余额变动记录')}
+            </caption>
             <thead>
               <tr>
                 <th scope="col">{tf('balanceChanges.table.time', '时间')}</th>
@@ -525,23 +521,23 @@ export function BalanceChangesPage() {
             {visibleGroups.map((group) => (
               <tbody key={group.key} className="balance-change-day">
                 {group.rows.length > 1 ? (
-                <tr className="balance-change-day-head">
-                  <th scope="rowgroup" colSpan={4}>
-                    <span className="balance-change-day-label">{group.label}</span>
-                    <span className="balance-change-day-count">
-                      {fill(tf('balanceChanges.entryCount', '{{value}} 笔'), {
-                        value: group.rows.length
+                  <tr className="balance-change-day-head">
+                    <th scope="rowgroup" colSpan={4}>
+                      <span className="balance-change-day-label">{group.label}</span>
+                      <span className="balance-change-day-count">
+                        {fill(tf('balanceChanges.entryCount', '{{value}} 笔'), {
+                          value: group.rows.length
+                        })}
+                      </span>
+                    </th>
+                    {/* 当天净额只出现一次:原来「变动」列与「小计」写的是同一个数字 */}
+                    <td className="is-numeric balance-change-day-subtotal">
+                      {fill(tf('balanceChanges.day.total', '小计 {{amount}}'), {
+                        amount: `${signOf(group.net)}${formatCurrencyFixed2(Math.abs(group.net))}`
                       })}
-                    </span>
-                  </th>
-                  {/* 当天净额只出现一次:原来「变动」列与「小计」写的是同一个数字 */}
-                  <td className="is-numeric balance-change-day-subtotal">
-                    {fill(tf('balanceChanges.day.total', '小计 {{amount}}'), {
-                      amount: `${signOf(group.net)}${formatCurrencyFixed2(Math.abs(group.net))}`
-                    })}
-                  </td>
-                  <td />
-                </tr>
+                    </td>
+                    <td />
+                  </tr>
                 ) : null}
                 {group.rows.map((row) => {
                   const expanded = expandedIds.includes(row.id);
@@ -610,17 +606,25 @@ export function BalanceChangesPage() {
               >
                 {DAY_PAGE_SIZES.map((size) => (
                   <option key={size} value={size}>
-                    {fill(tf('balanceChanges.pagination.daysSize', '{{value}} 天'), { value: size })}
+                    {fill(tf('balanceChanges.pagination.daysSize', '{{value}} 天'), {
+                      value: size
+                    })}
                   </option>
                 ))}
               </select>
             </label>
             <span className="balance-change-page-info">
-              {fill(tf('balanceChanges.pagination.summary', '第 {{page}} / {{total}} 页 · 共 {{days}} 天'), {
-                page: safePage,
-                total: totalPages,
-                days: dayGroups.length
-              })}
+              {fill(
+                tf(
+                  'balanceChanges.pagination.summary',
+                  '第 {{page}} / {{total}} 页 · 共 {{days}} 天'
+                ),
+                {
+                  page: safePage,
+                  total: totalPages,
+                  days: dayGroups.length
+                }
+              )}
             </span>
             <div className="balance-change-pagination-actions">
               <button

@@ -1,5 +1,10 @@
 import type { Account } from '../../../entities/account/types';
 import type { Category } from '../../../entities/category/types';
+import type { BalanceChangeEntry } from '../../../entities/transaction/types';
+import {
+  BALANCE_CHANGE_TYPE_LABELS,
+  UNKNOWN_BALANCE_CHANGE_LABEL
+} from '../../balance-changes/model/balanceChangeLabels';
 import type { TransactionItem, TransactionType } from '../../../entities/transaction/types';
 import type { SubscriptionItem } from '../../../entities/subscription/types';
 import { ACCOUNT_TYPE_LABELS } from '../../accounts/model/accountTypes';
@@ -69,6 +74,8 @@ export interface AgentToolContext {
   subscriptions: SubscriptionItem[];
   /** 回收站里的订阅:用户说「把我删掉的订阅找回来」时要能查到它们(不计入月成本)。 */
   trashedSubscriptions: SubscriptionItem[];
+  /** 余额变动记录(含手动调整):账单流水解释不了「余额为什么变了」。 */
+  balanceChangeEntries: BalanceChangeEntry[];
   addSubscription: (
     payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ) => string;
@@ -452,6 +459,36 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'list_balance_changes',
+      description:
+        '查询账户余额的变动记录:每一笔是收入入账 / 支出扣减 / 预算变动 / 还款扣减 / 退款回补 / 手动调整,并给出变动前后余额。回答「余额为什么少了」「这笔调整是谁改的」时用它 —— 账单流水里**没有**手动调整,只查流水解释不了余额变化。只读。',
+      parameters: {
+        type: 'object',
+        properties: {
+          account: { type: 'string', description: '账户名称,缺省为全部账户' },
+          type: {
+            type: 'string',
+            enum: [
+              'transaction-income',
+              'transaction-expense',
+              'transaction-budget',
+              'transaction-repayment',
+              'transaction-refund',
+              'manual-adjustment'
+            ],
+            description: '只看某种变动类型'
+          },
+          startDate: { type: 'string', description: '开始日期 YYYY-MM-DD' },
+          endDate: { type: 'string', description: '结束日期 YYYY-MM-DD' },
+          limit: { type: 'number', description: '返回条数,默认 20,最多 50' }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'find_subscription_candidates',
       description:
         '在账单流水里找「像是订阅、但订阅管理里还没登记」的支出:按备注聚合,用与账单预览卡相同的关键词规则判断像不像订阅,再与已有订阅按名称比对。回答「我有哪些订阅没登记」「每月还有哪些固定支出漏了」时用它。只读,不会创建订阅。',
@@ -790,6 +827,7 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '21. 用户要找回已删除的订阅时,先 list_subscriptions(includeTrashed=true) 拿到 id,再 restore_subscription。带 trashed 的条目在回收站里、不计入月成本合计,恢复之后才重新算;不要在在用列表里按名字猜一个然后「恢复」它 —— 那是另一条订阅。',
   '22. 用户问「有没有重复记的账」时调用 find_duplicate_transactions(与交易页「检查重复账单」同一份规则)。**只报告,不要自己删**:把每组的日期、金额、备注列出来,让用户确认保留哪一笔,再用 delete_transaction 逐条处理。没找到重复就直说没有,不要凭记忆猜。',
   '23. 用户问「有没有订阅没登记」「每月还有哪些固定支出漏了」时调用 find_subscription_candidates(它用的是账单预览卡那套关键词规则,判断与「加入订阅管理」按钮一致)。**只报告**:列出候选的名称、近几个月出现几次、大概每月多少钱,再问用户要不要用 create_subscription 加进去;已经登记过的不要重复加,也不要把一次性消费硬说成订阅。',
+  '24. 用户问「余额怎么少了 / 这个月差额在哪」时,先调用 list_balance_changes(它包含**手动调整**,账单流水里看不到),再按需 query_transactions;两者是两套记录,不要把数字混成一个。说明时用工具给的 beforeBalance / afterBalance,不要自己倒推。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(
     ([intent, words]) => `${intent}:${words.join('、')}`
@@ -816,6 +854,20 @@ function toText(value: unknown): string {
 function toNumber(value: unknown): number | null {
   const parsed = typeof value === 'number' ? value : Number(toText(value));
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * 读可选数字参数。
+ *
+ * **别写成 `toNumber(value) ?? 默认值`**:`toNumber(undefined)` 返回的是 **0** 而不是
+ * `null`(`Number('') === 0`),而 `0 ?? 10` 仍然是 0 —— 默认值永远不生效。
+ * 这个坑在本文件里出现过两次(订阅候选的 months 变成 1 个月、余额变动与账单查询的
+ * limit 变成 1 条),所以把判断收进这个函数,别再手写。
+ */
+function toNumberOrDefault(value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = toNumber(value);
+  return parsed === null ? fallback : parsed;
 }
 
 function toFundAccountType(value: unknown): FundAccountType | null {
@@ -1037,7 +1089,7 @@ function executeListAccounts(
     ? (toText(args.type) as Account['type'])
     : undefined;
   const includeTrashed = args.includeTrashed === true;
-  const limit = Math.min(Math.max(Math.trunc(toNumber(args.limit) ?? 20), 1), 50);
+  const limit = Math.min(Math.max(Math.trunc(toNumberOrDefault(args.limit, 20)), 1), 50);
   const matches = (account: Account) => {
     if (typeFilter && account.type !== typeFilter) return false;
     if (!keyword) return true;
@@ -1593,7 +1645,10 @@ function executeQuery(args: Record<string, unknown>, ctx: AgentToolContext): Age
   const categoryFilter = toText(args.category);
   const startDate = toText(args.startDate);
   const endDate = toText(args.endDate);
-  const limit = Math.min(Math.max(Math.trunc(toNumber(args.limit) ?? 10), 1), MAX_QUERY_LIMIT);
+  const limit = Math.min(
+    Math.max(Math.trunc(toNumberOrDefault(args.limit, 10)), 1),
+    MAX_QUERY_LIMIT
+  );
   const includeTrashed = args.includeTrashed === true;
 
   // 回收站里的账单不进 summarize(那是「花了多少」的口径);这里只用于「找回删错的那笔」。
@@ -1701,6 +1756,83 @@ function executeSummary(args: Record<string, unknown>, ctx: AgentToolContext): A
   };
 }
 
+/* ---------- 账户:余额变动(只读) ---------- */
+
+/**
+ * 查余额变动记录。
+ *
+ * 为什么需要:账户余额与账单流水之间还夹着一层**余额变动**(手动调整、退款回补…),
+ * 助手原先只看得见前两者。用户问「这个月余额怎么少了 500」而那是手动调整时,
+ * 助手只能说「账单里没有这笔」—— 用户只好自己翻余额变动页。
+ *
+ * 只读,且**不做推算**:把 before/after 原样给出,让模型照着讲清楚。
+ */
+function executeListBalanceChanges(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const limit = Math.min(Math.max(Math.trunc(toNumberOrDefault(args.limit, 20)), 1), 50);
+  const typeFilter = toText(args.type).trim();
+  const accountName = toText(args.account).trim();
+  const startDate = toText(args.startDate).trim();
+  const endDate = toText(args.endDate).trim();
+  const all = ctx.balanceChangeEntries || [];
+
+  let accountId: string | null = null;
+  if (accountName) {
+    const matched = ctx.accounts.find(
+      (item) => item.name.trim().toLowerCase() === accountName.toLowerCase()
+    );
+    if (!matched) {
+      return subscriptionFailure(`未找到账户:${accountName}。可先用 list_accounts 确认账户名称。`);
+    }
+    accountId = matched.id;
+  }
+
+  const rows = all
+    .filter((entry) => (accountId ? entry.accountId === accountId : true))
+    .filter((entry) => (typeFilter ? entry.type === typeFilter : true))
+    .filter((entry) =>
+      startDate ? resolveTransactionLocalDay(entry.createdAt) >= startDate : true
+    )
+    .filter((entry) => (endDate ? resolveTransactionLocalDay(entry.createdAt) <= endDate : true))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const netChange = normalizeMoney(rows.reduce((sum, entry) => sum + Number(entry.amount || 0), 0));
+  const viewId = toViewId('agent-balance-changes', 0);
+
+  return {
+    content: JSON.stringify({
+      ok: true,
+      count: rows.length,
+      netChange,
+      truncated: rows.length > limit,
+      entries: rows.slice(0, limit).map((entry) => ({
+        id: entry.id,
+        account: findAccountName(ctx.accounts, entry.accountId),
+        type: entry.type,
+        typeLabel: BALANCE_CHANGE_TYPE_LABELS[entry.type] || UNKNOWN_BALANCE_CHANGE_LABEL,
+        amount: normalizeMoney(Number(entry.amount || 0)),
+        beforeBalance: normalizeMoney(Number(entry.beforeBalance || 0)),
+        afterBalance: normalizeMoney(Number(entry.afterBalance || 0)),
+        date: resolveTransactionLocalDay(entry.createdAt),
+        note: entry.note || entry.remark || null
+      }))
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'read',
+        label: rows.length
+          ? `已读取 ${rows.length} 条余额变动,净变化 ¥${netChange.toFixed(2)}`
+          : '没有符合条件的余额变动记录',
+        undoable: false
+      }
+    ],
+    undo: []
+  };
+}
+
 /* ---------- 订阅:找出「像订阅但还没登记」的支出(只读) ---------- */
 
 /** 往回数几个月的本地日历日,用作时间窗起点。 */
@@ -1726,10 +1858,7 @@ function executeFindSubscriptionCandidates(
   args: Record<string, unknown>,
   ctx: AgentToolContext
 ): AgentToolExecution {
-  // 注意:toNumber(undefined) 返回 0 而不是 null,所以缺省值必须在这里判,
-  // 否则「没传 months」会被当成 1 —— 时间窗突然收窄,候选全被筛掉。
-  const rawMonths = args.months === undefined ? 6 : toNumber(args.months);
-  const months = Math.min(Math.max(Math.trunc(rawMonths ?? 6), 1), 12);
+  const months = Math.min(Math.max(Math.trunc(toNumberOrDefault(args.months, 6)), 1), 12);
   const windowStart = monthsAgoDateKey(months);
 
   const groups = new Map<
@@ -3365,6 +3494,8 @@ export function executeAssistantToolCall(
       return executeQuery(args, ctx);
     case 'summarize_transactions':
       return executeSummary(args, ctx);
+    case 'list_balance_changes':
+      return executeListBalanceChanges(args, ctx);
     case 'find_subscription_candidates':
       return executeFindSubscriptionCandidates(args, ctx);
     case 'find_duplicate_transactions':

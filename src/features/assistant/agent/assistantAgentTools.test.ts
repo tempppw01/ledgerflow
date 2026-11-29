@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Account } from '../../../entities/account/types';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
+import type { BalanceChangeEntry } from '../../../entities/transaction/types';
 import type { SubscriptionItem } from '../../../entities/subscription/types';
 import type { ChatToolCall } from '../api/openaiCompatibleClient';
 import {
@@ -133,6 +134,30 @@ function createContext() {
     }
   ];
 
+  /* 余额变动:助手据此回答「余额为什么变了」(手动调整只在记录里,账单流水看不到)。 */
+  const balanceChangeEntries: BalanceChangeEntry[] = [
+    {
+      id: 'bc-1',
+      accountId: 'acc-card',
+      type: 'transaction-expense',
+      amount: -28,
+      beforeBalance: 5028,
+      afterBalance: 5000,
+      createdAt: '2026-11-09T12:00:00.000Z',
+      note: '午餐'
+    },
+    {
+      id: 'bc-2',
+      accountId: 'acc-card',
+      type: 'manual-adjustment',
+      amount: -500,
+      beforeBalance: 5500,
+      afterBalance: 5000,
+      createdAt: '2026-11-20T09:00:00.000Z',
+      note: '手动校准'
+    }
+  ];
+
   const ctx: AgentToolContext = {
     // 工作副本:与 store 数组分离,由工具执行时同步更新。
     categories: [...categories],
@@ -143,6 +168,7 @@ function createContext() {
     trashedTransactions: [...trashed],
     subscriptions: [...subscriptions],
     trashedSubscriptions: [...trashedSubscriptions],
+    balanceChangeEntries: [...balanceChangeEntries],
     restoreSubscription: vi.fn((id: string) => {
       const index = trashedSubscriptions.findIndex((item) => item.id === id);
       if (index >= 0) {
@@ -1836,5 +1862,142 @@ describe('助手找没登记的订阅', () => {
     );
     expect(narrow).toMatchObject({ months: 2 });
     expect(narrow.candidates[0].occurrences).toBe(2);
+  });
+
+  /*
+   * 余额变动(list_balance_changes)。
+   *
+   * 这一层是「账户余额与账单流水之间」的记录:手动调整、退款回补都在这里,
+   * 而账单流水里看不到。助手原先只有前两者,于是「余额怎么少了 500」这种问题
+   * 一旦涉及手动调整就答不出来 —— 用户只能自己去翻余额变动页。
+   */
+  describe('助手查余额变动', () => {
+    function changes(args: Record<string, unknown> = {}) {
+      const { ctx } = createContext();
+      return JSON.parse(
+        executeAssistantToolCall(createCall('list_balance_changes', args), ctx).content
+      );
+    }
+
+    it('工具与提示词都暴露了它,并点明「手动调整不在流水里」', () => {
+      expect(ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name)).toContain(
+        'list_balance_changes'
+      );
+      expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('list_balance_changes');
+      expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('手动调整');
+    });
+
+    it('按时间倒序返回,并给出净变化与中文类型', () => {
+      const payload = changes();
+
+      expect(payload).toMatchObject({ ok: true, count: 2, netChange: -528 });
+      expect(payload.entries[0]).toMatchObject({
+        id: 'bc-2',
+        account: '招商银行卡',
+        type: 'manual-adjustment',
+        typeLabel: '手动调整',
+        amount: -500,
+        beforeBalance: 5500,
+        afterBalance: 5000,
+        date: '2026-11-20'
+      });
+      expect(payload.entries[1]).toMatchObject({ typeLabel: '支出扣减' });
+    });
+
+    it('可以只看手动调整(这是账单流水答不了的那一类)', () => {
+      const payload = changes({ type: 'manual-adjustment' });
+
+      expect(payload.count).toBe(1);
+      expect(payload.entries[0].id).toBe('bc-2');
+      expect(payload.netChange).toBe(-500);
+    });
+
+    it('账户名写错时先失败,不静默返回全部', () => {
+      const payload = changes({ account: '不存在的卡' });
+
+      expect(payload.ok).toBe(false);
+      expect(payload.error).toContain('list_accounts');
+    });
+
+    it('是只读操作:没有撤销项', () => {
+      const { ctx } = createContext();
+      const before = JSON.stringify(ctx.balanceChangeEntries);
+
+      const result = executeAssistantToolCall(createCall('list_balance_changes', {}), ctx);
+
+      expect(result.undo).toEqual([]);
+      expect(result.views[0]).toMatchObject({ kind: 'read', undoable: false });
+      expect(JSON.stringify(ctx.balanceChangeEntries)).toBe(before);
+    });
+  });
+
+  /*
+   * 可选数字参数的默认值。
+   *
+   * `toNumber(undefined)` 返回 **0** 而不是 null(`Number('') === 0`),于是
+   * `toNumber(args.limit) ?? 10` 这种写法里默认值**永远不生效** —— 不传 limit 就被当成
+   * limit=1。这个坑在本文件里实际咬过两次:订阅候选的时间窗变成 1 个月、
+   * 余额变动的 limit 变成 1 条;修的时候还发现 list_accounts 与 query_transactions
+   * 也中了同一招(助手列账户只看得到 1 个、查账单只拿到 1 条)。
+   *
+   * 所以这里直接用「不传参数时的条数」把它钉住。
+   */
+  describe('可选数字参数的默认值', () => {
+    it('list_accounts 不传 limit 时返回全部账户,而不是 1 个', () => {
+      const { ctx } = createContext();
+
+      const payload = JSON.parse(
+        executeAssistantToolCall(createCall('list_accounts', {}), ctx).content
+      );
+
+      expect(payload.accounts).toHaveLength(2);
+    });
+
+    it('query_transactions 不传 limit 时返回 10 条,而不是 1 条', () => {
+      const { ctx } = createContext();
+      for (let index = 0; index < 12; index += 1) {
+        ctx.transactions.push({
+          id: `extra-${index}`,
+          type: 'expense',
+          categoryId: 'cat-food',
+          accountId: 'acc-card',
+          amount: 10 + index,
+          date: `2026-11-${String(index + 1).padStart(2, '0')}`,
+          note: `第 ${index} 笔`,
+          tags: [],
+          status: 'completed'
+        });
+      }
+
+      const payload = JSON.parse(
+        executeAssistantToolCall(createCall('query_transactions', {}), ctx).content
+      );
+
+      expect(payload.count).toBe(10);
+    });
+
+    it('list_balance_changes 不传 limit 时返回 20 条,并标出被截断', () => {
+      const { ctx } = createContext();
+      ctx.balanceChangeEntries.length = 0;
+      for (let index = 0; index < 25; index += 1) {
+        ctx.balanceChangeEntries.push({
+          id: `bc-extra-${index}`,
+          accountId: 'acc-card',
+          type: 'manual-adjustment',
+          amount: -1,
+          beforeBalance: 100,
+          afterBalance: 99,
+          createdAt: `2026-11-${String((index % 28) + 1).padStart(2, '0')}T00:00:00.000Z`
+        });
+      }
+
+      const payload = JSON.parse(
+        executeAssistantToolCall(createCall('list_balance_changes', {}), ctx).content
+      );
+
+      expect(payload.count).toBe(25);
+      expect(payload.entries).toHaveLength(20);
+      expect(payload.truncated).toBe(true);
+    });
   });
 });

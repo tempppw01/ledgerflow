@@ -36,6 +36,7 @@ import type { ChatToolDefinition } from '../api/openaiCompatibleClient';
 import type { Account } from '../../../entities/account/types';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
+import type { BalanceChangeEntry } from '../../../entities/transaction/types';
 import type { SubscriptionItem } from '../../../entities/subscription/types';
 import type { BudgetRecommendation } from '../../smart-budget/model/budgetPlanner';
 import { useDebugLogStore } from '../../../shared/store/useDebugLogStore';
@@ -127,6 +128,8 @@ interface UseAssistantWorkbenchInput {
   subscriptions?: SubscriptionItem[];
   /** 回收站里的订阅:助手据此回答「把我删掉的订阅找回来」。 */
   trashedSubscriptions?: SubscriptionItem[];
+  /** 余额变动记录(含手动调整):助手据此回答「余额为什么变了」。 */
+  balanceChangeEntries?: BalanceChangeEntry[];
   addSubscription?: (
     payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ) => string;
@@ -634,6 +637,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     trashedTransactions: [...(input.trashedTransactions || [])],
     subscriptions: [...(input.subscriptions || [])],
     trashedSubscriptions: [...(input.trashedSubscriptions || [])],
+    balanceChangeEntries: [...(input.balanceChangeEntries || [])],
     restoreSubscription:
       input.restoreSubscription ||
       (() => {
