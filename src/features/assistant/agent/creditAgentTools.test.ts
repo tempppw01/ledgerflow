@@ -345,4 +345,27 @@ describe('creditAgentTools 写入类工具', () => {
     expect(storeRecords.some((record) => record.id === 'rec-1')).toBe(true);
     expect(storeDebts.find((item) => item.id === 'debt-card')?.balance).toBe(4200);
   });
+
+  /*
+   * 全工具冒烟:信贷这套 13 个工具在**不传参数**时都不能崩。
+   *
+   * 与记账助手那条同一个理由:工具面越大,「少判一个空值」的概率越高,
+   * 而那种错只会在用户真用到某个工具时才暴露。这里只要求不抛异常、返回合法 JSON、
+   * 带 boolean 的 ok;写入类工具缺参数回 ok:false 是预期(先问一句,不是崩掉)。
+   */
+  describe('creditAgentTools 全工具冒烟', () => {
+    it('每个工具都不抛异常,并返回带 ok 的 JSON', () => {
+      const { ctx } = createContext();
+
+      CREDIT_AGENT_TOOLS.forEach((tool) => {
+        const name = tool.function.name;
+        let content = '';
+        expect(() => {
+          content = executeCreditToolCall(createCall(name, {}), ctx).content;
+        }, `${name} 不该抛异常`).not.toThrow();
+        expect(() => JSON.parse(content), `${name} 的返回必须是合法 JSON`).not.toThrow();
+        expect(typeof JSON.parse(content).ok, `${name} 必须回 ok`).toBe('boolean');
+      });
+    });
+  });
 });

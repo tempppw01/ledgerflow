@@ -190,4 +190,23 @@ describe('investment agent tools', () => {
     const execution = executeInvestmentToolCall(call('unknown_tool', {}), ctx);
     expect(JSON.parse(execution.content)).toMatchObject({ ok: false });
   });
+
+  /*
+   * 全工具冒烟:投资这套 4 个工具在**不传参数**时都不能崩(与记账/信贷同一标准)。
+   */
+  describe('investmentAgentTools 全工具冒烟', () => {
+    it('每个工具都不抛异常,并返回带 ok 的 JSON', () => {
+      const { ctx } = createContext();
+
+      INVESTMENT_AGENT_TOOLS.forEach((tool) => {
+        const name = tool.function.name;
+        let content = '';
+        expect(() => {
+          content = executeInvestmentToolCall(call(name, {}), ctx).content;
+        }, `${name} 不该抛异常`).not.toThrow();
+        expect(() => JSON.parse(content), `${name} 的返回必须是合法 JSON`).not.toThrow();
+        expect(typeof JSON.parse(content).ok, `${name} 必须回 ok`).toBe('boolean');
+      });
+    });
+  });
 });
