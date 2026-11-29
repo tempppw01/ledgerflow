@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTFallback } from '../../shared/lib/useTFallback';
@@ -15,7 +15,13 @@ import { useDemoMode } from '../../features/auth/ui/demoMode';
 import { useMenuKeyboard } from '../../shared/lib/useMenuKeyboard';
 import { useDialogFocus } from '../../shared/lib/useDialogFocus';
 import { resolvePageTitle, useDocumentTitle } from '../../shared/lib/documentTitle';
-import { SettingsPage } from '../../pages/settings/SettingsPage';
+/*
+ * 设置页按需加载:它只在「设置浮层」打开时才渲染,却因为静态 import 进了入口 chunk
+ * (实测入口里有整个 SettingsPage 及其面板)。浮层由用户动作触发,晚一个 chunk 可以接受。
+ */
+const SettingsPage = lazy(() =>
+  import('../../pages/settings/SettingsPage').then((module) => ({ default: module.SettingsPage }))
+);
 import { APP_LOGO_URL } from '../../shared/config/app';
 import {
   ARCHIVE_ICON_URL,
@@ -589,7 +595,8 @@ export function AppLayout() {
       eyebrow: tf('navMobile.latestUpdate', '最近更新'),
       title: tf(
         monthTransactionCount === 1 ? 'navMobile.monthlyRecordsOne' : 'navMobile.monthlyRecords',
-        '本月已记录 {{count}} 笔')
+        '本月已记录 {{count}} 笔'
+      )
         .split('{{count}}')
         .join(String(monthTransactionCount)),
       description: latestSummary
@@ -1152,7 +1159,9 @@ export function AppLayout() {
             aria-label={tf('nav.settings', '设置')}
             onClick={(event) => event.stopPropagation()}
           >
-            <SettingsPage variant="overlay" onClose={closeSettingsOverlay} />
+            <Suspense fallback={null}>
+              <SettingsPage variant="overlay" onClose={closeSettingsOverlay} />
+            </Suspense>
           </section>
         </div>
       ) : null}

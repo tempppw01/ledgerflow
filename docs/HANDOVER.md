@@ -716,3 +716,19 @@ v0.50.50 的说明里我写过"这个流程没有在浏览器里重新验过"。
 `node_modules` 里**没装**(`node_modules/playwright/index.mjs` 不存在),
 只装了 chromium 二进制。要拆 CSS 就得先在那台机器上装 playwright 并把对比度审计跑通,
 否则「拆完还是 AA 达标」这句话没有依据。
+
+### 已做:入口里还有两块「首屏用不到」的代码(2026-11-30,再 −22 kB gzip)
+
+用 `vite build --sourcemap` 看入口 chunk 的模块清单(不用装打包分析插件),发现两块:
+
+- **整个 SettingsPage 在入口里**(源码 66 kB):`AppLayout` 静态 import 它,但它只在
+  「设置浮层」打开时才渲染 → 改成 `lazy()` + `Suspense`(浮层本来就由用户动作触发);
+- **示例账本数据在入口里**(15.7 kB):只在演示模式点「载入示例账本」时用 → 点击时才 `import()`。
+
+实测:`index.js` 125 kB gzip → **103 kB**(raw 373 → 300),首屏 JS+CSS 350 → **328 kB gzip**,
+多出两个懒加载 chunk(`SettingsPage-*.js`、`demoSampleLedger-*.js`)。
+与语言包、fontkit 两笔合起来:本场首屏 gzip **597 → 328 kB(−45%)**。
+
+**方法备注**:没有装 rollup 分析插件 —— `vite build --sourcemap` 之后读 `.map` 的
+`sources` 数组就能列出「入口 chunk 到底装了哪些 src 模块」,再按源文件大小排序找大头。
+这个办法零依赖,适合快速定位「谁不该在首屏」。

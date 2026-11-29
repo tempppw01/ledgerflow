@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { clearLedgerMemory } from '../../../shared/store/clearLedgerMemory';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { useTFallback } from '../../../shared/lib/useTFallback';
-import { applyDemoSampleLedger } from '../model/demoSampleLedger';
 import { DemoModeContext, prefersLogin, rememberLoginPreference } from './demoMode';
 
 /**
@@ -27,6 +26,16 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
   const hasLedgerData = useFinanceStore(
     (state) => state.transactions.length > 0 || state.subscriptions.length > 0
   );
+
+  /*
+   * 示例账本按需加载:十几 kB 的数据只在用户真的点这一下时才用,
+   * 没理由让它进首屏(实测它在入口 chunk 里)。
+   */
+  const loadSampleLedger = () => {
+    void import('../model/demoSampleLedger').then(({ applyDemoSampleLedger }) =>
+      applyDemoSampleLedger()
+    );
+  };
 
   /*
    * 窄屏(≤640px)默认只露一行说明,两个动作收在「▾」后面 —— 不是为了好看:
@@ -62,7 +71,7 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
         <span aria-hidden="true">{actionsOpen ? '▴' : '▾'}</span>
       </button>
       {!hasLedgerData ? (
-        <button type="button" onClick={() => applyDemoSampleLedger()}>
+        <button type="button" onClick={loadSampleLedger}>
           {tf('demo.loadSample', '载入示例账本')}
         </button>
       ) : null}
