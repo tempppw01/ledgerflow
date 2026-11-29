@@ -213,6 +213,16 @@ export function AssetLiabilitySimulationPanel({
     resetForecastForm();
   };
 
+  /*
+   * 区间文案里的「几个月」交给这里拼:
+   * 直接把 `count` 塞进句子会得到英文的「the next 1 months」—— 单数形式这条分支本来就有
+   * (档位按钮用的就是它),这里把同一份标签复用给副标题、图表标题与日历的无障碍名。
+   */
+  const horizonLabel =
+    horizonMonths === 1
+      ? t('dashboard.ui.simulation.horizonMonthsOne')
+      : t('dashboard.ui.simulation.horizonMonths', { count: horizonMonths });
+
   return (
     <section
       className="panel dashboard-asset-liability-panel"
@@ -221,7 +231,7 @@ export function AssetLiabilitySimulationPanel({
       <div className="dashboard-section-header dashboard-section-header-tight">
         <div>
           <h4>{t('dashboard.ui.simulation.title')}</h4>
-          <p>{t('dashboard.ui.simulation.subtitle', { count: horizonMonths })}</p>
+          <p>{t('dashboard.ui.simulation.subtitle', { horizon: horizonLabel })}</p>
         </div>
         <div className="dashboard-simulation-actions">
           <div
@@ -296,9 +306,9 @@ export function AssetLiabilitySimulationPanel({
             className="dashboard-asset-liability-chart"
             viewBox={`0 0 ${width} ${height}`}
             role="img"
-            aria-label={t('dashboard.ui.simulation.chartAria', { count: horizonMonths })}
+            aria-label={t('dashboard.ui.simulation.chartAria', { horizon: horizonLabel })}
           >
-            <title>{t('dashboard.ui.simulation.chartTitle', { count: horizonMonths })}</title>
+            <title>{t('dashboard.ui.simulation.chartTitle', { horizon: horizonLabel })}</title>
             {gridValues.map((value, index) => {
               const y = padding.top + (index / 2) * (height - padding.top - padding.bottom);
               return (
@@ -371,7 +381,7 @@ export function AssetLiabilitySimulationPanel({
 
         <div
           className="dashboard-asset-liability-calendar"
-          aria-label={t('dashboard.ui.simulation.calendarAria', { count: horizonMonths })}
+          aria-label={t('dashboard.ui.simulation.calendarAria', { horizon: horizonLabel })}
         >
           <div className="dashboard-calendar-head">
             <strong>

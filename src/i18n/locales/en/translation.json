@@ -863,7 +863,7 @@
       "simulation": {
         "aria": "Asset and liability projection",
         "title": "Asset & Liability Forecast",
-        "subtitle": "Projects your schedules over the next {{count}} months to help you spot cash pressure early.",
+        "subtitle": "Projects your schedules over the next {{horizon}} to help you spot cash pressure early.",
         "rangeAria": "Simulation time range",
         "horizonMonths": "{{count}} months",
         "horizonMonthsOne": "1 month",
@@ -876,9 +876,9 @@
         "addPlan": "Add a repayment plan to see this",
         "assets": "Assets",
         "liabilities": "Liabilities",
-        "chartAria": "Asset and liability projection chart for the next {{count}} months",
-        "chartTitle": "Asset and liability projection for the next {{count}} months",
-        "calendarAria": "Amount calendar for the next {{count}} months",
+        "chartAria": "Asset and liability projection chart for the next {{horizon}}",
+        "chartTitle": "Asset and liability projection for the next {{horizon}}",
+        "calendarAria": "Amount calendar for the next {{horizon}}",
         "oneMonth": "Next month",
         "monthsOverview": "Next {{count}} months",
         "calendarModeAria": "Calendar display mode",
@@ -917,8 +917,8 @@
           "forecastExpense": "Forecast expense"
         },
         "forecastOutOfRangeShort": "Outside range",
-        "forecastOutOfRangeHint": "{{count}} of them fall outside this range — switch to 12 months to see them.",
-        "forecastBeyondHorizonHint": "{{count}} more are too far out to appear in any range.",
+        "forecastOutOfRangeHint": "Outside this range: {{count}}.",
+        "forecastBeyondHorizonHint": "Too far out for any range: {{count}}.",
         "forecastOutOfRangeAction": "Switch to 12 months"
       },
       "monthBalance": "This month's balance",
