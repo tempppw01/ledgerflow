@@ -36,6 +36,7 @@ import { sendAiChat } from '../../features/assistant/api/openaiCompatibleClient'
 import { extractGlobalMemoriesFromConversation } from '../../features/assistant/memory/extractGlobalMemories';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { useSmartBudgetStore } from '../../shared/store/useSmartBudgetStore';
+import { findDuplicateSubscription } from '../../features/subscriptions/model/subscriptionDuplicate';
 import { useAppPreferences } from '../../shared/store/useAppPreferences';
 import {
   filterCountableTransactions,
@@ -1205,11 +1206,14 @@ export function AssistantPage() {
     const candidateName = entry.note?.trim() || 'AI识别订阅';
     const candidateCurrency = (entry.currency || 'CNY').toUpperCase();
     const candidateAmount = Number(Number(entry.amount || 0).toFixed(2));
-    const duplicated = subscriptions.find((item) => {
-      const nameMatched = item.name.trim() === candidateName;
-      const currencyMatched = (item.currency || 'CNY').toUpperCase() === candidateCurrency;
-      const amountMatched = Number(Number(item.amount || 0).toFixed(2)) === candidateAmount;
-      return nameMatched && currencyMatched && amountMatched;
+    /*
+     * 去重口径与助手 create_subscription 共用一份实现(以前这里区分大小写,
+     * 「netflix 会员」和「Netflix 会员」会被当成两条,月固定成本直接翻倍)。
+     */
+    const duplicated = findDuplicateSubscription(subscriptions, {
+      name: candidateName,
+      amount: candidateAmount,
+      currency: candidateCurrency
     });
 
     if (duplicated) {

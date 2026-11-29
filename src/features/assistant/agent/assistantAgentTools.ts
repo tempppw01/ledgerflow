@@ -12,6 +12,7 @@ import {
   SUBSCRIPTION_STATUS_LABELS,
   resolveSubscriptionStatus
 } from '../../subscriptions/model/subscriptionStatus';
+import { findDuplicateSubscription } from '../../subscriptions/model/subscriptionDuplicate';
 import type { BudgetRecommendation } from '../../smart-budget/model/budgetPlanner';
 import { syncRecommendationWithExpenseCategories } from '../../smart-budget/model/budgetPlan';
 import {
@@ -1868,12 +1869,7 @@ function executeCreateSubscription(
     accountId = matched.id;
   }
 
-  const duplicate = ctx.subscriptions.find(
-    (item) =>
-      item.name.trim().toLowerCase() === name.toLowerCase() &&
-      (item.currency || 'CNY').toUpperCase() === currency &&
-      normalizeMoney(Number(item.amount || 0)) === amount
-  );
+  const duplicate = findDuplicateSubscription(ctx.subscriptions, { name, amount, currency });
   if (duplicate) {
     return subscriptionFailure(
       `已存在同名同币种同金额的订阅「${duplicate.name}」,没有重复创建。要改金额或周期请去订阅页编辑。`
@@ -2093,12 +2089,11 @@ function executeUpdateSubscription(
   const nextName = (patch.name ?? before.name).trim();
   const nextCurrency = String(patch.currency ?? before.currency ?? 'CNY').toUpperCase();
   const nextAmount = normalizeMoney(Number(patch.amount ?? before.amount ?? 0));
-  const duplicate = ctx.subscriptions.find(
-    (item) =>
-      item.id !== before.id &&
-      item.name.trim().toLowerCase() === nextName.toLowerCase() &&
-      (item.currency || 'CNY').toUpperCase() === nextCurrency &&
-      normalizeMoney(Number(item.amount || 0)) === nextAmount
+  // 用共享去重口径,并把「自己」排除掉:改自己的金额不能算成和自己撞车。
+  const duplicate = findDuplicateSubscription(
+    ctx.subscriptions,
+    { name: nextName, amount: nextAmount, currency: nextCurrency },
+    { excludeId: before.id }
   );
   if (duplicate) {
     return subscriptionFailure(
