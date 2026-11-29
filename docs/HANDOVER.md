@@ -259,7 +259,20 @@ npm run check:dates && npm run check:money && npm run check:shared-predicates
 npm run check:docs && npm run check:audit-routes
 node scripts/audit-ledger-math.mjs --email=demo.mcp@ledgerflow.local   # 需要库
 PLAYWRIGHT_MODULE=<path>/playwright/index.mjs npm run audit:ui:local   # 起服务→审计→收尾
+npm run build   # = tsc --noEmit && vite build
 ```
+
+**在 Windows 上跑 `build` 可能报 esbuild 的 temp 目录权限错**
+(`[vite:css-post] remove C:\Users\…\AppData\Local\Temp\esbuild-…: Access is denied`)。
+这不是代码问题:esbuild 在 `os.tmpdir()` 里写临时文件、用完要删,而受限环境不让删。
+把 temp 指到可写目录即可(2026-11-30 实测通过:587 模块、PWA 预缓存 58 项):
+
+```bash
+TEMP="$PWD/.tmpx" TMP="$PWD/.tmpx" node ./node_modules/vite/bin/vite.js build
+```
+
+Vite 会提示有几个 chunk 超过 500 kB(`vendor-pdf`、`index` 等)—— 这是既有的体积告警,
+不是失败;要治得靠拆包,属于另一件事。
 
 ### 浏览器端到端验证:用临时账号,不要用演示账号
 
