@@ -61,6 +61,28 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   receivable: '应收'
 };
 
+/**
+ * 「资金账户」列表里显示并可管理的类型,同时也是「新增账户」下拉里能选的类型。
+ *
+ * 两件事共用同一份清单是刻意的:**能被管理的类型必须能被创建**。
+ * 它们曾经各写一份 —— 下拉里漏了 ewallet,于是「电子钱包」这类账户
+ * 在列表里看得见、却没法从界面新建(2026-11-29 修)。
+ *
+ * 不含 credit / liability / receivable —— 2026-02 的重构把它们有意移到了还款页统一管理。
+ *
+ * **ewallet 必须在这里**:它是后来(2026-11-22)才补进域类型的(电子钱包),
+ * 而当时的过滤条件写在那之前,于是支付宝、微信钱包这类账户在「账户与分类」里
+ * 完全不显示 —— 实测一个账本 300 笔交易里有 240 笔挂在这种账户上,
+ * 用户却看不到、也没法改名或删除它们。
+ */
+export const GENERAL_ACCOUNT_TYPES: AccountType[] = [
+  'cash',
+  'debit',
+  'savings',
+  'virtual',
+  'ewallet'
+];
+
 /** 预设账户模板 */
 export interface AccountPreset {
   /** 预设名称 */

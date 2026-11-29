@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CategoriesAccountsPage } from './CategoriesAccountsPage';
+import { GENERAL_ACCOUNT_TYPES } from '../../features/accounts/model/accountTypes';
 import { ALIPAY_LOGO_URL, WECHAT_LOGO_URL } from '../../shared/config/brandAssets';
 
 const financeStoreMock = {
@@ -515,4 +516,34 @@ it('电子钱包(ewallet)账户出现在资金账户列表里', async () => {
   } finally {
     financeStoreMock.state.accounts = originalAccounts;
   }
+});
+
+/*
+ * 「新增账户」下拉必须包含所有能被管理的账户类型。
+ *
+ * 这条盯的是反方向的漏网:列表按 GENERAL_ACCOUNT_TYPES 过滤,而下拉是手写的四个
+ * <option>,少了 ewallet —— 于是这类账户看得见、能改名、能删除,却**没有任何入口
+ * 能新建**(2026-11-29 修:下拉改为由那份清单生成)。
+ */
+it('新增账户的下拉能选到所有可管理的账户类型', async () => {
+  const user = userEvent.setup();
+
+  render(
+    <MemoryRouter>
+      <CategoriesAccountsPage />
+    </MemoryRouter>
+  );
+
+  await user.click(await screen.findByRole('button', { name: /资金账户 3/ }));
+  await user.click(await screen.findByRole('button', { name: /新增账户/ }));
+
+  const select = screen.getByRole('combobox', { name: '账户类型' });
+  const optionValues = within(select)
+    .getAllByRole('option')
+    .map((option) => (option as HTMLOptionElement).value);
+
+  // 第一项是「请选择类型」的占位空值;其余必须与可管理类型一一对应、顺序一致
+  expect(optionValues).toEqual(['', ...GENERAL_ACCOUNT_TYPES]);
+  // 具体回归项:电子钱包曾经只出现在列表里、不在这个下拉里
+  expect(screen.getByRole('option', { name: /电子钱包/ })).toBeInTheDocument();
 });

@@ -109,12 +109,21 @@ const FLOATING_CHAT_KEYBOARD_STEP = 16;
 const FLOATING_CHAT_KEYBOARD_COARSE_STEP = 48;
 
 /**
- * 浮窗尺寸档位。
+ * 浮窗尺寸档位(宽 × 高)。
  *
- * WCAG 2.5.7(拖拽移动,AA)要求拖拽之外有**单指、非拖拽**的入口;
- * 而这个浮窗有宽度和高度**两个独立值**,给两条边各配一对按钮就是 4 个。
- * 三个档位一次点击同时定下两个维度,按钮更少、也一步到位。
+ * WCAG 2.5.7(拖拽移动,AA)要求拖拽之外有**单指、非拖拽**的入口 —— 键盘手柄满足的是
+ * 2.1.1,顶替不了这一条。而浮窗有宽度和高度**两个独立值**,给两条边各配一对按钮
+ * 就是 4 个;档位一次点击同时定下两个维度,一步到位。
+ *
+ * 入口是标题栏上的**一个**图标按钮,点击切到下一档:这一栏是标题、置顶、收起的地盘,
+ * 三个带文字的按钮摊在这里太抢眼(2026-11-29 按反馈收敛成一个)。
  */
+const FLOATING_CHAT_SIZE_PRESETS = [
+  { width: 380, height: 480 },
+  { width: 520, height: 640 },
+  { width: 720, height: 820 }
+];
+
 /**
  * 浮窗某一轴能到多大。
  *
@@ -1442,6 +1451,54 @@ export function InvestmentChatPanel({
     ? getFloatingAxisMax(FLOATING_CHAT_MIN_HEIGHT, floatingCurrent.top, window.innerHeight)
     : FLOATING_CHAT_MIN_HEIGHT;
 
+  /**
+   * 把一个档位换算成**实际会应用的矩形**。钳位规则与拖拽/键盘共用
+   * (`getFloatingAxisMax`),不会调出界面外。
+   */
+  const resolveFloatingSize = (preset: { width: number; height: number }) => {
+    const rect = floatingPanelRef.current?.getBoundingClientRect();
+    const left = Math.round(rect?.left ?? FLOATING_CHAT_VIEWPORT_GUTTER);
+    const top = Math.round(rect?.top ?? FLOATING_CHAT_VIEWPORT_GUTTER);
+    const maxWidth = getFloatingAxisMax(FLOATING_CHAT_MIN_WIDTH, left, window.innerWidth);
+    const maxHeight = getFloatingAxisMax(FLOATING_CHAT_MIN_HEIGHT, top, window.innerHeight);
+    return {
+      left,
+      top,
+      width: Math.min(maxWidth, Math.max(FLOATING_CHAT_MIN_WIDTH, preset.width)),
+      height: Math.min(maxHeight, Math.max(FLOATING_CHAT_MIN_HEIGHT, preset.height))
+    };
+  };
+
+  const applyFloatingSize = (preset: { width: number; height: number }) => {
+    setFloatingBounds(resolveFloatingSize(preset));
+  };
+
+  /**
+   * 点击尺寸按钮:切到**下一档能看出变化的档位**,到最大档再回到最小档。
+   *
+   * 两个坑都在这里绕开了:
+   *   1. 基准取**实时矩形**而不是状态里的测量值 —— 用户可能拖出过一个不属于任何档位的尺寸;
+   *   2. **跳过被位置钳回当前尺寸的档位** —— 面板贴着视口右下角时,520 和 720 都会被钳成
+   *      同一个尺寸(实测 1440×900 下面板在 (986,316),上限正好 438×568),
+   *      不跳过就是"点两下什么都没发生",看着像坏了。
+   */
+  const cycleFloatingSize = () => {
+    const rect = floatingPanelRef.current?.getBoundingClientRect();
+    const currentWidth = Math.round(rect?.width ?? FLOATING_CHAT_MIN_WIDTH);
+    const currentHeight = Math.round(rect?.height ?? FLOATING_CHAT_MIN_HEIGHT);
+    // 从"比当前宽的第一档"开始往后排,排完再从最小档接上,这样连点一定走完一圈。
+    const ordered = [
+      ...FLOATING_CHAT_SIZE_PRESETS.filter((preset) => preset.width > currentWidth + 1),
+      ...FLOATING_CHAT_SIZE_PRESETS.filter((preset) => preset.width <= currentWidth + 1)
+    ];
+    const next =
+      ordered.find((preset) => {
+        const size = resolveFloatingSize(preset);
+        return size.width !== currentWidth || size.height !== currentHeight;
+      }) ?? ordered[0];
+    applyFloatingSize(next);
+  };
+
   /** 聚焦手柄时重量一次:此时面板早已落位,量到的是真值。 */
   const remeasureFloatingPanel = useCallback(() => {
     const node = floatingPanelRef.current;
@@ -1750,6 +1807,23 @@ export function InvestmentChatPanel({
               </div>
             </div>
             <div className="investment-chat-floating-head-actions">
+              {/*
+               * WCAG 2.5.7:尺寸拖拽的非拖拽入口 —— 一个按钮循环三档(小 → 中 → 大)。
+               * 它是**命令**而不是可切换状态,所以不加 aria-pressed:
+               * 用户拖过之后按"哪一档生效"会说假话。
+               */}
+              <button
+                type="button"
+                className="investment-chat-floating-size-cycle"
+                aria-label={tf('investmentAi.sizeCycle', '调整浮窗尺寸(依次:小 → 中 → 大)')}
+                title={tf('investmentAi.sizeCycle', '调整浮窗尺寸(依次:小 → 中 → 大)')}
+                onClick={cycleFloatingSize}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+                  <rect x="7.5" y="9" width="9" height="6" rx="1.5" />
+                </svg>
+              </button>
               <Link
                 to="/assistant"
                 className="investment-chat-floating-expand"

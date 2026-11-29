@@ -18,6 +18,7 @@ import { LoadingSkeleton } from '../../shared/ui/LoadingSkeleton';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { ALIPAY_LOGO_URL, WECHAT_LOGO_URL } from '../../shared/config/brandAssets';
 import {
+  GENERAL_ACCOUNT_TYPES,
   getAccountDisplayIconKind,
   getAccountDisplayIconUrl,
   getAccountTypeLabel,
@@ -37,17 +38,6 @@ function isValidName(name: string) {
   return name.length >= 1 && name.length <= 24;
 }
 
-/*
- * 「资金账户」列表包含哪些类型。
- *
- * 不含 credit / liability / receivable —— 2026-02 的重构把它们有意移到了还款页统一管理。
- *
- * **ewallet 必须在这里**:它是后来(2026-11-22)才补进域类型的(电子钱包),
- * 而这个过滤写在那之前,于是支付宝、微信钱包这类账户在「账户与分类」里
- * 完全不显示 —— 实测一个账本 300 笔交易里有 240 笔挂在这种账户上,
- * 用户却看不到、也没法改名或删除它们。
- */
-const GENERAL_ACCOUNT_TYPES: AccountType[] = ['cash', 'debit', 'savings', 'virtual', 'ewallet'];
 const CATEGORY_COLORS = [
   '#f97316',
   '#ec4899',
@@ -1371,6 +1361,9 @@ export function CategoriesAccountsPage() {
                     塞不进 SVG(浏览器对 option 内的元素支持不可靠)。
                     账户卡片那边的回退图标已改成线性 SVG(见 AccountIcon),
                     这一处属于「原生控件限制」而不是遗漏。
+
+                    选项不手写:直接来自 GENERAL_ACCOUNT_TYPES,
+                    这样「列表里能管理的类型」和「这里能创建的类型」不会各走各的。
                   */}
                   <select
                     aria-label={tf('categoriesAccounts.accountTypeLabel', '账户类型')}
@@ -1380,18 +1373,14 @@ export function CategoriesAccountsPage() {
                     <option value="">
                       {tf('categoriesAccounts.accountTypePlaceholder', '请选择类型')}
                     </option>
-                    <option value="cash">
-                      {tf('categoriesAccounts.accountTypeOption.cash', '💵 现金')}
-                    </option>
-                    <option value="debit">
-                      {tf('categoriesAccounts.accountTypeOption.debit', '💳 借记卡')}
-                    </option>
-                    <option value="savings">
-                      {tf('categoriesAccounts.accountTypeOption.savings', '🏦 储蓄卡')}
-                    </option>
-                    <option value="virtual">
-                      {tf('categoriesAccounts.accountTypeOption.virtual', '📱 虚拟账户')}
-                    </option>
+                    {GENERAL_ACCOUNT_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {tf(
+                          `categoriesAccounts.accountTypeOption.${type}`,
+                          getAccountTypeLabel(type)
+                        )}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="field">

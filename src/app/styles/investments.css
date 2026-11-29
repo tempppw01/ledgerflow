@@ -6155,6 +6155,7 @@
   gap: 6px;
 }
 
+.investment-chat-floating-size-cycle,
 .investment-chat-floating-pin,
 .investment-chat-floating-close {
   display: inline-grid;
@@ -6176,6 +6177,7 @@
     transform 160ms ease;
 }
 
+.investment-chat-floating-size-cycle svg,
 .investment-chat-floating-pin svg {
   width: 15px;
   height: 15px;
@@ -6188,6 +6190,7 @@
 }
 
 @media (hover: hover) {
+  .investment-chat-floating-size-cycle:hover,
   .investment-chat-floating-pin:hover,
   .investment-chat-floating-close:hover {
     border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border-light));
@@ -6195,6 +6198,7 @@
     color: var(--color-primary-text);
   }
 }
+.investment-chat-floating-size-cycle:focus-visible,
 .investment-chat-floating-pin:focus-visible,
 .investment-chat-floating-close:focus-visible {
   border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border-light));

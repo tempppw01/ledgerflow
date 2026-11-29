@@ -12298,6 +12298,18 @@ body.categories-accounts-resizing {
   background: var(--color-bg-elevated);
   box-shadow: var(--shadow-sm);
   font-size: 12px;
+  /*
+   * 这条横幅是**状态提示**,本身没有可点区域(只有里面那两个按钮有):
+   * 让它整块吃点击,就会挡住它底下的固定控件。
+   * 实测 1440×900 演示模式 + 投资页:点「打开 AI 投资助手」被它接走;
+   * 打开浮窗后,聊天输入框正中 elementFromPoint 返回的也是它 —— 输入框点不进去。
+   * 所以整块放行点击、按钮自己收回来(读屏不受影响:pointer-events 只是命中测试)。
+   */
+  pointer-events: none;
+}
+
+.sql-sync-notice button {
+  pointer-events: auto;
 }
 
 .sql-sync-notice > span:not(.sql-sync-notice-dot) {
@@ -12361,6 +12373,21 @@ body.categories-accounts-resizing {
   color: inherit;
   background: transparent;
   font-size: 11px;
+}
+
+/*
+ * 投资页右下角常驻一个 AI 浮窗入口(宽屏带文字,实测 1440×900 英文界面 238×58),
+ * 而这条横幅也是右下角固定 —— 两者会叠在一起:横幅盖住入口左半边,
+ * 点入口时事件先被横幅接走(实测点「打开 AI 投资助手」被 .demo-mode-notice 拦截)。
+ *
+ * 让开的是横幅而不是入口:入口是这一页的常用操作,横幅只是状态提示。
+ * 92px = 入口高 58 + 距底 20 + 14 间隙。窄屏那条规则(≤640px,96px + 安全区)
+ * 给的间距更大,所以这里只在 641px 以上生效,不去覆盖它。
+ */
+@media (min-width: 641px) {
+  body:has(.investment-chat-floating-launcher) .sql-sync-notice {
+    bottom: 92px;
+  }
 }
 
 @media (max-width: 640px) {

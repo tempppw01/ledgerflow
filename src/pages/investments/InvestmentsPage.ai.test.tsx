@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account } from '../../entities/account/types';
@@ -1163,10 +1163,14 @@ describe('Investment assistant chat', () => {
 
   /*
    * WCAG 2.5.7(拖拽移动,AA):这个浮窗有宽度和高度**两个独立值**,
-   * 给两条边各配一对按钮就是 4 个。三个尺寸档位一次点击同时定下两个维度,
-   * 按钮更少、也一步到位。它们走的是与拖拽/键盘同一套钳位。
+   * 给两条边各配一对按钮就是 4 个。尺寸档位一次点击同时定下两个维度,一步到位,
+   * 而且走的是与拖拽/键盘同一套钳位。
+   *
+   * 入口从「小 / 中 / 大三个按钮」收敛成**一个循环按钮**:三个带文字的按钮摊在标题栏里
+   * 太抢眼(2026-11-29 按反馈改的)。收敛动作不改 2.5.7 —— 它要的是"单指、非拖拽"的入口,
+   * 一个能点的按钮同样是入口;但**删掉入口**就不行,所以这条用例同时钉住"入口还在"。
    */
-  it('尺寸档位按钮一次定下宽高,并且会被容器上限钳住', () => {
+  it('尺寸按钮循环切换三档,并且会被容器上限钳住', () => {
     stubChatPanelRect();
     const { container } = render(
       <MemoryRouter>
@@ -1176,22 +1180,27 @@ describe('Investment assistant chat', () => {
     fireEvent.click(screen.getByRole('button', { name: '打开 AI 投资助手' }));
 
     const panel = container.querySelector('.chat-investment-panel') as HTMLElement;
-    const group = screen.getByRole('group', { name: '浮窗大小' });
-    const small = within(group).getByRole('button', { name: '小尺寸' });
-    const medium = within(group).getByRole('button', { name: '中尺寸' });
-    const large = within(group).getByRole('button', { name: '大尺寸' });
+    // 三个文字按钮已经收掉了,别再长回来
+    expect(screen.queryByRole('group', { name: '浮窗大小' })).not.toBeInTheDocument();
+    // 桩的初始宽度是 500,不落在任何档位上
+    expect(panel.getBoundingClientRect().width).toBe(500);
+    const sizeButton = screen.getByRole('button', {
+      name: '调整浮窗尺寸(依次:小 → 中 → 大)'
+    });
 
-    fireEvent.click(medium);
+    // 第一下取"比它宽的第一档"= 中
+    fireEvent.click(sizeButton);
     expect(panel.style.width).toBe('520px');
     expect(panel.style.height).toBe('640px');
 
-    fireEvent.click(small);
-    expect(panel.style.width).toBe('380px');
-    expect(panel.style.height).toBe('480px');
-
-    // 上限按"当前位置到视口边缘"算:768 - 100 - 16 = 652,820 要被钳到这里
-    fireEvent.click(large);
+    // 再到最大档:上限按"当前位置到视口边缘"算,768 - 100 - 16 = 652,820 要被钳到这里
+    fireEvent.click(sizeButton);
     expect(panel.style.width).toBe('720px');
     expect(panel.style.height).toBe('652px');
+
+    // 到最大档后回到最小档 —— 连点一定走完一圈,不会卡在同一档
+    fireEvent.click(sizeButton);
+    expect(panel.style.width).toBe('380px');
+    expect(panel.style.height).toBe('480px');
   });
 });
