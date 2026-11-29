@@ -40,6 +40,11 @@ export function RecycleBinPage() {
    */
   const transactions = useFinanceStore((s) => s.transactions);
   const [page, setPage] = useState(1);
+  /*
+   * 页面内提示,替代原来的 window.alert:那四句话都是「看着列表读」的信息
+   * (恢复成未分类、账户被跳过…),弹一个阻塞对话框反而把它和列表分开了。
+   */
+  const [notice, setNotice] = useState<string | null>(null);
 
   const totalCount =
     trashedTransactions.length +
@@ -127,7 +132,7 @@ export function RecycleBinPage() {
          */
         const result = restoreTransaction(item.id);
         if (result.uncategorizedCount > 0) {
-          window.alert(t('recycleBin.restoreUncategorized', { count: result.uncategorizedCount }));
+          setNotice(t('recycleBin.restoreUncategorized', { count: result.uncategorizedCount }));
         }
         return;
       }
@@ -161,7 +166,7 @@ export function RecycleBinPage() {
         ? transactions.filter((transaction) => transaction.accountId === item.id).length
         : 0;
     if (affectedTransactions > 0) {
-      window.alert(t('recycleBin.accountDeleteBlocked', { count: affectedTransactions }));
+      setNotice(t('recycleBin.accountDeleteBlocked', { count: affectedTransactions }));
       return;
     }
 
@@ -183,7 +188,7 @@ export function RecycleBinPage() {
         const result = permanentlyDeleteAccount(item.id);
         // 兜底:上面的预检查已经挡过,但store 也可能因为别的原因拒绝
         if (!result.ok) {
-          window.alert(t('recycleBin.accountDeleteBlocked', { count: result.count }));
+          setNotice(t('recycleBin.accountDeleteBlocked', { count: result.count }));
         }
         return;
       }
@@ -217,7 +222,7 @@ export function RecycleBinPage() {
     const result = clearRecycleBin();
     setPage(1);
     if (result.blockedAccountCount > 0) {
-      window.alert(
+      setNotice(
         t('recycleBin.clearBlocked', {
           accounts: result.blockedAccountCount,
           transactions: result.blockedTransactionCount
@@ -234,7 +239,9 @@ export function RecycleBinPage() {
         </div>
         <div className="recycle-bin-header-actions">
           <span className="metric-chip">
-            {t(totalCount === 1 ? 'recycleBin.countOne' : 'recycleBin.count', { count: totalCount })}
+            {t(totalCount === 1 ? 'recycleBin.countOne' : 'recycleBin.count', {
+              count: totalCount
+            })}
           </span>
           <button
             type="button"
@@ -246,6 +253,19 @@ export function RecycleBinPage() {
           </button>
         </div>
       </div>
+
+      {notice ? (
+        <p className="recycle-bin-notice" role="status">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label={t('recycleBin.dismissNotice')}
+          >
+            ×
+          </button>
+        </p>
+      ) : null}
 
       {totalCount === 0 ? (
         <EmptyState

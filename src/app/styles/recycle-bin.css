@@ -52,6 +52,34 @@
   border-bottom: 1px solid var(--color-divider);
 }
 
+/*
+ * 页面内提示(替代原来的 window.alert):说的是「刚才那一下发生了什么」,
+ * 所以跟着列表一起出现在页头下面,而不是弹一个盖住列表的对话框。
+ */
+.recycle-bin-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-size: var(--font-sm);
+}
+
+.recycle-bin-notice button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--font-md);
+  line-height: 1;
+  cursor: pointer;
+}
+
 .recycle-bin-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

@@ -58,7 +58,6 @@ const confirmSpy = vi.fn(() => true);
 beforeEach(() => {
   confirmSpy.mockClear();
   vi.spyOn(window, 'confirm').mockImplementation(confirmSpy as unknown as typeof window.confirm);
-  vi.spyOn(window, 'alert').mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -66,7 +65,7 @@ afterEach(() => {
 });
 
 describe('回收站页面 · 清空', () => {
-  it('有账户被跳过时弹出说明,并且那个账户还在列表里', () => {
+  it('有账户被跳过时在页面上给出说明,并且那个账户还在列表里', () => {
     resetStore({
       trashedAccounts: [account('acc-blocked')],
       transactions: [transaction('tx-1', 'acc-blocked')]
@@ -76,23 +75,20 @@ describe('回收站页面 · 清空', () => {
     fireEvent.click(screen.getByRole('button', { name: /清空回收站/ }));
 
     expect(confirmSpy).toHaveBeenCalled();
-    expect(window.alert).toHaveBeenCalledTimes(1);
-    const message = String(
-      (window.alert as unknown as { mock: { calls: string[][] } }).mock.calls[0][0]
-    );
-    expect(message).toContain('1 个账户');
-    expect(message).toContain('1 笔交易');
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('1 个账户');
+    expect(notice).toHaveTextContent('1 笔交易');
     // 账户仍在页面上(没被清掉)
     expect(screen.getByText(/账户 acc-blocked/)).toBeTruthy();
   });
 
-  it('没有账户被挡住时不弹说明,列表清空', () => {
+  it('没有账户被挡住时不出说明,列表清空', () => {
     resetStore({ trashedAccounts: [account('acc-free')] });
 
     render(<RecycleBinPage />);
     fireEvent.click(screen.getByRole('button', { name: /清空回收站/ }));
 
-    expect(window.alert).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(useFinanceStore.getState().trashedAccounts).toEqual([]);
   });
 });
@@ -123,7 +119,7 @@ describe('回收站页面 · 恢复交易', () => {
     return row as HTMLElement;
   }
 
-  it('原分类还在回收站:弹说明,恢复回来的那笔归入未分类', () => {
+  it('原分类还在回收站:页面上给出说明,恢复回来的那笔归入未分类', () => {
     resetStore({ trashedAccounts: [] });
     useFinanceStore.setState({
       categories: [],
@@ -142,23 +138,38 @@ describe('回收站页面 · 恢复交易', () => {
     render(<RecycleBinPage />);
     fireEvent.click(within(restoreRow()).getByRole('button', { name: '恢复' }));
 
-    expect(window.alert).toHaveBeenCalledTimes(1);
-    const message = String(
-      (window.alert as unknown as { mock: { calls: string[][] } }).mock.calls[0][0]
-    );
-    expect(message).toContain('1 笔交易');
+    expect(screen.getByRole('status')).toHaveTextContent('1 笔交易');
     expect(useFinanceStore.getState().transactions[0]?.categoryId).toBe('');
     expect(useFinanceStore.getState().trashedTransactions).toEqual([]);
   });
 
-  it('原分类仍在启用列表:不弹说明,分类照旧保留', () => {
+  it('原分类仍在启用列表:不出说明,分类照旧保留', () => {
     resetStore({ trashedAccounts: [] });
     useFinanceStore.setState({ trashedTransactions: [trashedTransaction()] });
 
     render(<RecycleBinPage />);
     fireEvent.click(within(restoreRow()).getByRole('button', { name: '恢复' }));
 
-    expect(window.alert).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(useFinanceStore.getState().transactions[0]?.categoryId).toBe('cat-1');
+  });
+
+  /*
+   * 提示是页面内的一条,不是阻塞对话框 —— 所以它可以被关掉,
+   * 而且关掉之后不留下占位(这是换成页面内提示之后新增的能力)。
+   */
+  it('说明可以关掉,关掉后不再占位', () => {
+    resetStore({
+      trashedAccounts: [account('acc-blocked')],
+      transactions: [transaction('tx-1', 'acc-blocked')]
+    });
+
+    render(<RecycleBinPage />);
+    fireEvent.click(screen.getByRole('button', { name: /清空回收站/ }));
+    expect(screen.getByRole('status')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭提示' }));
+
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
