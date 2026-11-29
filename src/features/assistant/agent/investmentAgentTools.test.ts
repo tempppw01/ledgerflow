@@ -210,3 +210,21 @@ describe('investment agent tools', () => {
     });
   });
 });
+
+/* 只读工具的 happy-path 冒烟(与记账/信贷同标准)。 */
+describe('investmentAgentTools 只读工具冒烟', () => {
+  it('每个都返回 ok:true', () => {
+    const { ctx } = createContext();
+    const readTools = INVESTMENT_AGENT_TOOLS.map((tool) => tool.function.name).filter((name) =>
+      ['get_', 'query_', 'list_'].some((prefix) => name.startsWith(prefix))
+    );
+    expect(readTools.length).toBeGreaterThan(1);
+
+    const failures = readTools.filter((name) => {
+      const payload = JSON.parse(executeInvestmentToolCall(call(name, {}), ctx).content);
+      return payload.ok !== true;
+    });
+
+    expect(failures).toEqual([]);
+  });
+});

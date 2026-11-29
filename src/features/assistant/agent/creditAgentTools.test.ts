@@ -369,3 +369,26 @@ describe('creditAgentTools 写入类工具', () => {
     });
   });
 });
+
+/*
+ * 只读工具的 happy-path 冒烟(与记账助手那套同标准)。
+ *
+ * 上一节只保证「不崩」;这一节要求**用起来是对的**:不开源数据、不缺参数,
+ * 在有数据的台账上必须 ok:true。缺参数才失败的读取工具,等于用户一问就碰壁。
+ */
+describe('creditAgentTools 只读工具冒烟', () => {
+  it('每个都返回 ok:true', () => {
+    const { ctx } = createContext();
+    const readTools = CREDIT_AGENT_TOOLS.map((tool) => tool.function.name).filter((name) =>
+      ['get_', 'query_', 'list_'].some((prefix) => name.startsWith(prefix))
+    );
+    expect(readTools.length).toBeGreaterThan(3);
+
+    const failures = readTools.filter((name) => {
+      const payload = JSON.parse(executeCreditToolCall(createCall(name, {}), ctx).content);
+      return payload.ok !== true;
+    });
+
+    expect(failures).toEqual([]);
+  });
+});
