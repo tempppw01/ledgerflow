@@ -52,6 +52,11 @@ export interface AgentToolContext {
     payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ) => string;
   removeSubscription: (id: string) => void;
+  /** 全量覆盖式更新(store 的契约),所以调用方必须先把原行合并好再传。 */
+  updateSubscription: (
+    id: string,
+    payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt'>
+  ) => void;
   /**
    * 把某个订阅的这一期记成支出流水(store 同时推进续费日)。
    * 失败时抛错(账户被删、订阅不存在),由工具转成给模型看的 error。
@@ -451,6 +456,48 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'update_subscription',
+      description:
+        '修改一个已有订阅:金额、周期、币种、名称、扣费账户、下次扣费日、备注,或者暂停/恢复它(传 status)。只改用户说到的字段,其余保持不变;可撤销。「已到期/即将到期」是系统按日期算出来的,不能直接设置。',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: '订阅 id,来自 list_subscriptions' },
+          name: { type: 'string', description: '订阅名称,没有 id 时用它定位' },
+          newName: { type: 'string', description: '要改名时的新名称' },
+          amount: { type: 'number', description: '新的每期金额,正数' },
+          currency: { type: 'string', description: '新的币种,三位字母代码' },
+          billingCycle: {
+            type: 'string',
+            enum: ['monthly', 'quarterly', 'semiannual', 'yearly', 'custom'],
+            description: '新的计费周期'
+          },
+          customCycleDays: { type: 'number', description: 'billingCycle=custom 时的天数' },
+          status: {
+            type: 'string',
+            enum: ['active', 'paused'],
+            description: 'active=恢复,paused=暂停'
+          },
+          account: {
+            type: 'string',
+            description: '新的扣费账户名称(必须是已有账户);传空字符串表示清空'
+          },
+          provider: { type: 'string', description: '服务商' },
+          note: { type: 'string', description: '备注' },
+          renewalDate: {
+            type: 'string',
+            description: '下次扣费日 YYYY-MM-DD;传空字符串表示清空'
+          },
+          expireDate: { type: 'string', description: '到期日 YYYY-MM-DD;传空字符串表示清空' },
+          autoRenew: { type: 'boolean', description: '是否自动续费' }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'generate_subscription_charge',
       description:
         '把某个订阅的这一期记成一条支出流水:金额取订阅金额,并自动把续费日推进到下一期(同一天同一订阅不会重复记账)。只在用户明确要求「把这期订阅记上/把扣费记下来」时调用;只是问「扣多少/什么时候扣」用 list_subscriptions。可撤销(撤销会删掉流水并把续费日退回上一期)。',
@@ -635,6 +682,7 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '15. 说订阅金额时按工具结果的 monthlyAmount(已按月折算)讲,并说明这是「折算到每月」的口径;不同币种各自合计,**不做汇率折算**,不要把 USD/HKD 的数字和人民币加在一起。整个账本的月成本看 monthlyByCurrency(全部未暂停订阅),带筛选的一次提问看 matchedMonthlyByCurrency;已暂停(paused)的订阅不计入月成本,但要如实说出被排除在外。订阅的修改和删除仍在订阅页完成,你不改不删。',
   '16. 只有用户明确要把某个服务「记成订阅/加到订阅管理」时才调用 create_subscription:名称和金额必填,周期、币种、扣费账户、下次扣费日有就带上,不确定就不要编。用户只是在说一笔已经花掉的钱时,那是账单,用 create_transactions —— 不要把同一件事同时记成订阅和流水。若返回「已存在同名同币种同金额的订阅」,如实说明并让用户去订阅页改金额或改名,不要换个写法硬塞第二条。',
   '17. 用户明确要求「把这期订阅记上/把扣费记下来」时才调用 generate_subscription_charge(先用 list_subscriptions 确认是哪一个,名字对不上就先问)。返回 duplicated=true 表示今天已经记过,直接说「没有重复记账」,不要换个说法再试一次;成功时如实说出金额和推进后的续费日。这个订阅如果是「已暂停」,要顺口提醒一句用户自己暂停过。只是问「扣多少」「什么时候扣」时不要生成流水。',
+  '18. 用户要改订阅时才调用 update_subscription,并且只传他要改的那几项 —— 没说的字段会保持原样,不要顺手补齐。暂停/恢复用 status(active/paused);「已到期」「即将到期」是按日期算出来的,不能手写。改完要说清改了什么(例如「Netflix 从 68 改成 78,折合每月不变仍是 78」),不要只说改好了。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(
     ([intent, words]) => `${intent}:${words.join('、')}`
@@ -1850,6 +1898,217 @@ function executeCreateSubscription(
   };
 }
 
+/* ---------- 订阅:修改(改金额/周期,暂停与恢复) ---------- */
+
+function toSubscriptionPayload(
+  row: SubscriptionItem
+): Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt'> {
+  const clone: Partial<SubscriptionItem> = { ...row };
+  delete clone.id;
+  delete clone.createdAt;
+  delete clone.updatedAt;
+  return clone as Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt'>;
+}
+
+/**
+ * 修改订阅。
+ *
+ * 「只改说到的字段」是这里唯一容易写错的地方:store 的 updateSubscription 是**全量覆盖**
+ * 而不是 patch,少合并一个字段就等于把它清空 —— 用户说「Netflix 改成 78」,结果币种、
+ * 周期、扣费账户全没了。所以先把原行合并成完整负载,再交给 store。
+ *
+ * 状态在这里收窄成 active / paused:`expired`、`due-soon` 是 resolveSubscriptionStatus
+ * 按日期算出来的,谁手动写进去,下一次重算就会被打回,用户看到的是「改了没反应」。
+ */
+function executeUpdateSubscription(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const resolved = resolveSubscriptionTarget(ctx, args);
+  if (!resolved.item) {
+    return subscriptionFailure(resolved.error || '未找到订阅。', resolved.candidates);
+  }
+
+  const target = resolved.item;
+  const before = { ...target };
+  const patch: Partial<SubscriptionItem> = {};
+  const changes: string[] = [];
+
+  if (args.amount !== undefined) {
+    const rawAmount = toNumber(args.amount);
+    if (rawAmount === null || !Number.isFinite(rawAmount) || rawAmount <= 0) {
+      return subscriptionFailure('订阅金额必须是大于 0 的数字。');
+    }
+    patch.amount = normalizeMoney(rawAmount);
+    changes.push(`金额 → ${patch.amount.toFixed(2)}`);
+  }
+
+  if (args.currency !== undefined) {
+    const currency = toText(args.currency).trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      return subscriptionFailure(`币种请用三位字母代码(如 CNY、USD),收到的是:${currency}`);
+    }
+    patch.currency = currency;
+    changes.push(`币种 → ${currency}`);
+  }
+
+  if (args.billingCycle !== undefined) {
+    const billingCycle = toText(args.billingCycle).trim();
+    if (!SUBSCRIPTION_CYCLE_VALUES.includes(billingCycle)) {
+      return subscriptionFailure(
+        '计费周期必须是 monthly、quarterly、semiannual、yearly 或 custom。'
+      );
+    }
+    patch.billingCycle = billingCycle as SubscriptionItem['billingCycle'];
+    changes.push(`周期 → ${BILLING_CYCLE_LABELS[billingCycle]}`);
+  }
+
+  const nextCycle = patch.billingCycle ?? before.billingCycle;
+  const nextCycleDays =
+    args.customCycleDays !== undefined ? toNumber(args.customCycleDays) : before.customCycleDays;
+  if (nextCycle === 'custom' && !(nextCycleDays && nextCycleDays > 0)) {
+    return subscriptionFailure('选择自定义周期时必须同时给出大于 0 的天数(customCycleDays)。');
+  }
+  if (args.customCycleDays !== undefined) {
+    patch.customCycleDays = nextCycle === 'custom' ? (nextCycleDays as number) : undefined;
+    if (nextCycle === 'custom') changes.push(`周期天数 → ${nextCycleDays}`);
+  }
+
+  if (args.status !== undefined) {
+    const status = toText(args.status).trim();
+    if (status !== 'active' && status !== 'paused') {
+      return subscriptionFailure(
+        '只能把订阅设为 active(恢复)或 paused(暂停);「已到期」「即将到期」由系统按日期计算。'
+      );
+    }
+    patch.status = status;
+    changes.push(status === 'paused' ? '已暂停' : '已恢复');
+  }
+
+  if (args.newName !== undefined) {
+    const newName = toText(args.newName).trim();
+    if (!newName) return subscriptionFailure('新的订阅名称不能为空。');
+    if (newName.length > 40) return subscriptionFailure('订阅名称不要超过 40 个字符。');
+    if (/[<>]/.test(newName)) return subscriptionFailure('订阅名称不能包含 < 或 >。');
+    patch.name = newName;
+    changes.push(`名称 → ${newName}`);
+  }
+
+  const applyDate = (key: 'renewalDate' | 'expireDate', label: string): string | null => {
+    const parsed = toOptionalDateKey(args[key]);
+    if (parsed.error) return parsed.error;
+    patch[key] = parsed.key;
+    changes.push(parsed.key ? `${label} → ${parsed.key}` : `${label}已清空`);
+    return null;
+  };
+  if (args.renewalDate !== undefined) {
+    const error = applyDate('renewalDate', '下次扣费日');
+    if (error) return subscriptionFailure(error);
+  }
+  if (args.expireDate !== undefined) {
+    const error = applyDate('expireDate', '到期日');
+    if (error) return subscriptionFailure(error);
+  }
+
+  if (args.account !== undefined) {
+    const accountName = toText(args.account).trim();
+    if (!accountName) {
+      patch.accountId = undefined;
+      changes.push('扣费账户已清空');
+    } else {
+      const matched = ctx.accounts.find(
+        (item) => item.name.trim().toLowerCase() === accountName.toLowerCase()
+      );
+      if (!matched) {
+        return subscriptionFailure(
+          `未找到账户:${accountName}。请先调用 list_accounts 确认账户名称,或传空字符串清空扣费账户。`
+        );
+      }
+      patch.accountId = matched.id;
+      changes.push(`扣费账户 → ${matched.name}`);
+    }
+  }
+
+  if (args.provider !== undefined) {
+    patch.provider = toText(args.provider).trim() || undefined;
+    changes.push(patch.provider ? `服务商 → ${patch.provider}` : '服务商已清空');
+  }
+  if (args.note !== undefined) {
+    patch.note = toText(args.note).trim() || undefined;
+    changes.push(patch.note ? '备注已更新' : '备注已清空');
+  }
+  if (args.autoRenew !== undefined) {
+    patch.autoRenew = args.autoRenew === true;
+    changes.push(patch.autoRenew ? '改为自动续费' : '改为不自动续费');
+  }
+
+  if (changes.length === 0) {
+    return subscriptionFailure(
+      '没有说要改哪个字段。请说明要改什么,例如「改成每月 78」「暂停这个订阅」。'
+    );
+  }
+
+  /*
+   * 改完不能变成「同名 + 同币种 + 同金额」的第二条:那是新建订阅那边拒绝的情形,
+   * 从修改这条路绕进去,用户会在订阅列表里看到两条一模一样的。
+   */
+  const nextName = (patch.name ?? before.name).trim();
+  const nextCurrency = String(patch.currency ?? before.currency ?? 'CNY').toUpperCase();
+  const nextAmount = normalizeMoney(Number(patch.amount ?? before.amount ?? 0));
+  const duplicate = ctx.subscriptions.find(
+    (item) =>
+      item.id !== before.id &&
+      item.name.trim().toLowerCase() === nextName.toLowerCase() &&
+      (item.currency || 'CNY').toUpperCase() === nextCurrency &&
+      normalizeMoney(Number(item.amount || 0)) === nextAmount
+  );
+  if (duplicate) {
+    return subscriptionFailure(
+      `改完之后会和「${duplicate.name}」变成同名同币种同金额的两条订阅,请先确认要保留哪一条。`
+    );
+  }
+
+  const merged: SubscriptionItem = { ...before, ...patch };
+  ctx.updateSubscription(before.id, toSubscriptionPayload(merged));
+  const updated: SubscriptionItem = {
+    ...toSubscriptionPayload(merged),
+    id: before.id,
+    createdAt: before.createdAt,
+    updatedAt: new Date().toISOString(),
+    // 与 store 同一条口径:暂停保持暂停,其余按日期重算
+    status: resolveSubscriptionStatus(merged)
+  };
+  const index = ctx.subscriptions.findIndex((item) => item.id === before.id);
+  if (index >= 0) ctx.subscriptions[index] = updated;
+
+  const viewId = toViewId('agent-subscription-update', 0);
+  return {
+    content: JSON.stringify({
+      ok: true,
+      changes,
+      subscription: serializeSubscription(updated, ctx)
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'update',
+        label: `已更新订阅「${updated.name}」:${changes.join('、')}`,
+        undoable: true
+      }
+    ],
+    undo: [
+      {
+        id: viewId,
+        run: () => {
+          ctx.updateSubscription(before.id, toSubscriptionPayload(before));
+          const restoreIndex = ctx.subscriptions.findIndex((item) => item.id === before.id);
+          if (restoreIndex >= 0) ctx.subscriptions[restoreIndex] = { ...before };
+        }
+      }
+    ]
+  };
+}
+
 /* ---------- 订阅:生成这一期的支出 ---------- */
 
 interface SubscriptionTargetResolution {
@@ -2588,6 +2847,8 @@ export function executeAssistantToolCall(
       return executeCreateSubscription(args, ctx);
     case 'generate_subscription_charge':
       return executeGenerateSubscriptionCharge(args, ctx);
+    case 'update_subscription':
+      return executeUpdateSubscription(args, ctx);
     case 'create_transactions':
       return executeCreate(args, ctx);
     case 'update_transaction':

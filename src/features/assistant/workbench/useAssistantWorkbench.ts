@@ -128,6 +128,10 @@ interface UseAssistantWorkbenchInput {
     payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ) => string;
   removeSubscription?: (id: string) => void;
+  updateSubscription?: (
+    id: string,
+    payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt'>
+  ) => void;
   /** 生成订阅这一期的支出(同时推进续费日);返回新流水与推进后的订阅,供同一轮内保持一致。 */
   generateSubscriptionCharge?: (id: string) => GeneratedSubscriptionCharge;
   addCategory: (name: string, options?: { kind?: Category['kind']; parentId?: string }) => string;
@@ -632,6 +636,11 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
       input.removeSubscription ||
       (() => {
         throw new Error('订阅删除能力尚未连接,请刷新页面后重试。');
+      }),
+    updateSubscription:
+      input.updateSubscription ||
+      (() => {
+        throw new Error('订阅修改能力尚未连接,请刷新页面后重试。');
       }),
     generateSubscriptionCharge:
       input.generateSubscriptionCharge ||

@@ -142,6 +142,18 @@ function createContext() {
       const index = subscriptions.findIndex((item) => item.id === id);
       if (index >= 0) subscriptions.splice(index, 1);
     }),
+    // store 的修改是全量覆盖:mock 照这个来,少合并字段的 bug 才会在测试里露出来
+    updateSubscription: vi.fn((id, payload) => {
+      const index = subscriptions.findIndex((item) => item.id === id);
+      if (index >= 0) {
+        subscriptions[index] = {
+          ...payload,
+          id,
+          createdAt: subscriptions[index].createdAt,
+          updatedAt: new Date().toISOString()
+        };
+      }
+    }),
     /*
      * store 的复合写:插一条流水 + 推进续费日。mock 也照这个行为做——
      * 同一天第二次调用返回 duplicated(真实 store 就是这样兜底的)。
@@ -1242,5 +1254,119 @@ describe('工具与系统提示词一一对应', () => {
       expect(tool.function.description?.trim().length ?? 0).toBeGreaterThan(0);
       expect(tool.function.parameters).toMatchObject({ type: 'object' });
     });
+  });
+});
+
+/*
+ * 修改订阅(update_subscription)。
+ *
+ * 这里最容易写错的是「全量覆盖」:store 的 updateSubscription 不是 patch,
+ * 少合并一个字段就等于把用户没提过的东西清空。所以测试专门盯着「没说的字段保持不变」。
+ */
+describe('助手修改订阅', () => {
+  function update(args: Record<string, unknown>) {
+    const { ctx } = createContext();
+    const result = executeAssistantToolCall(createCall('update_subscription', args), ctx);
+    return { ctx, result, payload: JSON.parse(result.content) };
+  }
+
+  it('工具与提示词都暴露了修改订阅', () => {
+    expect(ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name)).toContain(
+      'update_subscription'
+    );
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('update_subscription');
+  });
+
+  it('只改说到的字段:改金额时周期、币种、服务商、续费日、扣费账户都不动', () => {
+    const { result, payload } = update({
+      name: '云盘年费',
+      amount: 300,
+      note: '涨价了'
+    });
+
+    expect(payload.ok).toBe(true);
+    expect(payload.changes.join('|')).toContain('金额 → 300.00');
+    expect(payload.subscription).toMatchObject({
+      name: '云盘年费',
+      amount: 300,
+      // 年付 300 折合每月 25,周期没被顺手改掉
+      monthlyAmount: 25,
+      billingCycle: '每年',
+      currency: 'CNY',
+      provider: 'CloudDrive',
+      kind: '数字订阅',
+      renewalDate: '2026-12-01',
+      note: '涨价了'
+    });
+    expect(result.views[0]).toMatchObject({ kind: 'update', undoable: true });
+  });
+
+  it('暂停与恢复:暂停是写死的状态,恢复要按日期重新算', () => {
+    const paused = update({ id: 'sub-netflix', status: 'paused' });
+    expect(paused.payload.subscription).toMatchObject({ status: 'paused', statusLabel: '已暂停' });
+
+    const resumed = update({ id: 'sub-gym', status: 'active' });
+    // 不能停在 paused:恢复后由日期决定是正常/即将到期/已到期
+    expect(resumed.payload.subscription.status).not.toBe('paused');
+  });
+
+  it('自定义周期必须连着给天数,给了就把月成本算对', () => {
+    const missingDays = update({ id: 'sub-netflix', billingCycle: 'custom' });
+    expect(missingDays.payload.ok).toBe(false);
+    expect(missingDays.payload.error).toContain('天数');
+
+    const withDays = update({ id: 'sub-netflix', billingCycle: 'custom', customCycleDays: 45 });
+    expect(withDays.payload.ok).toBe(true);
+    // 68 / 45 天 × 30 ≈ 45.33
+    expect(withDays.payload.subscription.monthlyAmount).toBeCloseTo(45.33, 2);
+  });
+
+  it('空字符串表示清空,而不是「没传这个字段」', () => {
+    const { payload } = update({
+      name: '云盘年费',
+      renewalDate: '',
+      provider: '',
+      account: ''
+    });
+
+    expect(payload.ok).toBe(true);
+    expect(payload.subscription).toMatchObject({ renewalDate: null, provider: null });
+    expect(payload.changes.join('|')).toContain('下次扣费日已清空');
+  });
+
+  it('不能手写「已到期/即将到期」这类算出来的状态', () => {
+    const { payload } = update({ id: 'sub-netflix', status: 'expired' });
+    expect(payload.ok).toBe(false);
+    expect(payload.error).toContain('由系统按日期计算');
+  });
+
+  it('没说改什么、或改完会撞成重复的两条,都先失败', () => {
+    const nothing = update({ id: 'sub-netflix' });
+    expect(nothing.payload.ok).toBe(false);
+    expect(nothing.payload.error).toContain('没有说要改哪个字段');
+
+    // 把云盘年费改成「Netflix 高级会员 + 68 CNY」会与已有那条完全一样
+    const clashing = update({ id: 'sub-cloud', newName: 'Netflix 高级会员', amount: 68 });
+    expect(clashing.payload.ok).toBe(false);
+    expect(clashing.payload.error).toContain('同名同币种同金额');
+  });
+
+  it('撤销把这一行退回修改前', () => {
+    const { ctx, result, payload } = update({ id: 'sub-cloud', amount: 300 });
+
+    expect(ctx.subscriptions.find((item) => item.id === 'sub-cloud')?.amount).toBe(300);
+    result.undo[0].run();
+    expect(ctx.updateSubscription).toHaveBeenLastCalledWith(
+      'sub-cloud',
+      expect.objectContaining({ amount: 240, billingCycle: 'yearly' })
+    );
+    expect(ctx.subscriptions.find((item) => item.id === 'sub-cloud')?.amount).toBe(240);
+    expect(payload.ok).toBe(true);
+  });
+
+  it('账户写错时先失败,不会把订阅挂到查无此账户上', () => {
+    const { payload } = update({ id: 'sub-cloud', account: '不存在的卡' });
+    expect(payload.ok).toBe(false);
+    expect(payload.error).toContain('list_accounts');
   });
 });
