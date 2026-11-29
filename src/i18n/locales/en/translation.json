@@ -4342,12 +4342,17 @@
       "none": "Check complete: no duplicate bills found.",
       "foundHead": "Check complete: found ",
       "foundTail": "suspected duplicate bills.",
-      "overwriteHint": "Click \"OK\" to overwrite the duplicates (keeping the newest entry in each group); click \"Cancel\" to continue and pick which duplicates to delete.",
       "overwritten": "Duplicates overwritten (the newest entry in each group was kept).",
-      "confirmDelete": "Delete the duplicate bills?",
-      "deleteHint": "Click \"OK\" to delete the duplicates (keeping the oldest entry in each group); click \"Cancel\" to skip.",
       "deleted": "Duplicate bills deleted (the oldest entry in each group was kept).",
-      "cancelled": "Duplicate handling cancelled."
+      "cancelled": "Duplicate handling cancelled.",
+      "foundTitle": "Duplicate entries found",
+      "overwriteBody": "Overwrite: keep the newest entry in each group, delete the rest, and merge their details (note, order no., tags) into the kept one.",
+      "overwriteAction": "Overwrite and merge",
+      "overwriteSkip": "Skip overwrite",
+      "deleteTitle": "Delete duplicate entries?",
+      "deleteBody": "Keep the earliest entry in each group and move the rest to the recycle bin (you can still restore them).",
+      "deleteAction": "Delete duplicates",
+      "deleteSkip": "Leave them"
     },
     "table": {
       "anomalyHintHead": "This amount is well above the current average (average about ",

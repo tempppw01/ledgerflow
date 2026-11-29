@@ -48,10 +48,7 @@ import {
   parseBillFileToTransactionsDetailed
 } from '../../shared/lib/billImport';
 import { formatCurrency, formatCurrencyAuto, formatDate } from '../../shared/lib/format';
-import {
-  resolveTransactionLocalDay,
-  toLocalDateKey
-} from '../../shared/lib/localDate';
+import { resolveTransactionLocalDay, toLocalDateKey } from '../../shared/lib/localDate';
 import {
   getSignedAmount,
   getTransactionDirection,
@@ -519,6 +516,13 @@ export function TransactionsPage() {
     result: ApplyBillImportModeResult;
     parseSummary: BillImportParseSummary;
   } | null>(null);
+  /*
+   * 「检查重复账单」是两步选择,原来靠两个 window.confirm 承担,而且第一个的
+   * 「取消」其实是「进入下一步」。现在改成两步弹层:按钮直接写清动作。
+   */
+  const [dedupeGroups, setDedupeGroups] = useState<string[][]>([]);
+  const [dedupeCount, setDedupeCount] = useState(0);
+  const [dedupeStep, setDedupeStep] = useState<'idle' | 'overwrite' | 'delete'>('idle');
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [shareTemplate, setShareTemplate] = useState<BillShareTemplate>('full');
   const [shareIncludeNote, setShareIncludeNote] = useState(true);
@@ -964,8 +968,7 @@ export function TransactionsPage() {
       return [];
     }
     return transactions.filter(
-      (item) =>
-        item.refundOfTransactionId === selected.id && isTransactionRefundLike(item)
+      (item) => item.refundOfTransactionId === selected.id && isTransactionRefundLike(item)
     );
   }, [selected, transactions]);
 
@@ -1175,8 +1178,7 @@ export function TransactionsPage() {
     return {
       ...spending,
       dailyBudget,
-      remaining:
-        dailyBudget === null ? null : roundMoney(dailyBudget - spending.projected)
+      remaining: dailyBudget === null ? null : roundMoney(dailyBudget - spending.projected)
     };
   }, [confirmedSmartBudgetPlan, quickAddAmount, quickAddDate, quickAddType, transactions]);
 
@@ -1418,7 +1420,11 @@ export function TransactionsPage() {
     );
     if (pendingUpdates.length > 0) {
       addTransaction(
-        pendingUpdates.map((row) => ({ operation: 'update' as const, id: row.id, payload: row.payload }))
+        pendingUpdates.map((row) => ({
+          operation: 'update' as const,
+          id: row.id,
+          payload: row.payload
+        }))
       );
     }
     // 一次批量写,而不是逐条 addTransaction:后者每次都会对**全部流水**重算账户余额,
@@ -1630,7 +1636,8 @@ export function TransactionsPage() {
       (item) =>
         !selected.has(item.id) &&
         Boolean(item.refundOfTransactionId) &&
-        selected.has(item.refundOfTransactionId as string) && isTransactionRefundLike(item)
+        selected.has(item.refundOfTransactionId as string) &&
+        isTransactionRefundLike(item)
     ).length;
   })();
 
@@ -1862,7 +1869,11 @@ export function TransactionsPage() {
       if (!nextCategoryId || nextCategoryId === tx.categoryId) {
         return false;
       }
-      updateTransaction(tx.id, { ...tx, categoryId: nextCategoryId }, { skipCategoryLearning: true });
+      updateTransaction(
+        tx.id,
+        { ...tx, categoryId: nextCategoryId },
+        { skipCategoryLearning: true }
+      );
       return true;
     };
 
@@ -2068,9 +2079,7 @@ export function TransactionsPage() {
       }
       const maxLeft = Math.max(SPLIT_MIN_LEFT_WIDTH, total - SPLIT_MIN_RIGHT_WIDTH);
       setSplitMaxLeftWidth(maxLeft);
-      setTablePanelWidth((prev) =>
-        Math.min(Math.max(prev, SPLIT_MIN_LEFT_WIDTH), maxLeft)
-      );
+      setTablePanelWidth((prev) => Math.min(Math.max(prev, SPLIT_MIN_LEFT_WIDTH), maxLeft));
     };
 
     const resizeObserver = new ResizeObserver(compute);
@@ -2158,61 +2167,68 @@ export function TransactionsPage() {
       return;
     }
 
-    const shouldOverwrite = window.confirm(
-      `${tf('txPage.dedupe.foundHead', `检测完成：发现 `)}${duplicateCount} ${tf('txPage.dedupe.foundTail', '条疑似重复账单。')}\n${tf('txPage.dedupe.overwriteHint', '点击“确定”覆盖重复账单（每组保留最新一条）；点击“取消”继续选择删除重复。')}`
-    );
+    setDedupeGroups(duplicateGroups);
+    setDedupeCount(duplicateCount);
+    setDedupeStep('overwrite');
+  };
 
-    if (shouldOverwrite) {
-      // 覆盖策略：每组保留最新一条，并把其他重复条目的补充信息并入后删除。
-      duplicateGroups.forEach((group) => {
-        const txs = group
-          .map((id) => transactions.find((item) => item.id === id))
-          .filter((item): item is NonNullable<typeof item> => Boolean(item))
-          .sort((a, b) => +new Date(b.date) - +new Date(a.date));
-        const keeper = txs[0];
-        const duplicates = txs.slice(1);
-        if (!keeper || duplicates.length === 0) return;
+  /** 覆盖策略:每组保留最新一条,并把其他重复条目的补充信息并入后删除。 */
+  const applyDedupeOverwrite = () => {
+    dedupeGroups.forEach((group) => {
+      const txs = group
+        .map((id) => transactions.find((item) => item.id === id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item))
+        .sort((a, b) => +new Date(b.date) - +new Date(a.date));
+      const keeper = txs[0];
+      const duplicates = txs.slice(1);
+      if (!keeper || duplicates.length === 0) return;
 
-        const merged = duplicates.reduce(
-          (acc, item) => ({
-            ...acc,
-            note: acc.note || item.note,
-            orderNo: acc.orderNo || item.orderNo,
-            merchantOrderNo: acc.merchantOrderNo || item.merchantOrderNo,
-            tags: Array.from(new Set([...(acc.tags || []), ...(item.tags || [])]))
-          }),
-          keeper
-        );
+      const merged = duplicates.reduce(
+        (acc, item) => ({
+          ...acc,
+          note: acc.note || item.note,
+          orderNo: acc.orderNo || item.orderNo,
+          merchantOrderNo: acc.merchantOrderNo || item.merchantOrderNo,
+          tags: Array.from(new Set([...(acc.tags || []), ...(item.tags || [])]))
+        }),
+        keeper
+      );
 
-        updateTransaction(keeper.id, {
-          ...merged,
-          amount: roundMoney(Number(merged.amount || 0))
-        });
-        duplicates.forEach((item) => removeTransaction(item.id));
+      updateTransaction(keeper.id, {
+        ...merged,
+        amount: roundMoney(Number(merged.amount || 0))
       });
+      duplicates.forEach((item) => removeTransaction(item.id));
+    });
 
-      showToast(tf('txPage.dedupe.overwritten', '已完成覆盖去重（每组保留最新一条）。'), 'success');
-      return;
+    showToast(tf('txPage.dedupe.overwritten', '已完成覆盖去重（每组保留最新一条）。'), 'success');
+    closeDedupeDialog(false);
+  };
+
+  /** 删除策略:每组保留最早一条,删除其余重复条目。 */
+  const applyDedupeDelete = () => {
+    dedupeGroups.forEach((group) => {
+      const txs = group
+        .map((id) => transactions.find((item) => item.id === id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item))
+        .sort((a, b) => +new Date(a.date) - +new Date(b.date));
+      txs.slice(1).forEach((item) => removeTransaction(item.id));
+    });
+    showToast(tf('txPage.dedupe.deleted', '已删除重复账单（每组保留最早一条）。'), 'success');
+    closeDedupeDialog(false);
+  };
+
+  /**
+   * 关掉这套弹层。`cancelled` 为真时给「已取消」提示 —— 与原行为一致:
+   * 两步都退出来才算取消。
+   */
+  const closeDedupeDialog = (cancelled: boolean) => {
+    setDedupeGroups([]);
+    setDedupeCount(0);
+    setDedupeStep('idle');
+    if (cancelled) {
+      showToast(tf('txPage.dedupe.cancelled', '已取消重复账单处理。'), 'warning');
     }
-
-    const shouldDelete = window.confirm(
-      `${tf('txPage.dedupe.confirmDelete', '是否删除重复账单？')}\n${tf('txPage.dedupe.deleteHint', '点击“确定”删除重复账单（每组保留最早一条）；点击“取消”不处理。')}`
-    );
-
-    if (shouldDelete) {
-      // 删除策略：每组保留最早一条，删除其余重复条目。
-      duplicateGroups.forEach((group) => {
-        const txs = group
-          .map((id) => transactions.find((item) => item.id === id))
-          .filter((item): item is NonNullable<typeof item> => Boolean(item))
-          .sort((a, b) => +new Date(a.date) - +new Date(b.date));
-        txs.slice(1).forEach((item) => removeTransaction(item.id));
-      });
-      showToast(tf('txPage.dedupe.deleted', '已删除重复账单（每组保留最早一条）。'), 'success');
-      return;
-    }
-
-    showToast(tf('txPage.dedupe.cancelled', '已取消重复账单处理。'), 'warning');
   };
 
   const handleToggleColumn = (key: TransactionColumnKey) => {
@@ -2857,11 +2873,11 @@ export function TransactionsPage() {
         {sidePanelVisible ? (
           <>
             {/*
-              * WCAG 2.5.7(拖拽移动,AA):这条分隔条原来只有拖拽和方向键。
-              * 方向键解决的是 2.1.1,2.5.7 要的是**单指、非拖拽**的入口 ——
-              * 所以两端各放一个 −/+ 按钮。按钮是分隔条的**兄弟节点**,
-              * 不嵌进 role="separator" 里(焦点顺序和语义都会说不清)。
-              */}
+             * WCAG 2.5.7(拖拽移动,AA):这条分隔条原来只有拖拽和方向键。
+             * 方向键解决的是 2.1.1,2.5.7 要的是**单指、非拖拽**的入口 ——
+             * 所以两端各放一个 −/+ 按钮。按钮是分隔条的**兄弟节点**,
+             * 不嵌进 role="separator" 里(焦点顺序和语义都会说不清)。
+             */}
             <div className="transactions-split-divider-wrap">
               <button
                 type="button"
@@ -3503,7 +3519,9 @@ export function TransactionsPage() {
               />
               {pendingRefundRemainingAmount > 0 ? (
                 <label className="confirm-flow-field">
-                  <span>{tf('txPage.refund.amountInputLabel', '本次退款金额(可改小做部分退款)')}</span>
+                  <span>
+                    {tf('txPage.refund.amountInputLabel', '本次退款金额(可改小做部分退款)')}
+                  </span>
                   <input
                     type="number"
                     inputMode="decimal"
@@ -3516,7 +3534,8 @@ export function TransactionsPage() {
                     aria-label={tf('txPage.refund.amountInputAria', '本次退款金额')}
                   />
                   <small className="muted">
-                    {tf('txPage.refund.remainingHint', '最多可退')} {formatCurrency(pendingRefundRemainingAmount)}
+                    {tf('txPage.refund.remainingHint', '最多可退')}{' '}
+                    {formatCurrency(pendingRefundRemainingAmount)}
                   </small>
                 </label>
               ) : null}
@@ -3555,8 +3574,7 @@ export function TransactionsPage() {
               : tf(
                   'txPage.confirm.deleteDescription',
                   '该交易将先移入回收站。你之后仍可在回收站恢复或彻底删除。是否继续？'
-                )
-            }
+                )}
             {pendingDeleteCascadeRefundCount > 0 ? (
               <span className="dialog-cascade-note">
                 {tf(
@@ -3607,6 +3625,43 @@ export function TransactionsPage() {
         }}
       />
 
+      <ConfirmDialog
+        open={dedupeStep === 'overwrite'}
+        title={tf('txPage.dedupe.foundTitle', '发现疑似重复账单')}
+        description={
+          <>
+            <p>
+              {`${tf('txPage.dedupe.foundHead', '检测完成:发现 ')}${dedupeCount}${tf(
+                'txPage.dedupe.foundTail',
+                '条疑似重复账单。'
+              )}`}
+            </p>
+            <p>
+              {tf(
+                'txPage.dedupe.overwriteBody',
+                '覆盖:每组保留最新一条,其余删除,并把它们的信息(备注、单号、标签)并入保留的那条。'
+              )}
+            </p>
+          </>
+        }
+        confirmText={tf('txPage.dedupe.overwriteAction', '覆盖并合并')}
+        cancelText={tf('txPage.dedupe.overwriteSkip', '先不覆盖')}
+        onConfirm={applyDedupeOverwrite}
+        onCancel={() => setDedupeStep('delete')}
+      />
+      <ConfirmDialog
+        open={dedupeStep === 'delete'}
+        title={tf('txPage.dedupe.deleteTitle', '删除重复账单?')}
+        description={tf(
+          'txPage.dedupe.deleteBody',
+          '不覆盖的话,每组保留最早一条,其余重复条目移入回收站(之后仍可恢复)。'
+        )}
+        confirmText={tf('txPage.dedupe.deleteAction', '删除重复')}
+        cancelText={tf('txPage.dedupe.deleteSkip', '不处理')}
+        danger
+        onConfirm={applyDedupeDelete}
+        onCancel={() => closeDedupeDialog(true)}
+      />
       <Toast
         visible={toast.visible}
         message={toast.message}

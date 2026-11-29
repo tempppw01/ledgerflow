@@ -4342,12 +4342,17 @@
       "none": "检测完成：未发现重复账单。",
       "foundHead": "检测完成：发现 ",
       "foundTail": "条疑似重复账单。",
-      "overwriteHint": "点击“确定”覆盖重复账单（每组保留最新一条）；点击“取消”继续选择删除重复。",
       "overwritten": "已完成覆盖去重（每组保留最新一条）。",
-      "confirmDelete": "是否删除重复账单？",
-      "deleteHint": "点击“确定”删除重复账单（每组保留最早一条）；点击“取消”不处理。",
       "deleted": "已删除重复账单（每组保留最早一条）。",
-      "cancelled": "已取消重复账单处理。"
+      "cancelled": "已取消重复账单处理。",
+      "foundTitle": "发现疑似重复账单",
+      "overwriteBody": "覆盖:每组保留最新一条,其余删除,并把它们的信息(备注、单号、标签)并入保留的那条。",
+      "overwriteAction": "覆盖并合并",
+      "overwriteSkip": "先不覆盖",
+      "deleteTitle": "删除重复账单?",
+      "deleteBody": "不覆盖的话,每组保留最早一条,其余重复条目移入回收站(之后仍可恢复)。",
+      "deleteAction": "删除重复",
+      "deleteSkip": "不处理"
     },
     "table": {
       "anomalyHintHead": "该笔金额明显高于当前均值（均值约 ",
