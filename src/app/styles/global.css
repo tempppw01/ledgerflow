@@ -11819,6 +11819,11 @@ body.categories-accounts-resizing {
   .account-create-actions > div button {
     flex: 1;
   }
+
+  /* 账户列表在窄屏上是连续内容,不要让常驻演示提示遮住第二张卡片。 */
+  .accounts-console-workspace {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .sync-panel {
