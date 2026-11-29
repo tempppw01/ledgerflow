@@ -732,3 +732,21 @@ v0.50.50 的说明里我写过"这个流程没有在浏览器里重新验过"。
 **方法备注**:没有装 rollup 分析插件 —— `vite build --sourcemap` 之后读 `.map` 的
 `sources` 数组就能列出「入口 chunk 到底装了哪些 src 模块」,再按源文件大小排序找大头。
 这个办法零依赖,适合快速定位「谁不该在首屏」。
+
+### 试过、**反而更差**:给 AI 客户端单独分包(2026-11-30,已回退)
+
+沿着上一条继续找「谁不该在首屏」时,注意到 AI 客户端(`features/assistant/api/`,源码 17.5 kB)
+出现在入口 chunk 的模块清单里,于是给 `manualChunks` 加了一条
+`/[\\/]src[\\/]features[\\/]assistant[\\/]api[\\/]/ → 'vendor-ai'`。结果:
+
+- `vendor-ai` 出现了,但它**被写进首屏 modulepreload**:首屏 JS+CSS gzip 从 328K **涨到 335K**;
+- 也就是说,原先 Rollup 把它放在「第一个用到它的动态 chunk」里跟着懒加载,是更好的行为;
+  我这条规则把它提成了一个被预加载的独立 chunk。
+
+**已回退**(回到 328K)。两个可复用的结论:
+
+1. 那个「AI 客户端在入口里」的现象,本身是被上一条的**设置页懒加载顺手解决掉的**
+   (SettingsPage 静态 import 了它,页面进入口 = 客户端也进入口);
+2. 分包规则不是越多越好:**加之前先量首屏 preload 列表**,别只看 chunk 名字对不对。
+   另外注意 `manualChunks` 开头的 `if (!id.includes('node_modules')) return undefined`
+   会挡掉所有 src 判断 —— 要处理 src 必须把规则写在它**前面**。
