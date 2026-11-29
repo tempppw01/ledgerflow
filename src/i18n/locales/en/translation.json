@@ -83,6 +83,7 @@
   },
   "demo": {
     "label": "Demo mode",
+    "loadSample": "Load a sample ledger",
     "badge": "Demo mode: data is never written to the database and is cleared on refresh or sign-in.",
     "signIn": "Sign in to use your ledger",
     "expandActions": "Show demo mode actions",

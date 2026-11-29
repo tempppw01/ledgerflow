@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
@@ -169,5 +169,85 @@ describe('DemoModeProvider', () => {
 
     expect(screen.getByText('当前:演示')).toBeInTheDocument();
     expect(useFinanceStore.getState().transactions).toEqual([]);
+  });
+});
+
+/*
+ * 示例账本入口。空账本下所有图表都是 ¥0.00 /「暂无数据」,那什么也没演示出来;
+ * 但它必须是**可选**的一步 —— 不点仍然是干净的空账本。
+ */
+describe('演示模式的「载入示例账本」入口', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    const initial = useFinanceStore.getInitialState();
+    useFinanceStore.setState({
+      hasHydrated: true,
+      transactions: [],
+      categories: initial.categories,
+      accounts: initial.accounts,
+      subscriptions: [],
+      trashedTransactions: [],
+      trashedCategories: [],
+      trashedAccounts: [],
+      balanceChangeEntries: [],
+      trashedSubscriptions: [],
+      categoryLearningRules: [],
+      categoryLearningEvents: []
+    });
+  });
+
+  async function enterDemo() {
+    const actor = userEvent.setup();
+    render(
+      <DemoModeProvider>
+        <DemoProbe />
+      </DemoModeProvider>
+    );
+    await actor.click(screen.getByRole('button', { name: '进演示' }));
+    return actor;
+  }
+
+  it('账本还是空的时候才显示入口', async () => {
+    await enterDemo();
+
+    expect(screen.getByRole('button', { name: '载入示例账本' })).toBeInTheDocument();
+  });
+
+  it('点了之后账本里真的有了流水与订阅,入口自己消失', async () => {
+    const actor = await enterDemo();
+    await actor.click(screen.getByRole('button', { name: '载入示例账本' }));
+
+    const state = useFinanceStore.getState();
+    expect(state.transactions.length).toBeGreaterThan(0);
+    expect(state.subscriptions.length).toBeGreaterThan(0);
+    // 账户余额也重算过了
+    expect(state.accounts.some((account) => Number(account.balance ?? 0) !== 0)).toBe(true);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '载入示例账本' })).not.toBeInTheDocument()
+    );
+    // 回真账号的入口不受影响
+    expect(screen.getByRole('button', { name: '登录以使用你的账本' })).toBeInTheDocument();
+  });
+
+  it('自己记过一笔之后入口就不见了(示例不会覆盖用户自己记的)', async () => {
+    await enterDemo();
+    const store = useFinanceStore.getState();
+    store.addTransaction({
+      type: 'expense',
+      categoryId: store.categories[0]?.id ?? '',
+      accountId: store.accounts[0]?.id ?? '',
+      amount: 9.9,
+      date: '2026-11-29T12:00:00',
+      note: '自己记的',
+      tags: [],
+      source: 'manual',
+      status: 'completed'
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '载入示例账本' })).not.toBeInTheDocument()
+    );
+    expect(useFinanceStore.getState().transactions).toHaveLength(1);
+    expect(useFinanceStore.getState().transactions[0].note).toBe('自己记的');
   });
 });

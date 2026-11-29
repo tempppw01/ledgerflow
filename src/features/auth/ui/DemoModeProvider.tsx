@@ -1,21 +1,32 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { clearLedgerMemory } from '../../../shared/store/clearLedgerMemory';
+import { useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { useTFallback } from '../../../shared/lib/useTFallback';
+import { applyDemoSampleLedger } from '../model/demoSampleLedger';
 import { DemoModeContext, prefersLogin, rememberLoginPreference } from './demoMode';
 
 /**
  * 演示模式的常驻角标。
  *
- * 它承担三件事,缺一件用户就会误判自己在用真实账本:
+ * 它承担四件事,缺一件用户就会误判自己在用真实账本:
  *   1. 说清现在是什么模式(未登录 = 演示);
  *   2. 说清数据的去向(**不写入数据库**,刷新或登录后清空);
- *   3. 给一条明确的路回到真账号(登录)。
+ *   3. 给一条明确的路回到真账号(登录);
+ *   4. 账本还是空的时候,给一条「载入示例账本」—— 空账本下所有图表都是 ¥0.00/「暂无数据」,
+ *      那什么也没演示出来。这是**可选**的一步:不点就仍是干净的空账本。
  *
  * 样式复用同步提示那套 `.sql-sync-notice`(右下角固定、可换行、窄屏有自己的位置),
  * 但**没有关闭按钮**:模式提示不该被关掉,否则用户会忘了自己在一个不保存数据的界面上。
  */
 export function DemoModeNotice({ onExit }: { onExit: () => void }) {
   const tf = useTFallback();
+  /*
+   * 只看「账本里有没有东西」,不看余额:默认骨架的两个账户余额是 0,那是空账本的正常样子。
+   * 载入示例之后这个值变真,按钮自己就消失了(不需要额外记状态)。
+   */
+  const hasLedgerData = useFinanceStore(
+    (state) => state.transactions.length > 0 || state.subscriptions.length > 0
+  );
 
   /*
    * 窄屏(≤640px)默认只露一行说明,两个动作收在「▾」后面 —— 不是为了好看:
@@ -50,6 +61,11 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
       >
         <span aria-hidden="true">{actionsOpen ? '▴' : '▾'}</span>
       </button>
+      {!hasLedgerData ? (
+        <button type="button" onClick={() => applyDemoSampleLedger()}>
+          {tf('demo.loadSample', '载入示例账本')}
+        </button>
+      ) : null}
       <button type="button" onClick={onExit}>
         {tf('demo.signIn', '登录以使用你的账本')}
       </button>

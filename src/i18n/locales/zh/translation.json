@@ -83,6 +83,7 @@
   },
   "demo": {
     "label": "演示模式",
+    "loadSample": "载入示例账本",
     "badge": "演示模式:数据不会写入数据库,刷新或登录后会清空。",
     "signIn": "登录以使用你的账本",
     "expandActions": "展开演示模式操作",
@@ -450,7 +451,7 @@
         "loading": "拉取中…",
         "missingBaseUrl": "请先填写 Base URL",
         "success": "已拉取 {{count}} 个模型",
-                "successOne": "已拉取 {{count}} 个模型",
+        "successOne": "已拉取 {{count}} 个模型",
         "failed": "拉取失败: {{detail}}",
         "unknownError": "拉取模型失败"
       },
@@ -689,13 +690,13 @@
       "pending": "待处理流水",
       "repayment": "到期还款检查",
       "uncategorizedDetail": "还有 {{count}} 笔交易未分类，建议今天先补齐。",
-            "uncategorizedDetailOne": "还有 {{count}} 笔交易未分类，建议今天先补齐。",
+      "uncategorizedDetailOne": "还有 {{count}} 笔交易未分类，建议今天先补齐。",
       "refundLinkDetail": "检测到 {{count}} 笔退款/冲正相关记录，可核对原单关联。",
-            "refundLinkDetailOne": "检测到 {{count}} 笔退款/冲正相关记录，可核对原单关联。",
+      "refundLinkDetailOne": "检测到 {{count}} 笔退款/冲正相关记录，可核对原单关联。",
       "pendingDetail": "当前有 {{count}} 笔待处理交易，建议优先确认状态。",
-            "pendingDetailOne": "当前有 {{count}} 笔待处理交易，建议优先确认状态。",
+      "pendingDetailOne": "当前有 {{count}} 笔待处理交易，建议优先确认状态。",
       "repaymentDetail": "当前有 {{count}} 笔还款记录待确认，请核对到期日。",
-            "repaymentDetailOne": "当前有 {{count}} 笔还款记录待确认，请核对到期日。",
+      "repaymentDetailOne": "当前有 {{count}} 笔还款记录待确认，请核对到期日。",
       "dueToday": "今日 / 需处理"
     }
   },
@@ -1460,10 +1461,10 @@
       "presentSubscriptionsHint": "固定成本里已经计入订阅，顺手检查是否有可停用项目。",
       "futureRepayment": "处理近期还款",
       "futureRepaymentHint": "未来 10 天有 {{count}} 笔还款提醒，建议先去确认。",
-            "futureRepaymentHintOne": "未来 10 天有 {{count}} 笔还款提醒，建议先去确认。",
+      "futureRepaymentHintOne": "未来 10 天有 {{count}} 笔还款提醒，建议先去确认。",
       "futureSubscription": "检查即将续费订阅",
       "futureSubscriptionHint": "未来 14 天有 {{count}} 个订阅到期/续费。",
-            "futureSubscriptionHintOne": "未来 14 天有 {{count}} 个订阅到期/续费。",
+      "futureSubscriptionHintOne": "未来 14 天有 {{count}} 个订阅到期/续费。",
       "futureTransactions": "回到交易页继续处理",
       "futureTransactionsHint": "需要补流水或核对数据时，直接回交易页继续操作。"
     }
@@ -1536,10 +1537,10 @@
   "recycleBin": {
     "title": "回收站",
     "count": "共 {{count}} 项",
-        "countOne": "共 {{count}} 项",
+    "countOne": "共 {{count}} 项",
     "clear": "清空回收站",
     "clearConfirm": "确认清空回收站吗？将永久删除其中的 {{count}} 项内容，且无法恢复。",
-        "clearConfirmOne": "确认清空回收站吗？将永久删除其中的 {{count}} 项内容，且无法恢复。",
+    "clearConfirmOne": "确认清空回收站吗？将永久删除其中的 {{count}} 项内容，且无法恢复。",
     "emptyTitle": "回收站为空",
     "emptyDescription": "删除的内容会先进入回收站，避免误删后无法找回。",
     "summaryAria": "回收站统计",
@@ -1605,7 +1606,7 @@
       "selectCurrent": "选择当前结果",
       "clearSelection": "取消选择",
       "deleted": "已删除 {{count}} 条记忆",
-            "deletedOne": "已删除 {{count}} 条记忆",
+      "deletedOne": "已删除 {{count}} 条记忆",
       "delete": "批量删除",
       "cleared": "已清空全部记忆",
       "clear": "清空记忆"
@@ -4443,7 +4444,7 @@
     "cashFlow": "资金提醒",
     "monthlyBalanceNegative": "本月结余 {{amount}}",
     "warningDescription": "本月已记录 {{count}} 笔，当前已经偏紧，先看看预算或高频支出会更稳。",
-        "warningDescriptionOne": "本月已记录 {{count}} 笔，当前已经偏紧，先看看预算或高频支出会更稳。",
+    "warningDescriptionOne": "本月已记录 {{count}} 笔，当前已经偏紧，先看看预算或高频支出会更稳。",
     "openBudget": "去看预算",
     "incomeGap": "记录提醒",
     "monthlyExpense": "本月支出 {{amount}}",
@@ -4454,7 +4455,7 @@
     "latestExpense": "最近一笔是支出记录",
     "latestUpdate": "最近更新",
     "monthlyRecords": "本月已记录 {{count}} 笔",
-        "monthlyRecordsOne": "本月已记录 {{count}} 笔",
+    "monthlyRecordsOne": "本月已记录 {{count}} 笔",
     "positiveDescriptionWithSummary": "{{summary}}。继续补齐，或者让 AI 直接帮你做一轮复盘。",
     "positiveDescriptionEmpty": "这个月已经有连续记录了，继续补齐，或者让 AI 帮你做一轮复盘。"
   },
