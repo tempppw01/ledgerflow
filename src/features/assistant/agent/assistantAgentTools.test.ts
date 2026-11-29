@@ -1628,3 +1628,101 @@ describe('助手找回订阅', () => {
     expect(active.ok).toBe(false);
   });
 });
+
+/*
+ * 找重复记账(find_duplicate_transactions)。
+ *
+ * 关键是**口径**:它必须和交易页「检查重复账单」用同一份规则
+ * (features/transactions/model/duplicateGroups.ts)。助手说「没有重复」、
+ * 页面却列出三组,用户不知道该信谁 —— 所以这里也顺手断言了「只读」:
+ * 删哪一笔是用户的价值判断,助手只能把候选摆清楚。
+ */
+describe('助手找重复记账', () => {
+  function duplicateRows() {
+    return [
+      {
+        id: 'dup-late',
+        type: 'expense' as const,
+        categoryId: 'cat-food',
+        accountId: 'acc-card',
+        amount: 68,
+        date: '2026-11-20',
+        note: 'Netflix',
+        tags: [],
+        status: 'completed' as const,
+        orderNo: 'ORDER-9'
+      },
+      {
+        id: 'dup-early',
+        type: 'expense' as const,
+        categoryId: 'cat-food',
+        accountId: 'acc-card',
+        amount: 68,
+        date: '2026-11-18',
+        note: 'Netflix',
+        tags: [],
+        status: 'completed' as const,
+        orderNo: 'ORDER-9'
+      }
+    ];
+  }
+
+  it('工具与提示词都暴露了它', () => {
+    expect(ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name)).toContain(
+      'find_duplicate_transactions'
+    );
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('find_duplicate_transactions');
+    // 提示词里必须写清「只报告,删除要用户确认」,否则模型可能直接批量删
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('delete_transaction');
+  });
+
+  it('按订单号找出一组重复,并且一行都不改', () => {
+    const { ctx } = createContext();
+    ctx.transactions.push(...duplicateRows());
+    const before = JSON.stringify(ctx.transactions);
+
+    const result = executeAssistantToolCall(createCall('find_duplicate_transactions', {}), ctx);
+    const payload = JSON.parse(result.content);
+
+    expect(payload).toMatchObject({ ok: true, groupCount: 1, duplicateCount: 2 });
+    expect(payload.groups[0]).toMatchObject({ index: 1, count: 2, reason: '订单号相同' });
+    // 组内按日期从早到晚,模型才能一眼说清「保留哪一笔」
+    expect(payload.groups[0].transactions.map((item: { id: string }) => item.id)).toEqual([
+      'dup-early',
+      'dup-late'
+    ]);
+    expect(result.undo).toEqual([]);
+    expect(result.views[0]).toMatchObject({ kind: 'read', undoable: false });
+    expect(JSON.stringify(ctx.transactions)).toBe(before);
+  });
+
+  it('没有重复时如实说没有,不硬凑一组', () => {
+    const { ctx } = createContext();
+
+    const payload = JSON.parse(
+      executeAssistantToolCall(createCall('find_duplicate_transactions', {}), ctx).content
+    );
+
+    expect(payload).toMatchObject({ ok: true, groupCount: 0, duplicateCount: 0, groups: [] });
+  });
+
+  it('includeTrashed 才把回收站里的那笔算进来', () => {
+    const { ctx } = createContext();
+    const [late] = duplicateRows();
+    ctx.transactions.push(late);
+    ctx.trashedTransactions.push({ ...duplicateRows()[1], trashedAt: '2026-11-21T00:00:00.000Z' });
+
+    const withoutTrashed = JSON.parse(
+      executeAssistantToolCall(createCall('find_duplicate_transactions', {}), ctx).content
+    );
+    expect(withoutTrashed.groupCount).toBe(0);
+
+    const withTrashed = JSON.parse(
+      executeAssistantToolCall(
+        createCall('find_duplicate_transactions', { includeTrashed: true }),
+        ctx
+      ).content
+    );
+    expect(withTrashed).toMatchObject({ groupCount: 1, duplicateCount: 2 });
+  });
+});

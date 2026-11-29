@@ -47,6 +47,7 @@ import {
   BillImportParseSummary,
   parseBillFileToTransactionsDetailed
 } from '../../shared/lib/billImport';
+import { buildDuplicateGroups } from '../../features/transactions/model/duplicateGroups';
 import { formatCurrency, formatCurrencyAuto, formatDate } from '../../shared/lib/format';
 import { resolveTransactionLocalDay, toLocalDateKey } from '../../shared/lib/localDate';
 import {
@@ -339,15 +340,6 @@ function getQuickAddAmountFontSize(value: string) {
   return Math.max(32, Math.min(76, 76 - Math.max(0, characterCount - 10) * 1.8));
 }
 
-function buildDuplicateSignature(item: {
-  date: string;
-  amount: number;
-  type: string;
-  note: string;
-}) {
-  return `${resolveTransactionLocalDay(item.date)}|${roundMoney(Number(item.amount || 0))}|${item.type}|${String(item.note || '').trim()}`;
-}
-
 function inferCategoryIdByTransaction(
   transaction: { note: string; tags: string[]; type: string },
   categories: Category[],
@@ -389,19 +381,6 @@ function parseAiCategoryName(raw: string): string {
 }
 
 /** 将交易按“可判重 key”分组：订单号 > 商家订单号 > 内容指纹。 */
-function buildDuplicateGroups(rows: TransactionRowView[]): string[][] {
-  const groups = new Map<string, string[]>();
-  rows.forEach(({ item }) => {
-    const key = item.orderNo
-      ? `order:${item.orderNo}`
-      : item.merchantOrderNo
-        ? `merchant:${item.merchantOrderNo}`
-        : `content:${buildDuplicateSignature(item)}`;
-    groups.set(key, [...(groups.get(key) || []), item.id]);
-  });
-  return Array.from(groups.values()).filter((ids) => ids.length > 1);
-}
-
 export function TransactionsPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -2159,7 +2138,7 @@ export function TransactionsPage() {
 
   const handleCheckDuplicates = () => {
     // 仅针对当前筛选结果做判重，避免对全量历史做破坏性处理。
-    const duplicateGroups = buildDuplicateGroups(sortedRows);
+    const duplicateGroups = buildDuplicateGroups(sortedRows.map((row) => row.item));
     const duplicateCount = duplicateGroups.reduce((sum, group) => sum + group.length, 0);
 
     if (duplicateCount === 0) {

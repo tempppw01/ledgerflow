@@ -12,6 +12,7 @@ import {
   SUBSCRIPTION_STATUS_LABELS,
   resolveSubscriptionStatus
 } from '../../subscriptions/model/subscriptionStatus';
+import { buildDuplicateGroups } from '../../transactions/model/duplicateGroups';
 import { findDuplicateSubscription } from '../../subscriptions/model/subscriptionDuplicate';
 import type { BudgetRecommendation } from '../../smart-budget/model/budgetPlanner';
 import { syncRecommendationWithExpenseCategories } from '../../smart-budget/model/budgetPlan';
@@ -447,6 +448,24 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'find_duplicate_transactions',
+      description:
+        '找出疑似重复记账的账单:按订单号 / 商户单号,或「同一天 + 同金额 + 同方向 + 同备注」分组,返回每组条数与条目 id。与交易页「检查重复账单」用的是同一份规则。**只报告不删除** —— 要删必须先让用户逐组确认。',
+      parameters: {
+        type: 'object',
+        properties: {
+          includeTrashed: {
+            type: 'boolean',
+            description: '是否连回收站里的账单一起查'
+          }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'list_subscriptions',
       description:
         '查询订阅服务:名称、金额、计费周期、下次续费/到期日、状态,以及按月折算后的月成本合计(按币种分组)。回答“我每月订阅要扣多少钱”“有哪些订阅快到期了”“XX 会员多少钱”这类问题时用它 —— 订阅数据不在账单流水里,不要用 summarize_transactions 猜。只读,不会改动订阅。',
@@ -747,6 +766,7 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '19. 预算只有一个来源:用户问「这个月预算还够吗」「哪个分类超了」「还能花多少」时调用 get_budget_status。如果它返回「还没有确认过预算方案」,就照原话让用户去「智能预算」页设置,**不要**用收入或历史支出替他编一个预算。报数时用工具给的 totalBudget、totalSpent、remainingAmount 和 pacing.statusLabel,不要换口径(比如把「花得比计划快」说成「超支风险高」)。',
   '20. 报预算健康度时必须连扣分项一起说:用 health.score / health.levelLabel,并说出 factors 里扣分最多的那一两项(例如「收支平衡扣了 25 分:本月没有收入进账」)。**不要只甩一个分数**,也不要把它说成概率、评级或平台对比 —— 它是这套账本自己的执行情况打分。',
   '21. 用户要找回已删除的订阅时,先 list_subscriptions(includeTrashed=true) 拿到 id,再 restore_subscription。带 trashed 的条目在回收站里、不计入月成本合计,恢复之后才重新算;不要在在用列表里按名字猜一个然后「恢复」它 —— 那是另一条订阅。',
+  '22. 用户问「有没有重复记的账」时调用 find_duplicate_transactions(与交易页「检查重复账单」同一份规则)。**只报告,不要自己删**:把每组的日期、金额、备注列出来,让用户确认保留哪一笔,再用 delete_transaction 逐条处理。没找到重复就直说没有,不要凭记忆猜。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(
     ([intent, words]) => `${intent}:${words.join('、')}`
@@ -1651,6 +1671,81 @@ function executeSummary(args: Record<string, unknown>, ctx: AgentToolContext): A
         id: viewId,
         kind: 'read',
         label: `已汇总 ${rows.length} 笔收支,支出 ¥${normalizeMoney(expenseTotal).toFixed(2)}`,
+        undoable: false
+      }
+    ],
+    undo: []
+  };
+}
+
+/* ---------- 账单:找重复(只报告,删除仍要用户逐组确认) ---------- */
+
+/**
+ * 找重复记账。
+ *
+ * 用**与交易页完全相同**的判重规则(`features/transactions/model/duplicateGroups.ts`):
+ * 助手说「没有重复」、页面却列出三组,用户不知道该信谁 —— 同一个问题只能有一个答案。
+ *
+ * 这个工具**只读**:删哪一笔是用户的价值判断(同一家店同一天吃两顿也很正常),
+ * 助手能做的只是把候选摆清楚,再逐条执行用户点名的删除。
+ */
+function executeFindDuplicateTransactions(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const includeTrashed = args.includeTrashed === true;
+  const pool = includeTrashed
+    ? [...ctx.transactions, ...ctx.trashedTransactions]
+    : ctx.transactions;
+  const byId = new Map(pool.map((item) => [item.id, item]));
+  const groups = buildDuplicateGroups(pool);
+
+  const duplicateCount = groups.reduce((sum, group) => sum + group.length, 0);
+  const viewId = toViewId('agent-transaction-duplicates', 0);
+
+  if (groups.length === 0) {
+    return {
+      content: JSON.stringify({ ok: true, groupCount: 0, duplicateCount: 0, groups: [] }),
+      views: [
+        {
+          id: viewId,
+          kind: 'read',
+          label: '没有发现疑似重复的账单',
+          undoable: false
+        }
+      ],
+      undo: []
+    };
+  }
+
+  return {
+    content: JSON.stringify({
+      ok: true,
+      groupCount: groups.length,
+      duplicateCount,
+      groups: groups.slice(0, 20).map((ids, index) => {
+        const first = byId.get(ids[0]);
+        return {
+          index: index + 1,
+          count: ids.length,
+          reason: first?.orderNo
+            ? '订单号相同'
+            : first?.merchantOrderNo
+              ? '商户单号相同'
+              : '同一天、同金额、同方向、同备注',
+          transactions: ids
+            .slice(0, 10)
+            .map((id) => byId.get(id))
+            .filter((item): item is NonNullable<typeof item> => Boolean(item))
+            .map((item) => serializeTransaction(item, ctx))
+        };
+      })
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'read',
+        label: `发现 ${groups.length} 组疑似重复账单(共 ${duplicateCount} 笔)`,
         undoable: false
       }
     ],
@@ -3120,6 +3215,8 @@ export function executeAssistantToolCall(
       return executeQuery(args, ctx);
     case 'summarize_transactions':
       return executeSummary(args, ctx);
+    case 'find_duplicate_transactions':
+      return executeFindDuplicateTransactions(args, ctx);
     case 'list_subscriptions':
       return executeListSubscriptions(args, ctx);
     case 'create_subscription':
