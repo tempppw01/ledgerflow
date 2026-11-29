@@ -450,6 +450,7 @@
         "loading": "Fetching…",
         "missingBaseUrl": "Please fill in the Base URL first",
         "success": "Fetched {{count}} models",
+        "successOne": "Fetched {{count}} model",
         "failed": "Fetch failed: {{detail}}",
         "unknownError": "Failed to fetch models"
       },
@@ -688,9 +689,13 @@
       "pending": "Pending transactions",
       "repayment": "Due repayment check",
       "uncategorizedDetail": "{{count}} transactions are still uncategorized — clear them today.",
+      "uncategorizedDetailOne": "{{count}} transaction is still uncategorized — clear it today.",
       "refundLinkDetail": "Found {{count}} refund / reversal records you can link to their original transaction.",
+      "refundLinkDetailOne": "Found {{count}} refund / reversal record you can link to its original transaction.",
       "pendingDetail": "{{count}} transactions are pending — confirm their status first.",
+      "pendingDetailOne": "{{count}} transaction is pending — confirm its status first.",
       "repaymentDetail": "{{count}} repayment records need confirmation — check the due dates.",
+      "repaymentDetailOne": "{{count}} repayment record needs confirmation — check the due date.",
       "dueToday": "Today / action needed"
     }
   },
@@ -850,8 +855,6 @@
         "todoTitle": "Needs attention",
         "unresolvedLabel": "repayments missing an amount",
         "unclassifiedLabel": "transactions missing a category",
-        "unresolved": "{{count}} repayments missing an amount",
-        "unclassified": "{{count}} transactions missing a category",
         "noTodos": "No high-priority tasks right now.",
         "dateUnknown": "Date pending",
         "amountMissing": "Amount missing",
@@ -1457,8 +1460,10 @@
       "presentSubscriptionsHint": "Subscriptions are already counted in fixed costs. Check whether any can be paused.",
       "futureRepayment": "Handle upcoming repayments",
       "futureRepaymentHint": "There are {{count}} repayment reminders in the next 10 days. Confirm them first.",
+      "futureRepaymentHintOne": "There is {{count}} repayment reminder in the next 10 days. Confirm it first.",
       "futureSubscription": "Check upcoming renewals",
       "futureSubscriptionHint": "There are {{count}} subscriptions due or renewing in the next 14 days.",
+      "futureSubscriptionHintOne": "There is {{count}} subscription due or renewing in the next 14 days.",
       "futureTransactions": "Back to transactions",
       "futureTransactionsHint": "When you need to add entries or verify data, return to transactions and continue there."
     }
@@ -1531,8 +1536,10 @@
   "recycleBin": {
     "title": "Recycle Bin",
     "count": "{{count}} items",
+    "countOne": "{{count}} item",
     "clear": "Empty recycle bin",
     "clearConfirm": "Empty the recycle bin? This permanently deletes all {{count}} items and cannot be undone.",
+    "clearConfirmOne": "Empty the recycle bin? This permanently deletes {{count}} item and cannot be undone.",
     "emptyTitle": "The recycle bin is empty",
     "emptyDescription": "Deleted items are moved here first so you can recover them if you delete something by mistake.",
     "summaryAria": "Recycle bin summary",
@@ -1598,6 +1605,7 @@
       "selectCurrent": "Select current results",
       "clearSelection": "Clear selection",
       "deleted": "Deleted {{count}} memories",
+      "deletedOne": "Deleted {{count}} memory",
       "delete": "Delete selected",
       "cleared": "Cleared all memories",
       "clear": "Clear memories"
@@ -4435,6 +4443,7 @@
     "cashFlow": "Cash flow",
     "monthlyBalanceNegative": "Monthly balance {{amount}}",
     "warningDescription": "You've logged {{count}} records this month. Check budget pressure before continuing.",
+    "warningDescriptionOne": "You've logged {{count}} record this month. Check budget pressure before continuing.",
     "openBudget": "Open budget",
     "incomeGap": "Income gap",
     "monthlyExpense": "Expenses {{amount}}",
@@ -4445,6 +4454,7 @@
     "latestExpense": "Latest record is an expense entry",
     "latestUpdate": "Latest update",
     "monthlyRecords": "{{count}} records this month",
+    "monthlyRecordsOne": "{{count}} record this month",
     "positiveDescriptionWithSummary": "{{summary}}. Keep going or open the assistant for a quick review.",
     "positiveDescriptionEmpty": "Your monthly ledger is moving. Continue bookkeeping or open the assistant for a quick review."
   },

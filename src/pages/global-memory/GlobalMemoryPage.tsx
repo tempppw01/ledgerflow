@@ -185,7 +185,15 @@ export function GlobalMemoryPage() {
               disabled={selectedIds.length === 0}
               onClick={() => {
                 removeMemories(selectedIds);
-                showToast(t('globalMemory.bulk.deleted', { count: selectedIds.length }), 'warning');
+                showToast(
+                  t(
+                    selectedIds.length === 1
+                      ? 'globalMemory.bulk.deletedOne'
+                      : 'globalMemory.bulk.deleted',
+                    { count: selectedIds.length }
+                  ),
+                  'warning'
+                );
                 clearSelection();
               }}
             >

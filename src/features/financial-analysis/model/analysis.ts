@@ -284,8 +284,23 @@ const enMessages: FinancialAnalysisMessages = {
     'There are not enough expense categories this period. Add a few more expenses before reviewing the results.',
   previousActionAbnormal: 'View unusual transactions',
   previousActionHome: 'Compare trends on the home page',
-  presentInsight: (pct: number, accounts: number, repayments: number) =>
-    `Fixed costs are about ${pct}% of current spending. There are ${accounts} active asset accounts, and ${repayments} repayments were recorded this period.`,
+  /*
+   * 英文的单复数在这里拼:accounts / repayments 都可能是 1 —— 实测示例账本里就恰好是
+   * 「1 个账户 + 1 笔还款」,于是这句读成
+   * 「There are 1 active asset accounts, and 1 repayments were recorded this period.」
+   *
+   * 注意这份 deck(zhMessages / enMessages)是**代码里的两套文案,不走 i18n 资源**,
+   * 所以 src/i18n 下的复数审计扫不到它 —— 只能在这里自己处理。
+   */
+  presentInsight: (pct: number, accounts: number, repayments: number) => {
+    const accountText =
+      accounts === 1 ? '1 active asset account' : `${accounts} active asset accounts`;
+    const repaymentText =
+      repayments === 1 ? '1 repayment was recorded' : `${repayments} repayments were recorded`;
+    return `Fixed costs are about ${pct}% of current spending. ${
+      accounts === 1 ? 'There is' : 'There are'
+    } ${accountText}, and ${repaymentText} this period.`;
+  },
   presentInsightEmpty:
     'There are few expense samples right now, so it is better to build a continuous recording baseline first.',
   presentActionBudget: 'Create a budget',

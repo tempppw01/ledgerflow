@@ -544,7 +544,9 @@ export function AppLayout() {
           .split('{{amount}}')
           .join(formatCurrency(monthBalance)),
         description: tf(
-          'navMobile.warningDescription',
+          monthTransactionCount === 1
+            ? 'navMobile.warningDescriptionOne'
+            : 'navMobile.warningDescription',
           '本月已记录 {{count}} 笔，当前已经偏紧，先看看预算或高频支出会更稳。'
         )
           .split('{{count}}')
@@ -585,7 +587,9 @@ export function AppLayout() {
       tone: 'positive',
       icon: '✨',
       eyebrow: tf('navMobile.latestUpdate', '最近更新'),
-      title: tf('navMobile.monthlyRecords', '本月已记录 {{count}} 笔')
+      title: tf(
+        monthTransactionCount === 1 ? 'navMobile.monthlyRecordsOne' : 'navMobile.monthlyRecords',
+        '本月已记录 {{count}} 笔')
         .split('{{count}}')
         .join(String(monthTransactionCount)),
       description: latestSummary

@@ -200,7 +200,11 @@ export function RecycleBinPage() {
       return;
     }
 
-    const confirmed = window.confirm(t('recycleBin.clearConfirm', { count: totalCount }));
+    const confirmed = window.confirm(
+      t(totalCount === 1 ? 'recycleBin.clearConfirmOne' : 'recycleBin.clearConfirm', {
+        count: totalCount
+      })
+    );
     if (!confirmed) {
       return;
     }
@@ -229,7 +233,9 @@ export function RecycleBinPage() {
           <h2>{t('recycleBin.title')}</h2>
         </div>
         <div className="recycle-bin-header-actions">
-          <span className="metric-chip">{t('recycleBin.count', { count: totalCount })}</span>
+          <span className="metric-chip">
+            {t(totalCount === 1 ? 'recycleBin.countOne' : 'recycleBin.count', { count: totalCount })}
+          </span>
           <button
             type="button"
             className="danger"

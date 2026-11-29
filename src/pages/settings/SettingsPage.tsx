@@ -737,7 +737,13 @@ export function SettingsPage({
       setModelFetchStatus({
         loading: false,
         ok: true,
-        message: { key: 'settings.openai.fetchModels.success', params: { count: models.length } },
+        message: {
+          key:
+            models.length === 1
+              ? 'settings.openai.fetchModels.successOne'
+              : 'settings.openai.fetchModels.success',
+          params: { count: models.length }
+        },
         models
       });
     } catch (error) {

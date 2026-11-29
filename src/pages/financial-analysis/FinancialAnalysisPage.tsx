@@ -533,9 +533,14 @@ export function FinancialAnalysisPage() {
     if (analysis.future.dueSoonRepaymentCount > 0) {
       actions.push({
         label: t('financialAnalysis.quick.futureRepayment'),
-        hint: t('financialAnalysis.quick.futureRepaymentHint', {
-          count: analysis.future.dueSoonRepaymentCount
-        }),
+        hint: t(
+          analysis.future.dueSoonRepaymentCount === 1
+            ? 'financialAnalysis.quick.futureRepaymentHintOne'
+            : 'financialAnalysis.quick.futureRepaymentHint',
+          {
+            count: analysis.future.dueSoonRepaymentCount
+          }
+        ),
         onClick: () => navigate('/repayment-management')
       });
     }
@@ -543,9 +548,14 @@ export function FinancialAnalysisPage() {
     if (analysis.future.dueSoonSubscriptionCount > 0) {
       actions.push({
         label: t('financialAnalysis.quick.futureSubscription'),
-        hint: t('financialAnalysis.quick.futureSubscriptionHint', {
-          count: analysis.future.dueSoonSubscriptionCount
-        }),
+        hint: t(
+          analysis.future.dueSoonSubscriptionCount === 1
+            ? 'financialAnalysis.quick.futureSubscriptionHintOne'
+            : 'financialAnalysis.quick.futureSubscriptionHint',
+          {
+            count: analysis.future.dueSoonSubscriptionCount
+          }
+        ),
         onClick: () => navigate('/subscriptions')
       });
     }

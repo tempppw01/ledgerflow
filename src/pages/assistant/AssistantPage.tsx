@@ -1292,7 +1292,11 @@ export function AssistantPage() {
       {
         id: 'todo-uncategorized',
         label: tf('assistant.todos.uncategorized', '待分类交易'),
-        detail: tf('assistant.todos.uncategorizedDetail', '还有 {{count}} 笔交易未分类，建议今天先补齐。').replace('{{count}}', String(uncategorizedCount)),
+        detail: tf(
+          uncategorizedCount === 1
+            ? 'assistant.todos.uncategorizedDetailOne'
+            : 'assistant.todos.uncategorizedDetail',
+          '还有 {{count}} 笔交易未分类，建议今天先补齐。').replace('{{count}}', String(uncategorizedCount)),
         level: uncategorizedCount > 0 ? 'warning' : 'default',
         count: uncategorizedCount,
         statusLabel: uncategorizedCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
@@ -1301,7 +1305,11 @@ export function AssistantPage() {
       {
         id: 'todo-refund-link',
         label: tf('assistant.todos.refundLink', '待关联退款'),
-        detail: tf('assistant.todos.refundLinkDetail', '检测到 {{count}} 笔退款/冲正相关记录，可核对原单关联。').replace('{{count}}', String(pendingRefundCount)),
+        detail: tf(
+          pendingRefundCount === 1
+            ? 'assistant.todos.refundLinkDetailOne'
+            : 'assistant.todos.refundLinkDetail',
+          '检测到 {{count}} 笔退款/冲正相关记录，可核对原单关联。').replace('{{count}}', String(pendingRefundCount)),
         level: pendingRefundCount > 0 ? 'warning' : 'default',
         count: pendingRefundCount,
         statusLabel: pendingRefundCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
@@ -1310,7 +1318,11 @@ export function AssistantPage() {
       {
         id: 'todo-pending',
         label: tf('assistant.todos.pending', '待处理流水'),
-        detail: tf('assistant.todos.pendingDetail', '当前有 {{count}} 笔待处理交易，建议优先确认状态。').replace('{{count}}', String(pendingCount)),
+        detail: tf(
+          pendingCount === 1
+            ? 'assistant.todos.pendingDetailOne'
+            : 'assistant.todos.pendingDetail',
+          '当前有 {{count}} 笔待处理交易，建议优先确认状态。').replace('{{count}}', String(pendingCount)),
         level: pendingCount > 0 ? 'warning' : 'default',
         count: pendingCount,
         statusLabel: pendingCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
@@ -1319,7 +1331,11 @@ export function AssistantPage() {
       {
         id: 'todo-repayment',
         label: tf('assistant.todos.repayment', '到期还款检查'),
-        detail: tf('assistant.todos.repaymentDetail', '当前有 {{count}} 笔还款记录待确认，请核对到期日。').replace('{{count}}', String(repaymentTodoCount)),
+        detail: tf(
+          repaymentTodoCount === 1
+            ? 'assistant.todos.repaymentDetailOne'
+            : 'assistant.todos.repaymentDetail',
+          '当前有 {{count}} 笔还款记录待确认，请核对到期日。').replace('{{count}}', String(repaymentTodoCount)),
         level: repaymentTodoCount > 0 ? 'warning' : 'default',
         count: repaymentTodoCount,
         statusLabel: repaymentTodoCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
