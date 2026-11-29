@@ -87,10 +87,7 @@ describe('SubscriptionsPage', () => {
 
     fireEvent.click(expiredPill);
 
-    expect(screen.getByRole('button', { name: /已到期/ })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    expect(screen.getByRole('button', { name: /已到期/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Spotify Premium')).toBeInTheDocument();
     expect(screen.queryByText('Netflix 标准版')).not.toBeInTheDocument();
   });
@@ -127,7 +124,9 @@ describe('SubscriptionsPage', () => {
     expect(buttons.map((b) => (b.textContent || '').trim())).toEqual(['生成支出', '⋯']);
     expect(within(card as HTMLElement).queryByText('删除')).not.toBeInTheDocument();
 
-    fireEvent.click(within(card as HTMLElement).getByRole('button', { name: '更多操作:Spotify Premium' }));
+    fireEvent.click(
+      within(card as HTMLElement).getByRole('button', { name: '更多操作:Spotify Premium' })
+    );
 
     expect(within(card as HTMLElement).getByText('查看支出')).toBeInTheDocument();
     expect(within(card as HTMLElement).getByText('编辑')).toBeInTheDocument();
@@ -176,5 +175,44 @@ describe('SubscriptionsPage', () => {
     fireEvent.click(screen.getAllByRole('button', { name: '生成支出' })[0]);
 
     expect(screen.queryByText(/已经为「Spotify Premium」生成过支出/)).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * 「加了订阅就有提醒」是个很容易产生的误解:状态是拿 `expireDate || renewalDate` 算的,
+ * 两个都空就永远是「正常」,首页「未来与待办」也会跳过它(那里要求有日期才排期)。
+ * 所以表单在日期都空时要讲清后果 —— 但不挡保存,用户有权只记成本。
+ */
+describe('订阅表单的日期提醒', () => {
+  beforeEach(() => {
+    financeStoreMock.state = {
+      subscriptions: [subscription('sub-active', 'Netflix 标准版', 'active')],
+      accounts: [],
+      addSubscription: vi.fn(),
+      updateSubscription: vi.fn(),
+      removeSubscription: vi.fn(),
+      generateSubscriptionTransaction: vi.fn()
+    };
+  });
+
+  it('两个日期都空时说清「没有日期就不会提醒」', () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: '新增订阅' }));
+
+    expect(screen.getByText(/没有日期就不会提醒/)).toBeInTheDocument();
+  });
+
+  it('表单里已经有日期时不再出现这句话', () => {
+    renderPage();
+
+    const card = screen.getByText('Netflix 标准版').closest('.subscriptions-card');
+    fireEvent.click(
+      within(card as HTMLElement).getByRole('button', { name: '更多操作:Netflix 标准版' })
+    );
+    fireEvent.click(within(card as HTMLElement).getByText('编辑'));
+
+    // 夹具的续费日是 2026-11-20,不该再提示「没有日期就不会提醒」
+    expect(screen.queryByText(/没有日期就不会提醒/)).not.toBeInTheDocument();
   });
 });

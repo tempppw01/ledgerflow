@@ -1868,7 +1868,8 @@
       "saveEdit": "Save changes",
       "cancelEdit": "Cancel editing",
       "collapse": "Hide form",
-      "expand": "New subscription"
+      "expand": "New subscription",
+      "noDateWarning": "No date, no reminder: set a renewal or expiry date so this subscription appears in the home agenda."
     },
     "kind": {
       "digital": "Digital",

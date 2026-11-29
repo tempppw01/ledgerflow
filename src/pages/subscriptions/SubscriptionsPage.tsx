@@ -865,6 +865,19 @@ export function SubscriptionsPage() {
                     ariaLabel={tf('subscriptions.form.expireDate', '到期日')}
                   />
                 </label>
+                {/*
+                  两个日期都空时必须说清后果,而不是让用户以为「加了订阅就有提醒」:
+                  订阅状态是拿 expireDate || renewalDate 算的,两个都空就永远是「正常」,
+                  首页「未来与待办」也会跳过它(那里要求有日期才排期)。
+                */}
+                {form.renewalDate || form.expireDate ? null : (
+                  <p className="subscriptions-field-wide subscriptions-field-warning">
+                    {tf(
+                      'subscriptions.form.noDateWarning',
+                      '没有日期就不会提醒:填上续费日或到期日,这条订阅才会出现在首页「未来与待办」。'
+                    )}
+                  </p>
+                )}
                 <label className="subscriptions-field">
                   <span>{tf('subscriptions.form.status', '状态')}</span>
                   <select

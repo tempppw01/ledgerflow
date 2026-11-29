@@ -91,6 +91,17 @@
 .subscriptions-field textarea { padding: var(--space-2); resize: vertical; }
 .subscriptions-field input:focus, .subscriptions-field select:focus, .subscriptions-field textarea:focus { outline: none; border-color: var(--color-primary); box-shadow: var(--vi-focus-ring); }
 .subscriptions-field-wide { grid-column: span 2; }
+/* 表单里的提醒行。刻意不用错误色:它不是校验失败(不挡保存),只是说清
+   「日期留空 = 不会被提醒」这个后果 —— 用户有权选择只记成本不设日期。 */
+.subscriptions-field-warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-size: var(--font-xs);
+}
 .subscriptions-form-full { grid-column: 1 / -1; }
 .subscriptions-checkbox { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--vi-control-height); padding-top: 22px; cursor: pointer; }
 .subscriptions-checkbox input { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
