@@ -1,4 +1,5 @@
 import type { SubscriptionItem } from '../../../entities/subscription/types';
+import { toMonthlyAmount } from '../../subscriptions/model/subscriptionCost';
 import type { Category } from '../../../entities/category/types';
 import type { Account } from '../../../entities/account/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
@@ -485,11 +486,22 @@ function findAbnormalExpense(
   );
 }
 
+/**
+ * 订阅月成本:它必须和订阅页的「预计月度固定成本」是同一个数。
+ *
+ * 这里原来是把 `amount` 面值直接相加(只排除已到期):年付 240 的订阅在这一页被算成
+ * 「月成本 240」,而订阅页写的是 20 —— 同一句话差了 12 倍。现在统一走共享的
+ * toMonthlyAmount(年付/季付/半年/自定义周期都折算到每月),并且只排除已暂停
+ * (暂停了就不会再扣),与订阅页、与助手 list_subscriptions 三处一致。
+ *
+ * 已到期的订阅**仍然计入**:订阅页也只排除暂停,用户清理之前它还是账本里的一条订阅。
+ * 若要把口径改成「已到期不再计入」,得三处一起改,别只改这一页。
+ */
 function calculateMonthlySubscriptionCost(subscriptions: SubscriptionItem[]): number {
   return normalizeAmount(
     subscriptions
-      .filter((item) => item.status !== 'expired')
-      .reduce((sum, item) => sum + Math.max(0, Number(item.amount) || 0), 0)
+      .filter((item) => item.status !== 'paused')
+      .reduce((sum, item) => sum + toMonthlyAmount(item), 0)
   );
 }
 
