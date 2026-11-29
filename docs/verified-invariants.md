@@ -1571,3 +1571,28 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
   在审计里**保持"只报告": 不致败** —— 它是密度取舍,不是缺陷。
   真正要守的是:**这些字不能小于 11px 之外的另一种坏法** —— 对比度(已由 `audit:contrast` 保证)
   与缩放后可读(1.4.4 到 200%,已由 `docs/a11y-reflow-and-zoom.md` 保证)。
+
+## AI 助手与 agent 工具(2026-11-30)
+
+| 测试                                                         | 保护的行为                                                                                                                                                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `features/transactions/model/duplicateGroups.test.ts`        | 判重规则**只有一份**(交易页「检查重复账单」与助手 `find_duplicate_transactions` 共用):订单号 → 商户单号 → 同日同额同向同备注;组内按日期排、组间按条数排                                    |
+| `features/subscriptions/model/subscriptionDuplicate.test.ts` | 订阅去重口径唯一:名称忽略大小写、币种归一(缺省 CNY)、金额按两位小数;**改自己**用 `excludeId` 排除                                                                                          |
+| `features/subscriptions/model/subscriptionCost.test.ts`      | 订阅月成本折算(年/季/半年/自定义)+ 助手用的中文表与 zh `subscriptions.*` **逐字一致**                                                                                                      |
+| `features/balance-changes/model/balanceChangeLabels.test.ts` | 余额变动类型文案与 zh `balanceChanges.typeLabels.*` **逐字一致**(页面走 i18n、助手走中文表)                                                                                                |
+| `features/assistant/shared/untrustedContextBoundary.test.ts` | 上下文信任边界**唯一来源**且幂等;含「联网搜索结果/新闻正文是外部内容」这一条                                                                                                               |
+| `pages/investments/investmentAi.test.ts`                     | 投资模块 **10 个提示词构造器**都带信任边界(持仓名/自选名/新闻标题都是不可信文本)                                                                                                           |
+| `features/smart-budget/model/budgetAdvicePrompt.test.ts`     | 预算观察提示词保留原 JSON 约束 + 带边界                                                                                                                                                    |
+| `features/assistant/agent/assistantAgentTools.test.ts`       | 记账助手 26 个工具:①每个工具都在提示词里点名、提示词不提不存在的工具;②**全工具冒烟**(不传参数不崩);③只读工具在真实夹具上 ok:true;④**可选数字参数的默认值**(账户 2 / 账单 10 / 余额变动 20) |
+| `features/assistant/agent/creditAgentTools.test.ts`          | 信贷 13 个工具:不崩 + 只读工具 ok:true                                                                                                                                                     |
+| `features/assistant/agent/investmentAgentTools.test.ts`      | 投资 4 个工具:不崩 + 只读工具 ok:true                                                                                                                                                      |
+| `pages/transactions/TransactionsPage.dedupe.test.tsx`        | 「检查重复账单」是**两步弹层**且按钮直接写动作(覆盖并合并 / 先不覆盖 / 删除重复 / 不处理),取消不执行                                                                                       |
+| `pages/recycle-bin/RecycleBinPage.test.tsx`                  | 回收站的说明是**页面内提示**(`role="status"`,可关闭)而非 `window.alert`;彻底删除/清空走 `ConfirmDialog`                                                                                    |
+
+这一组里有两条是**从真实故障里长出来的**,别删:
+
+1. **`toNumber(undefined)` 返回 0 而不是 null** —— `toNumber(args.limit) ?? 10` 里默认值永远不生效,
+   实测让 `list_accounts` 只返回 1 个账户、`query_transactions` 只返回 1 条账单。现在统一走
+   `toNumberOrDefault(value, fallback)`,并由「不传参数时的条数」那条测试钉住;
+2. **判重规则曾有两份实现**(交易页一份、助手一份),还都不区分大小写差异 —— 现在只有一份,
+   页面与助手必须给出同一个答案。
