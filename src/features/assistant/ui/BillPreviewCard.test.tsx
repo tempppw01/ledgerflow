@@ -280,3 +280,62 @@ describe('BillPreviewCard', () => {
     expect(screen.queryByText(/未指定账户/)).not.toBeInTheDocument();
   });
 });
+
+/*
+ * 保存前的订阅提醒。
+ *
+ * 保存成功后预览卡会整体收起(entries 被清空),卡上那个「加入订阅管理」按钮也随之消失 ——
+ * 用户先点了保存,那条订阅建议就再也找不回来了,而且全程没有任何提示。
+ * 所以脚注要在**保存前**把这件事说清楚。
+ */
+describe('保存前的订阅提醒', () => {
+  const withSuggestion: DraftBillEntry = {
+    ...entry,
+    id: 'draft-sub',
+    note: 'Netflix 会员',
+    subscriptionSuggestion: { kind: 'digital', reason: '识别到常见数字服务名' }
+  };
+
+  it('有订阅建议时提醒「保存后卡片会收起,要加就先点」', () => {
+    render(
+      <BillPreviewCard
+        entries={[withSuggestion]}
+        duplicateCount={0}
+        onCheckDuplicates={vi.fn()}
+        onSave={vi.fn(() => true)}
+        onCreateSubscription={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/像是订阅/)).toBeInTheDocument();
+    expect(screen.getByText(/保存后这张卡片会收起/)).toBeInTheDocument();
+  });
+
+  it('没有订阅建议时保持原来那句核对提示', () => {
+    render(
+      <BillPreviewCard
+        entries={[entry]}
+        duplicateCount={0}
+        onCheckDuplicates={vi.fn()}
+        onSave={vi.fn(() => true)}
+      />
+    );
+
+    expect(screen.queryByText(/像是订阅/)).not.toBeInTheDocument();
+    expect(screen.getByText(/核对无误后再保存/)).toBeInTheDocument();
+  });
+
+  it('没勾选的订阅建议不算数(它不会被保存,也就没有「保存后消失」的问题)', () => {
+    render(
+      <BillPreviewCard
+        entries={[{ ...withSuggestion, selected: false }]}
+        duplicateCount={0}
+        onCheckDuplicates={vi.fn()}
+        onSave={vi.fn(() => true)}
+        onCreateSubscription={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByText(/保存后这张卡片会收起/)).not.toBeInTheDocument();
+  });
+});

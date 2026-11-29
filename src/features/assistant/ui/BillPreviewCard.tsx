@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { useTFallback, type TfFallback } from '../../../shared/lib/useTFallback';
 import type { DraftBillEntry } from '../workbench/workbenchTypes';
+
+/**
+ * 保存前的订阅提醒文案(i18n 缺 key 时的兜底)。
+ *
+ * 保存成功后预览卡会整体收起,卡上的「加入订阅管理」按钮也随之消失 ——
+ * 这是最后一次能提醒用户「这几笔像是订阅」的时机,所以文案要说清动作。
+ */
+const SUBSCRIPTION_REMINDER_FALLBACK = '有 {count} 笔像是订阅：保存后这张卡片会收起，要加入订阅管理请先点上面的「加入订阅管理」。';
+const SUBSCRIPTION_REMINDER_FALLBACK_ONE = '有 1 笔像是订阅：保存后这张卡片会收起，要加入订阅管理请先点上面的「加入订阅管理」。';
 import type { Account } from '../../../entities/account/types';
 import {
   isSupportedLedgerCurrency,
@@ -139,6 +148,16 @@ export function BillPreviewCard({
 
   const saveableCount = entries.filter((item) => item.selected && item.issues.length === 0).length;
   const skippedCount = entries.length - saveableCount;
+  /*
+   * 会被保存的条目里,有多少笔带着订阅建议。
+   *
+   * 为什么要在保存**前**说:保存成功后这一整棵预览卡会收起(entries 被清掉),
+   * 卡上那个「加入订阅管理」按钮也跟着消失 —— 用户先点了保存,那条订阅建议就再也
+   * 找不回来了,而全程没有任何提示。这是最后一次能提醒他的时机。
+   */
+  const pendingSubscriptionCount = entries.filter(
+    (item) => item.selected && item.issues.length === 0 && item.subscriptionSuggestion
+  ).length;
 
   const handleSave = () => {
     if (saving || saveableCount === 0) return;
@@ -435,14 +454,23 @@ export function BillPreviewCard({
 
       <footer className="chat-bill-preview-footer">
         <span>
-          {skippedCount > 0
+          {pendingSubscriptionCount > 0
             ? tf(
-                'billPreview.footerCounts',
-                '已勾选可保存 {saveable} 笔，另有 {skipped} 笔未勾选或需修正。'
-              )
-                .replace('{saveable}', String(saveableCount))
-                .replace('{skipped}', String(skippedCount))
-            : tf('billPreview.footerHint', '核对无误后再保存，可避免重复记账。')}
+                pendingSubscriptionCount === 1
+                  ? 'billPreview.subscriptionReminderOne'
+                  : 'billPreview.subscriptionReminder',
+                pendingSubscriptionCount === 1
+                  ? SUBSCRIPTION_REMINDER_FALLBACK_ONE
+                  : SUBSCRIPTION_REMINDER_FALLBACK
+              ).replace('{count}', String(pendingSubscriptionCount))
+            : skippedCount > 0
+              ? tf(
+                  'billPreview.footerCounts',
+                  '已勾选可保存 {saveable} 笔，另有 {skipped} 笔未勾选或需修正。'
+                )
+                  .replace('{saveable}', String(saveableCount))
+                  .replace('{skipped}', String(skippedCount))
+              : tf('billPreview.footerHint', '核对无误后再保存，可避免重复记账。')}
         </span>
         <button
           type="button"

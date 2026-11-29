@@ -4435,7 +4435,9 @@
     "nothingToSaveTitle": "Select or fix the entries first",
     "saving": "Saving",
     "save": "Save to ledger",
-    "accountPlaceholder": "e.g. CMB debit card"
+    "accountPlaceholder": "e.g. CMB debit card",
+    "subscriptionReminder": "{count} of these look like subscriptions — this card closes after saving, so tap \"Add to subscriptions\" above first if you want them tracked.",
+    "subscriptionReminderOne": "1 of these looks like a subscription — this card closes after saving, so tap \"Add to subscriptions\" above first if you want it tracked."
   },
   "navMobile": {
     "reviewMonth": "Review month",
