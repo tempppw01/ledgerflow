@@ -117,6 +117,22 @@ function createContext() {
     }
   ];
 
+  /* 回收站里的订阅:找回入口的夹具(不计入月成本合计)。 */
+  const trashedSubscriptions: SubscriptionItem[] = [
+    {
+      id: 'sub-deleted',
+      name: '已删除的视频会员',
+      kind: 'membership',
+      amount: 25,
+      currency: 'CNY',
+      billingCycle: 'monthly',
+      status: 'active',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z',
+      trashedAt: '2026-11-20T00:00:00.000Z'
+    }
+  ];
+
   const ctx: AgentToolContext = {
     // 工作副本:与 store 数组分离,由工具执行时同步更新。
     categories: [...categories],
@@ -126,6 +142,14 @@ function createContext() {
     transactions: [...transactions],
     trashedTransactions: [...trashed],
     subscriptions: [...subscriptions],
+    trashedSubscriptions: [...trashedSubscriptions],
+    restoreSubscription: vi.fn((id: string) => {
+      const index = trashedSubscriptions.findIndex((item) => item.id === id);
+      if (index >= 0) {
+        const [restored] = trashedSubscriptions.splice(index, 1);
+        subscriptions.push({ ...restored, trashedAt: undefined });
+      }
+    }),
     /*
      * 已确认的预算方案:分类名要与账本分类对得上(餐饮),否则跟踪行会是空的。
      * 预算合计 3400,当月只有那笔 28 元的午餐 —— 数字小但够验口径。
@@ -1512,5 +1536,95 @@ describe('助手报预算健康度', () => {
   it('提示词要求连扣分项一起说,不许只甩一个分数', () => {
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('health.score');
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('扣分');
+  });
+});
+
+/*
+ * 找回删掉的订阅。
+ *
+ * 与账户/分类/账单的找回同一条规则:只在回收站里找,不按名字在在用列表里猜。
+ * 另外月成本必须只算在用的 —— 否则「删掉」这个动作等于无效。
+ */
+describe('助手找回订阅', () => {
+  function context() {
+    return createContext();
+  }
+
+  function listOn(
+    ctx: ReturnType<typeof createContext>['ctx'],
+    args: Record<string, unknown> = {}
+  ) {
+    return JSON.parse(
+      executeAssistantToolCall(createCall('list_subscriptions', args), ctx).content
+    );
+  }
+
+  it('默认查不到回收站里的订阅,includeTrashed 才查得到,而且不计入月成本', () => {
+    const { ctx } = context();
+
+    const activeOnly = listOn(ctx);
+    expect(activeOnly.count).toBe(5);
+    expect(activeOnly.subscriptions.map((item: { id: string }) => item.id)).not.toContain(
+      'sub-deleted'
+    );
+
+    const withTrashed = listOn(ctx, { includeTrashed: true });
+    expect(withTrashed.trashedCount).toBe(1);
+    // 总数/暂停数只算在用的,不把回收站里的混进来
+    expect(withTrashed.totalCount).toBe(5);
+    expect(withTrashed.pausedCount).toBe(1);
+    const deleted = withTrashed.subscriptions.find(
+      (item: { id: string }) => item.id === 'sub-deleted'
+    );
+    expect(deleted).toMatchObject({ trashed: true, name: '已删除的视频会员' });
+    // 月成本还是只算在用的:68 + 240/12 + 300/12 = 113,25 元的已删订阅不算
+    expect(withTrashed.monthlyByCurrency).toEqual([
+      { currency: 'CNY', amount: 113 },
+      { currency: 'USD', amount: 15 }
+    ]);
+  });
+
+  it('恢复后回到在用列表并重新计入月成本,撤销再放回回收站', () => {
+    const { ctx } = context();
+
+    const result = executeAssistantToolCall(
+      createCall('restore_subscription', { id: 'sub-deleted' }),
+      ctx
+    );
+    const payload = JSON.parse(result.content);
+    expect(payload.ok).toBe(true);
+    expect(payload.subscription).toMatchObject({ name: '已删除的视频会员', trashed: false });
+    expect(result.views[0]).toMatchObject({ kind: 'update', undoable: true });
+
+    // 同一轮里再查:它已经在用,月成本重新算上 25 → 138
+    const listed = listOn(ctx);
+    expect(listed.totalCount).toBe(6);
+    expect(listed.monthlyByCurrency).toEqual([
+      { currency: 'CNY', amount: 138 },
+      { currency: 'USD', amount: 15 }
+    ]);
+
+    result.undo[0].run();
+    expect(ctx.restoreSubscription).toHaveBeenCalledWith('sub-deleted');
+    expect(ctx.subscriptions.some((item) => item.id === 'sub-deleted')).toBe(false);
+    expect(ctx.trashedSubscriptions.some((item) => item.id === 'sub-deleted')).toBe(true);
+  });
+
+  it('不在回收站里的 id 说清下一步,而不是去在用列表里猜', () => {
+    const { ctx } = context();
+
+    const missing = JSON.parse(
+      executeAssistantToolCall(createCall('restore_subscription', { id: 'sub-not-exist' }), ctx)
+        .content
+    );
+    expect(missing.ok).toBe(false);
+    expect(missing.error).toContain('includeTrashed=true');
+
+    // 在用的订阅 id 也不能被当成回收站条目「恢复」
+    const active = JSON.parse(
+      executeAssistantToolCall(createCall('restore_subscription', { id: 'sub-netflix' }), ctx)
+        .content
+    );
+    expect(active.ok).toBe(false);
   });
 });

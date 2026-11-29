@@ -904,6 +904,8 @@ export function AssistantPage() {
   const restoreTransaction = useFinanceStore((s) => s.restoreTransaction);
   const addSubscription = useFinanceStore((s) => s.addSubscription);
   const removeSubscription = useFinanceStore((s) => s.removeSubscription);
+  const restoreSubscription = useFinanceStore((s) => s.restoreSubscription);
+  const trashedSubscriptions = useFinanceStore((s) => s.trashedSubscriptions);
   const updateSubscription = useFinanceStore((s) => s.updateSubscription);
   const generateSubscriptionTransaction = useFinanceStore((s) => s.generateSubscriptionTransaction);
   /*
@@ -924,6 +926,8 @@ export function AssistantPage() {
     transactions,
     trashedTransactions,
     subscriptions,
+    trashedSubscriptions,
+    restoreSubscription,
     budgetRecommendation,
     addSubscription,
     removeSubscription,

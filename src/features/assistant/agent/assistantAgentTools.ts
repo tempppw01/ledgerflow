@@ -62,10 +62,14 @@ export interface AgentToolContext {
    * 改周期/金额要在订阅页里看清楚再改,这里只做「把刚说的这条记成订阅」。
    */
   subscriptions: SubscriptionItem[];
+  /** 回收站里的订阅:用户说「把我删掉的订阅找回来」时要能查到它们(不计入月成本)。 */
+  trashedSubscriptions: SubscriptionItem[];
   addSubscription: (
     payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ) => string;
   removeSubscription: (id: string) => void;
+  /** 从回收站恢复订阅(store 的 restoreSubscription)。 */
+  restoreSubscription: (id: string) => void;
   /** 全量覆盖式更新(store 的契约),所以调用方必须先把原行合并好再传。 */
   updateSubscription: (
     id: string,
@@ -427,6 +431,22 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'restore_subscription',
+      description:
+        '把回收站里的订阅恢复回来。用户说「把删掉的那个订阅找回来」时,先用 list_subscriptions(includeTrashed=true) 拿到 id 再调用。可撤销(撤销会重新放回回收站)。',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: '回收站中订阅的 id' }
+        },
+        required: ['id'],
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'list_subscriptions',
       description:
         '查询订阅服务:名称、金额、计费周期、下次续费/到期日、状态,以及按月折算后的月成本合计(按币种分组)。回答“我每月订阅要扣多少钱”“有哪些订阅快到期了”“XX 会员多少钱”这类问题时用它 —— 订阅数据不在账单流水里,不要用 summarize_transactions 猜。只读,不会改动订阅。',
@@ -443,6 +463,10 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
             type: 'string',
             enum: ['monthly', 'quarterly', 'semiannual', 'yearly', 'custom'],
             description: '只看某种计费周期'
+          },
+          includeTrashed: {
+            type: 'boolean',
+            description: '是否连回收站里已删除的订阅一起查(用于找回删错的那条)'
           }
         },
         additionalProperties: false
@@ -699,7 +723,7 @@ export const ASSISTANT_COMMAND_VOCABULARY = {
 } as const;
 
 export const ASSISTANT_AGENT_INSTRUCTIONS = [
-  '你是可以直接操作账本的记账助手,支持查账、记账、改账、删账、从回收站找回,管理资金账户与记账分类,也支持订阅的查询、新建、修改、暂停与恢复、把这一期的扣费记成支出,以及预算执行情况与健康度。',
+  '你是可以直接操作账本的记账助手,支持查账、记账、改账、删账、从回收站找回,管理资金账户与记账分类,也支持订阅的查询、新建、修改、暂停与恢复、从回收站找回、把这一期的扣费记成支出,以及预算执行情况与健康度。',
   '规则:',
   '1. 需要账本事实(余额、金额、账户、分类、历史账单)时先调用工具,不要凭记忆或历史对话编造数据。账户余额和流水数每次回答前都要重新读取当前状态。',
   '2. 用户明确要求开户时调用 create_account;账户类型只使用现金、借记卡、储蓄卡或虚拟账户。信用卡、借款等负债请在负债模式处理。',
@@ -715,13 +739,14 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '11. 分类也归你管:用户要新建分类时调用 create_category(可用 parent 挂到已有的某个一级分类下,账本最多两级;同名同级会直接复用并如实说明);改名用 update_category,换上级分类也用它(parent 传名称,传空字符串表示移回一级)。',
   '12. 删除分类调用 delete_category:它会让该分类下的账单变成“未分类”、子分类被提升为一级分类。命中这两种影响时,必须先把这个影响告诉用户并等确认,再带 confirmImpact=true 调一次;删错了用 restore_category 找回(先 list_categories(includeTrashed=true))。',
   '13. 用户要找回已删除的账单时,先 query_transactions(includeTrashed=true) 拿到 id,再 restore_transaction。退款/冲正会随原账单一起回来,如实说明恢复了几笔、有没有转成未分类。',
-  '14. 用户问“每月订阅要扣多少钱”“有哪些订阅要续费/快到期”“XX 会员多少钱”时调用 list_subscriptions。订阅费用**不在账单流水里**,不要用 summarize_transactions 或 query_transactions 去凑;没查到就直接说这个账本里没有匹配的订阅。',
+  '14. 用户问“每月订阅要扣多少钱”“有哪些订阅要续费/快到期”“XX 会员多少钱”时调用 list_subscriptions。订阅费用**不在账单流水里**,不要用 summarize_transactions 或 query_transactions 去凑;没查到就直接说这个账本里没有匹配的订阅;要找回删掉的订阅时带上 includeTrashed=true。',
   '15. 说订阅金额时按工具结果的 monthlyAmount(已按月折算)讲,并说明这是「折算到每月」的口径;不同币种各自合计,**不做汇率折算**,不要把 USD/HKD 的数字和人民币加在一起。整个账本的月成本看 monthlyByCurrency(全部未暂停订阅),带筛选的一次提问看 matchedMonthlyByCurrency;已暂停(paused)的订阅不计入月成本,但要如实说出被排除在外。订阅的修改和删除仍在订阅页完成,你不改不删。',
   '16. 只有用户明确要把某个服务「记成订阅/加到订阅管理」时才调用 create_subscription:名称和金额必填,周期、币种、扣费账户、下次扣费日有就带上,不确定就不要编。用户只是在说一笔已经花掉的钱时,那是账单,用 create_transactions —— 不要把同一件事同时记成订阅和流水。若返回「已存在同名同币种同金额的订阅」,如实说明并让用户去订阅页改金额或改名,不要换个写法硬塞第二条。',
   '17. 用户明确要求「把这期订阅记上/把扣费记下来」时才调用 generate_subscription_charge(先用 list_subscriptions 确认是哪一个,名字对不上就先问)。返回 duplicated=true 表示今天已经记过,直接说「没有重复记账」,不要换个说法再试一次;成功时如实说出金额和推进后的续费日。这个订阅如果是「已暂停」,要顺口提醒一句用户自己暂停过。只是问「扣多少」「什么时候扣」时不要生成流水。',
   '18. 用户要改订阅时才调用 update_subscription,并且只传他要改的那几项 —— 没说的字段会保持原样,不要顺手补齐。暂停/恢复用 status(active/paused);「已到期」「即将到期」是按日期算出来的,不能手写。改完要说清改了什么(例如「Netflix 从 68 改成 78,折合每月不变仍是 78」),不要只说改好了。',
   '19. 预算只有一个来源:用户问「这个月预算还够吗」「哪个分类超了」「还能花多少」时调用 get_budget_status。如果它返回「还没有确认过预算方案」,就照原话让用户去「智能预算」页设置,**不要**用收入或历史支出替他编一个预算。报数时用工具给的 totalBudget、totalSpent、remainingAmount 和 pacing.statusLabel,不要换口径(比如把「花得比计划快」说成「超支风险高」)。',
   '20. 报预算健康度时必须连扣分项一起说:用 health.score / health.levelLabel,并说出 factors 里扣分最多的那一两项(例如「收支平衡扣了 25 分:本月没有收入进账」)。**不要只甩一个分数**,也不要把它说成概率、评级或平台对比 —— 它是这套账本自己的执行情况打分。',
+  '21. 用户要找回已删除的订阅时,先 list_subscriptions(includeTrashed=true) 拿到 id,再 restore_subscription。带 trashed 的条目在回收站里、不计入月成本合计,恢复之后才重新算;不要在在用列表里按名字猜一个然后「恢复」它 —— 那是另一条订阅。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(
     ([intent, words]) => `${intent}:${words.join('、')}`
@@ -1679,7 +1704,9 @@ function serializeSubscription(item: SubscriptionItem, ctx: AgentToolContext) {
     status: item.status,
     statusLabel: SUBSCRIPTION_STATUS_LABELS[item.status] || item.status,
     accountName: item.accountId ? findAccountName(ctx.accounts, item.accountId) : null,
-    note: item.note || null
+    note: item.note || null,
+    /** 在回收站里(已删除)。这些条目不计入月成本合计。 */
+    trashed: Boolean(item.trashedAt)
   };
 }
 
@@ -1706,9 +1733,15 @@ function executeListSubscriptions(
   const keyword = toText(args.keyword);
   const statusFilter = toText(args.status);
   const cycleFilter = toText(args.billingCycle);
+  const includeTrashed = args.includeTrashed === true;
 
-  const all = ctx.subscriptions || [];
-  const notPaused = all.filter((item) => item.status !== 'paused');
+  /*
+   * 月成本只能按**在用**的订阅算:回收站里那些是用户已经删掉的,
+   * 把它们算进「每月要扣多少」等于删除无效。
+   */
+  const active = ctx.subscriptions || [];
+  const notPaused = active.filter((item) => item.status !== 'paused');
+  const all = includeTrashed ? [...active, ...(ctx.trashedSubscriptions || [])] : active;
 
   const filtered = all
     .filter((item) => (statusFilter ? item.status === statusFilter : true))
@@ -1724,16 +1757,20 @@ function executeListSubscriptions(
   const payload: Record<string, unknown> = {
     ok: true,
     count: rows.length,
-    totalCount: all.length,
+    // 总数与暂停数只算在用的:回收站里的条目单列 trashedCount,混在一起会让人以为它们还在扣钱
+    totalCount: active.length,
     truncated: filtered.length > rows.length,
-    pausedCount: all.length - notPaused.length,
+    pausedCount: active.length - notPaused.length,
     // 全部未暂停订阅的月成本(按币种,不折算汇率)—— 与订阅页「预计月度固定成本」同一口径
     monthlyByCurrency: toCurrencyTotals(notPaused),
     subscriptions: rows
   };
+  if (includeTrashed) {
+    payload.trashedCount = (ctx.trashedSubscriptions || []).length;
+  }
   if (hasFilter) {
     payload.matchedMonthlyByCurrency = toCurrencyTotals(
-      filtered.filter((item) => item.status !== 'paused')
+      filtered.filter((item) => !item.trashedAt && item.status !== 'paused')
     );
   }
 
@@ -2136,6 +2173,67 @@ function executeUpdateSubscription(
           ctx.updateSubscription(before.id, toSubscriptionPayload(before));
           const restoreIndex = ctx.subscriptions.findIndex((item) => item.id === before.id);
           if (restoreIndex >= 0) ctx.subscriptions[restoreIndex] = { ...before };
+        }
+      }
+    ]
+  };
+}
+
+/* ---------- 订阅:从回收站找回 ---------- */
+
+/**
+ * 找回删掉的订阅。
+ *
+ * 和账户/分类/账单的找回一样:只在**回收站**里找,找不到就说清下一步,
+ * 不要顺手在在用列表里模糊匹配一个同名订阅然后「恢复」它 —— 那是另一条记录。
+ *
+ * 恢复后工作副本要跟着动(回收站里移走、在用列表里加回),否则同一轮里紧接着
+ * 问「现在每月订阅要扣多少」会得到还没恢复的那个数。
+ */
+function executeRestoreSubscription(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const id = toText(args.id).trim();
+  if (!id) {
+    return subscriptionFailure(
+      '请提供要恢复的订阅 id(可先用 list_subscriptions(includeTrashed=true) 查)。'
+    );
+  }
+
+  const target = (ctx.trashedSubscriptions || []).find((item) => item.id === id);
+  if (!target) {
+    return subscriptionFailure(
+      `回收站里没有这个订阅 id:${id}。可先用 list_subscriptions(includeTrashed=true) 确认。`
+    );
+  }
+
+  ctx.restoreSubscription(target.id);
+  const trashedIndex = ctx.trashedSubscriptions.findIndex((item) => item.id === target.id);
+  if (trashedIndex >= 0) ctx.trashedSubscriptions.splice(trashedIndex, 1);
+  const restored: SubscriptionItem = { ...target, trashedAt: undefined };
+  ctx.subscriptions.push(restored);
+
+  const viewId = toViewId('agent-subscription-restore', 0);
+  return {
+    content: JSON.stringify({ ok: true, subscription: serializeSubscription(restored, ctx) }),
+    views: [
+      {
+        id: viewId,
+        kind: 'update',
+        label: `已从回收站恢复订阅:${target.name}`,
+        undoable: true
+      }
+    ],
+    undo: [
+      {
+        id: viewId,
+        run: () => {
+          // 撤销 = 再放回回收站:store 的 removeSubscription 就是「移到回收站」
+          ctx.removeSubscription(restored.id);
+          const activeIndex = ctx.subscriptions.findIndex((item) => item.id === restored.id);
+          if (activeIndex >= 0) ctx.subscriptions.splice(activeIndex, 1);
+          ctx.trashedSubscriptions.push(target);
         }
       }
     ]
@@ -3030,6 +3128,8 @@ export function executeAssistantToolCall(
       return executeGenerateSubscriptionCharge(args, ctx);
     case 'update_subscription':
       return executeUpdateSubscription(args, ctx);
+    case 'restore_subscription':
+      return executeRestoreSubscription(args, ctx);
     case 'get_budget_status':
       return executeGetBudgetStatus(args, ctx);
     case 'create_transactions':

@@ -125,10 +125,13 @@ interface UseAssistantWorkbenchInput {
   trashedTransactions?: TransactionItem[];
   /** 订阅只读快照:助手据此回答「每月订阅要扣多少」;新建走下面两个回调,改/删仍在订阅页。 */
   subscriptions?: SubscriptionItem[];
+  /** 回收站里的订阅:助手据此回答「把我删掉的订阅找回来」。 */
+  trashedSubscriptions?: SubscriptionItem[];
   addSubscription?: (
     payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ) => string;
   removeSubscription?: (id: string) => void;
+  restoreSubscription?: (id: string) => void;
   updateSubscription?: (
     id: string,
     payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt'>
@@ -630,6 +633,12 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     transactions: [...input.transactions],
     trashedTransactions: [...(input.trashedTransactions || [])],
     subscriptions: [...(input.subscriptions || [])],
+    trashedSubscriptions: [...(input.trashedSubscriptions || [])],
+    restoreSubscription:
+      input.restoreSubscription ||
+      (() => {
+        throw new Error('订阅恢复能力尚未连接,请刷新页面后重试。');
+      }),
     addSubscription:
       input.addSubscription ||
       (() => {
