@@ -17,12 +17,9 @@ import {
   SUBSCRIPTION_STATUS_LABELS,
   resolveSubscriptionStatus
 } from '../../subscriptions/model/subscriptionStatus';
-import { detectSubscriptionSuggestion } from '../workbench/workbenchUtils';
+import { findSubscriptionCandidates } from '../../subscriptions/model/subscriptionCandidates';
 import { buildDuplicateGroups } from '../../transactions/model/duplicateGroups';
-import {
-  findDuplicateSubscription,
-  normalizeSubscriptionName
-} from '../../subscriptions/model/subscriptionDuplicate';
+import { findDuplicateSubscription } from '../../subscriptions/model/subscriptionDuplicate';
 import type { BudgetRecommendation } from '../../smart-budget/model/budgetPlanner';
 import { syncRecommendationWithExpenseCategories } from '../../smart-budget/model/budgetPlan';
 import {
@@ -1834,15 +1831,6 @@ function executeListBalanceChanges(
 }
 
 /* ---------- 订阅:找出「像订阅但还没登记」的支出(只读) ---------- */
-
-/** 往回数几个月的本地日历日,用作时间窗起点。 */
-function monthsAgoDateKey(months: number): string {
-  const [year, month, day] = todayLocalDateKey().split('-').map(Number);
-  const date = new Date(year, month - 1 - months, day);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 /**
  * 找「像订阅但没登记」的支出。
  *
@@ -1858,98 +1846,43 @@ function executeFindSubscriptionCandidates(
   args: Record<string, unknown>,
   ctx: AgentToolContext
 ): AgentToolExecution {
+  // 口径只有一份:订阅页的入口也用这个函数(见 features/subscriptions/model/subscriptionCandidates.ts)
   const months = Math.min(Math.max(Math.trunc(toNumberOrDefault(args.months, 6)), 1), 12);
-  const windowStart = monthsAgoDateKey(months);
-
-  const groups = new Map<
-    string,
-    { name: string; items: TransactionItem[]; kind: string; reason: string }
-  >();
-
-  filterCountableTransactions(ctx.transactions)
-    .filter((item) => item.type === 'expense')
-    .filter((item) => resolveTransactionLocalDay(item.date) >= windowStart)
-    .forEach((item) => {
-      const suggestion = detectSubscriptionSuggestion({
-        type: item.type,
-        note: item.note,
-        category: findCategoryName(ctx.categories, item.categoryId),
-        tags: item.tags
-      });
-      if (!suggestion) return;
-
-      const name =
-        String(item.note || '').trim() || findCategoryName(ctx.categories, item.categoryId);
-      const key = normalizeSubscriptionName(name);
-      const current = groups.get(key);
-      if (current) {
-        current.items.push(item);
-        return;
-      }
-      groups.set(key, {
-        name,
-        items: [item],
-        kind: SUBSCRIPTION_KIND_LABELS[suggestion.kind] || suggestion.kind,
-        reason: suggestion.reason
-      });
-    });
-
-  const candidates = Array.from(groups.values())
-    .map((group) => {
-      const amounts = group.items.map((item) => Math.max(0, Number(item.amount) || 0));
-      const averageAmount = normalizeMoney(
-        amounts.reduce((sum, amount) => sum + amount, 0) / Math.max(amounts.length, 1)
-      );
-      const dates = group.items
-        .map((item) => resolveTransactionLocalDay(item.date))
-        .sort((a, b) => a.localeCompare(b));
-      // 名称归一后相同就算「已登记」:订阅页里可能叫「Netflix 高级会员」,账单备注是「Netflix」
-      const tracked = ctx.subscriptions.find(
-        (item) =>
-          normalizeSubscriptionName(item.name) === normalizeSubscriptionName(group.name) ||
-          normalizeSubscriptionName(item.name).includes(normalizeSubscriptionName(group.name))
-      );
-      return {
-        name: group.name,
-        occurrences: group.items.length,
-        averageAmount,
-        currency: 'CNY',
-        kind: group.kind,
-        reason: group.reason,
-        firstDate: dates[0] || null,
-        lastDate: dates[dates.length - 1] || null,
-        alreadyTracked: Boolean(tracked),
-        existingSubscriptionId: tracked?.id ?? null
-      };
-    })
-    .sort((a, b) =>
-      a.alreadyTracked === b.alreadyTracked
-        ? b.occurrences - a.occurrences
-        : a.alreadyTracked
-          ? 1
-          : -1
-    )
-    .slice(0, 15);
-
-  const untrackedCount = candidates.filter((item) => !item.alreadyTracked).length;
+  const result = findSubscriptionCandidates({
+    transactions: ctx.transactions,
+    categories: ctx.categories,
+    subscriptions: ctx.subscriptions,
+    months
+  });
   const viewId = toViewId('agent-subscription-candidates', 0);
 
   return {
     content: JSON.stringify({
       ok: true,
-      months,
-      windowStart,
-      candidateCount: candidates.length,
-      untrackedCount,
-      candidates
+      months: result.months,
+      windowStart: result.windowStart,
+      candidateCount: result.candidates.length,
+      untrackedCount: result.untrackedCount,
+      candidates: result.candidates.map((item) => ({
+        name: item.name,
+        occurrences: item.occurrences,
+        averageAmount: item.averageAmount,
+        currency: 'CNY',
+        kind: item.kind,
+        reason: item.reason,
+        firstDate: item.firstDate || null,
+        lastDate: item.lastDate || null,
+        alreadyTracked: item.alreadyTracked,
+        existingSubscriptionId: item.existingSubscriptionId
+      }))
     }),
     views: [
       {
         id: viewId,
         kind: 'read',
-        label: candidates.length
-          ? `找到 ${candidates.length} 个像订阅的支出,其中 ${untrackedCount} 个还没登记`
-          : `近 ${months} 个月没有找到像订阅的支出`,
+        label: result.candidates.length
+          ? `找到 ${result.candidates.length} 个像订阅的支出,其中 ${result.untrackedCount} 个还没登记`
+          : `近 ${result.months} 个月没有找到像订阅的支出`,
         undoable: false
       }
     ],

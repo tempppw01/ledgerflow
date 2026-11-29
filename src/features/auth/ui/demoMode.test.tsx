@@ -217,8 +217,11 @@ describe('演示模式的「载入示例账本」入口', () => {
     const actor = await enterDemo();
     await actor.click(screen.getByRole('button', { name: '载入示例账本' }));
 
+    // 示例数据是**按需 chunk**(不在首屏包里),所以点击后要等它加载完 ——
+    // 这里必须等「状态真的变了」,而不是点击后立刻断言;否则不仅这条会偶发失败,
+    // 迟到的加载还会污染下一条用例(beforeEach 已经把 store 清过)。
+    await waitFor(() => expect(useFinanceStore.getState().transactions.length).toBeGreaterThan(0));
     const state = useFinanceStore.getState();
-    expect(state.transactions.length).toBeGreaterThan(0);
     expect(state.subscriptions.length).toBeGreaterThan(0);
     // 账户余额也重算过了
     expect(state.accounts.some((account) => Number(account.balance ?? 0) !== 0)).toBe(true);
