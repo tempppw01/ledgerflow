@@ -115,36 +115,6 @@ const FLOATING_CHAT_KEYBOARD_COARSE_STEP = 48;
  * 而这个浮窗有宽度和高度**两个独立值**,给两条边各配一对按钮就是 4 个。
  * 三个档位一次点击同时定下两个维度,按钮更少、也一步到位。
  */
-const FLOATING_CHAT_SIZE_PRESETS = [
-  {
-    key: 'small',
-    width: 380,
-    height: 480,
-    labelKey: 'investmentAi.sizeSmall',
-    label: '小尺寸',
-    shortKey: 'investmentAi.sizeSmallShort',
-    short: '小'
-  },
-  {
-    key: 'medium',
-    width: 520,
-    height: 640,
-    labelKey: 'investmentAi.sizeMedium',
-    label: '中尺寸',
-    shortKey: 'investmentAi.sizeMediumShort',
-    short: '中'
-  },
-  {
-    key: 'large',
-    width: 720,
-    height: 820,
-    labelKey: 'investmentAi.sizeLarge',
-    label: '大尺寸',
-    shortKey: 'investmentAi.sizeLargeShort',
-    short: '大'
-  }
-] as const;
-
 /**
  * 浮窗某一轴能到多大。
  *
@@ -1472,22 +1442,6 @@ export function InvestmentChatPanel({
     ? getFloatingAxisMax(FLOATING_CHAT_MIN_HEIGHT, floatingCurrent.top, window.innerHeight)
     : FLOATING_CHAT_MIN_HEIGHT;
 
-  /** 套用一个尺寸档位。钳位规则与拖拽/键盘共用,不会调出界面外的尺寸。 */
-  const applyFloatingSize = (preset: (typeof FLOATING_CHAT_SIZE_PRESETS)[number]) => {
-    const node = floatingPanelRef.current;
-    const rect = node ? node.getBoundingClientRect() : null;
-    const left = Math.round(rect?.left ?? FLOATING_CHAT_VIEWPORT_GUTTER);
-    const top = Math.round(rect?.top ?? FLOATING_CHAT_VIEWPORT_GUTTER);
-    const maxWidth = getFloatingAxisMax(FLOATING_CHAT_MIN_WIDTH, left, window.innerWidth);
-    const maxHeight = getFloatingAxisMax(FLOATING_CHAT_MIN_HEIGHT, top, window.innerHeight);
-    setFloatingBounds({
-      left,
-      top,
-      width: Math.min(maxWidth, Math.max(FLOATING_CHAT_MIN_WIDTH, preset.width)),
-      height: Math.min(maxHeight, Math.max(FLOATING_CHAT_MIN_HEIGHT, preset.height))
-    });
-  };
-
   /** 聚焦手柄时重量一次:此时面板早已落位,量到的是真值。 */
   const remeasureFloatingPanel = useCallback(() => {
     const node = floatingPanelRef.current;
@@ -1735,8 +1689,7 @@ export function InvestmentChatPanel({
               ] as FloatingResizeEdge[]
             ).map((edge) => {
               // 只有右边缘(调宽)和下边缘(调高)有键盘入口,见 handleFloatingResizeKeyDown。
-              const keyboardAxis =
-                edge === 'right' ? 'width' : edge === 'bottom' ? 'height' : null;
+              const keyboardAxis = edge === 'right' ? 'width' : edge === 'bottom' ? 'height' : null;
               return (
                 <span
                   key={edge}
@@ -1756,7 +1709,9 @@ export function InvestmentChatPanel({
                             : (floatingCurrent?.height ?? FLOATING_CHAT_MIN_HEIGHT)
                         ),
                         'aria-valuemin':
-                          keyboardAxis === 'width' ? FLOATING_CHAT_MIN_WIDTH : FLOATING_CHAT_MIN_HEIGHT,
+                          keyboardAxis === 'width'
+                            ? FLOATING_CHAT_MIN_WIDTH
+                            : FLOATING_CHAT_MIN_HEIGHT,
                         'aria-valuemax':
                           keyboardAxis === 'width' ? floatingMaxWidth : floatingMaxHeight
                       }
@@ -1795,27 +1750,6 @@ export function InvestmentChatPanel({
               </div>
             </div>
             <div className="investment-chat-floating-head-actions">
-              {/*
-                * WCAG 2.5.7:尺寸拖拽的非拖拽入口。三个档位是**命令**而不是可切换状态,
-                * 所以不加 aria-pressed —— 用户拖过之后按"哪个档位生效"就会是假读数。
-                */}
-              <div
-                className="investment-chat-floating-size"
-                role="group"
-                aria-label={tf('investmentAi.sizeGroup', '浮窗大小')}
-              >
-                {FLOATING_CHAT_SIZE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.key}
-                    type="button"
-                    className="investment-chat-floating-size-btn"
-                    aria-label={tf(preset.labelKey, preset.label)}
-                    onClick={() => applyFloatingSize(preset)}
-                  >
-                    {tf(preset.shortKey, preset.short)}
-                  </button>
-                ))}
-              </div>
               <Link
                 to="/assistant"
                 className="investment-chat-floating-expand"
@@ -1880,7 +1814,10 @@ export function InvestmentChatPanel({
             title={
               agentReady
                 ? tf('investmentAi.readyHint', '已配置 AI 模型\uFF0C可直接读取持仓、自选与今日行情')
-                : tf('investmentAi.notReadyHint', '尚未配置 AI 模型 Key\uFF0C配置后助手才能生成分析')
+                : tf(
+                    'investmentAi.notReadyHint',
+                    '尚未配置 AI 模型 Key\uFF0C配置后助手才能生成分析'
+                  )
             }
           >
             <i aria-hidden="true" />
@@ -1920,21 +1857,27 @@ export function InvestmentChatPanel({
                   <b>01</b>
                   <span>
                     {tf('investmentAi.welcomeFeatureMarket', '看市场')}
-                    <small>{tf('investmentAi.welcomeFeatureMarketNote', '梳理行情与近期变化')}</small>
+                    <small>
+                      {tf('investmentAi.welcomeFeatureMarketNote', '梳理行情与近期变化')}
+                    </small>
                   </span>
                 </div>
                 <div>
                   <b>02</b>
                   <span>
                     {tf('investmentAi.welcomeFeatureHoldings', '看持仓')}
-                    <small>{tf('investmentAi.welcomeFeatureHoldingsNote', '结合你的自选与投资组合')}</small>
+                    <small>
+                      {tf('investmentAi.welcomeFeatureHoldingsNote', '结合你的自选与投资组合')}
+                    </small>
                   </span>
                 </div>
                 <div>
                   <b>03</b>
                   <span>
                     {tf('investmentAi.welcomeFeatureJudge', '做判断')}
-                    <small>{tf('investmentAi.welcomeFeatureJudgeNote', '说明依据与需要留意的风险')}</small>
+                    <small>
+                      {tf('investmentAi.welcomeFeatureJudgeNote', '说明依据与需要留意的风险')}
+                    </small>
                   </span>
                 </div>
               </div>
@@ -2104,9 +2047,7 @@ export function InvestmentChatPanel({
           >
             <img src={INVESTMENT_HERO_ILLUSTRATION_URL} alt="" aria-hidden="true" />
             <strong>{tf('investmentAi.emptyCompactTitle', '先丢一个基金问题给我')}</strong>
-            <p>
-              {tf('investmentAi.emptyCompactHint', '例如：这只基金现在适合继续定投吗？')}
-            </p>
+            <p>{tf('investmentAi.emptyCompactHint', '例如：这只基金现在适合继续定投吗？')}</p>
           </div>
         ) : (
           <article className="chat-msg chat-investment-starter">
