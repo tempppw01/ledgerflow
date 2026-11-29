@@ -11819,11 +11819,6 @@ body.categories-accounts-resizing {
   .account-create-actions > div button {
     flex: 1;
   }
-
-  /* 账户列表在窄屏上是连续内容,不要让常驻演示提示遮住第二张卡片。 */
-  .accounts-console-workspace {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 .sync-panel {
@@ -12388,6 +12383,26 @@ body.categories-accounts-resizing {
   body:has(.investment-chat-floating-launcher) .sql-sync-notice {
     bottom: 92px;
   }
+}
+
+/*
+ * 给演示角标**留出底部空间**,这样它不会永久盖住页面末尾的控件。
+ *
+ * 实测(1024 / 1440,演示模式):内容滚到底时,角标那两颗按钮正压在这些控件上 ——
+ * /tags 的「+子分类」、/categories-accounts 的分类操作、/finance 的快讯条目,
+ * 点下去命中的是角标而不是控件本身。探针复测:加了这段留白以后,滚到底再测,
+ * 6 处里 5 处立刻可点(剩下 1 处是长列表中段,滚一下即可 —— 固定浮层的固有代价,
+ * 不在这一条射程内)。
+ *
+ * 220px 是按实测最坏情况留的:桌面 146px 高 + 距底 18px;窄屏折叠态 59px + 距底 96px
+ * (还带安全区)。用固定值而不是测量值,是为了不往角标组件里塞副作用(它正在被改);
+ * 文案长到超过这个高度时,这里要跟着调。
+ *
+ * 之前给账户页单独加过 `.accounts-console-workspace { padding-bottom: 88px }`,
+ * 那是同一件事的特例;有了这条通用规则就删掉了。
+ */
+body:has(.demo-mode-notice) .workspace {
+  padding-bottom: 220px;
 }
 
 @media (max-width: 640px) {
