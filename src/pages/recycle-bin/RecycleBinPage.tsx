@@ -4,6 +4,7 @@ import { AWESOME_ILLUSTRATION_URL } from '../../shared/config/brandAssets';
 import { formatCurrencyFixed2, formatDateTime } from '../../shared/lib/format';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { EmptyState } from '../../shared/ui/EmptyState';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 
 const PAGE_SIZE = 10;
 
@@ -45,6 +46,15 @@ export function RecycleBinPage() {
    * (恢复成未分类、账户被跳过…),弹一个阻塞对话框反而把它和列表分开了。
    */
   const [notice, setNotice] = useState<string | null>(null);
+  /*
+   * 彻底删除与清空回收站都是不可逆操作,原先弹原生确认框。
+   * 换成 ConfirmDialog 之后:焦点被收进弹层、Esc 能关、样式与全站一致,
+   * 而且「待确认的是哪一项」变成了页面状态 —— 用户能边看列表边确认。
+   */
+  const [pendingPermanentDelete, setPendingPermanentDelete] = useState<RecycleBinEntry | null>(
+    null
+  );
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
   const totalCount =
     trashedTransactions.length +
@@ -170,10 +180,14 @@ export function RecycleBinPage() {
       return;
     }
 
-    const confirmed = window.confirm(
-      t('recycleBin.deletePermanentlyConfirm', { title: item.title })
-    );
-    if (!confirmed) {
+    setPendingPermanentDelete(item);
+  };
+
+  /** 真正执行彻底删除(用户在弹层里确认之后才走到这里)。 */
+  const confirmPermanentDelete = () => {
+    const item = pendingPermanentDelete;
+    setPendingPermanentDelete(null);
+    if (!item) {
       return;
     }
 
@@ -204,15 +218,11 @@ export function RecycleBinPage() {
     if (totalCount === 0) {
       return;
     }
+    setClearConfirmOpen(true);
+  };
 
-    const confirmed = window.confirm(
-      t(totalCount === 1 ? 'recycleBin.clearConfirmOne' : 'recycleBin.clearConfirm', {
-        count: totalCount
-      })
-    );
-    if (!confirmed) {
-      return;
-    }
+  const confirmClearRecycleBin = () => {
+    setClearConfirmOpen(false);
 
     /*
      * 清空回收站也会跳过「名下还有交易的账户」(与逐个彻底删除同一条规则)——
@@ -364,6 +374,31 @@ export function RecycleBinPage() {
           </div>
         </>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingPermanentDelete)}
+        title={t('recycleBin.deletePermanently')}
+        description={
+          pendingPermanentDelete
+            ? t('recycleBin.deletePermanentlyConfirm', { title: pendingPermanentDelete.title })
+            : ''
+        }
+        confirmText={t('recycleBin.deletePermanently')}
+        danger
+        onConfirm={confirmPermanentDelete}
+        onCancel={() => setPendingPermanentDelete(null)}
+      />
+      <ConfirmDialog
+        open={clearConfirmOpen}
+        title={t('recycleBin.clear')}
+        description={t(
+          totalCount === 1 ? 'recycleBin.clearConfirmOne' : 'recycleBin.clearConfirm',
+          { count: totalCount }
+        )}
+        confirmText={t('recycleBin.clear')}
+        danger
+        onConfirm={confirmClearRecycleBin}
+        onCancel={() => setClearConfirmOpen(false)}
+      />
     </section>
   );
 }

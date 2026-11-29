@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Account } from '../../entities/account/types';
 import type { TransactionItem } from '../../entities/transaction/types';
 import '../../i18n';
@@ -12,6 +12,16 @@ import { RecycleBinPage } from './RecycleBinPage';
  * store 那一层会跳过仍被交易引用的账户(见 shared/store/clearRecycleBin.test.ts),
  * 但页面上如果不说,用户以为全清了 —— 那正是这条规则被绕过的样子。
  */
+function category(id: string, name = id) {
+  return {
+    id,
+    name,
+    kind: 'expense' as const,
+    sortOrder: 1,
+    trashedAt: '2026-11-25T00:00:00.000Z'
+  };
+}
+
 function account(id: string): Account {
   return {
     id,
@@ -53,16 +63,19 @@ function resetStore(input: { trashedAccounts: Account[]; transactions?: Transact
   });
 }
 
-const confirmSpy = vi.fn(() => true);
-
-beforeEach(() => {
-  confirmSpy.mockClear();
-  vi.spyOn(window, 'confirm').mockImplementation(confirmSpy as unknown as typeof window.confirm);
-});
-
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+/**
+ * 清空是不可逆操作,现在是两步:先点页头按钮打开弹层,再在弹层里确认。
+ * (页头按钮与弹层确认按钮文案相同,所以要按弹层范围查。)
+ */
+function confirmClear() {
+  fireEvent.click(screen.getByRole('button', { name: /清空回收站/ }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: '清空回收站' }));
+}
 
 describe('回收站页面 · 清空', () => {
   it('有账户被跳过时在页面上给出说明,并且那个账户还在列表里', () => {
@@ -72,9 +85,8 @@ describe('回收站页面 · 清空', () => {
     });
 
     render(<RecycleBinPage />);
-    fireEvent.click(screen.getByRole('button', { name: /清空回收站/ }));
+    confirmClear();
 
-    expect(confirmSpy).toHaveBeenCalled();
     const notice = screen.getByRole('status');
     expect(notice).toHaveTextContent('1 个账户');
     expect(notice).toHaveTextContent('1 笔交易');
@@ -86,7 +98,7 @@ describe('回收站页面 · 清空', () => {
     resetStore({ trashedAccounts: [account('acc-free')] });
 
     render(<RecycleBinPage />);
-    fireEvent.click(screen.getByRole('button', { name: /清空回收站/ }));
+    confirmClear();
 
     expect(screen.queryByRole('status')).toBeNull();
     expect(useFinanceStore.getState().trashedAccounts).toEqual([]);
@@ -165,11 +177,39 @@ describe('回收站页面 · 恢复交易', () => {
     });
 
     render(<RecycleBinPage />);
-    fireEvent.click(screen.getByRole('button', { name: /清空回收站/ }));
+    confirmClear();
     expect(screen.getByRole('status')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '关闭提示' }));
 
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('弹层里取消时什么都不发生', () => {
+    resetStore({ trashedAccounts: [account('acc-free')] });
+
+    render(<RecycleBinPage />);
+    fireEvent.click(screen.getByRole('button', { name: /清空回收站/ }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useFinanceStore.getState().trashedAccounts).toHaveLength(1);
+  });
+
+  it('彻底删除也要先确认,确认后才真的删掉', () => {
+    resetStore({ trashedAccounts: [] });
+    useFinanceStore.setState({ trashedCategories: [category('cat-trash', '猫零食')] });
+
+    render(<RecycleBinPage />);
+    fireEvent.click(screen.getByRole('button', { name: '彻底删除' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('猫零食');
+    expect(useFinanceStore.getState().trashedCategories).toHaveLength(1);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '彻底删除' }));
+
+    expect(useFinanceStore.getState().trashedCategories).toEqual([]);
   });
 });
