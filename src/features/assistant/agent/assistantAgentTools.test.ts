@@ -1465,3 +1465,36 @@ describe('助手查预算', () => {
     expect(payload.error).toContain('YYYY-MM');
   });
 });
+
+/*
+ * 预算健康度:分数必须来自页面那份算法,而且必须带着扣分项。
+ *
+ * 只报一个「75 分」对用户没有用 —— 他不知道该改什么;带上「收支平衡扣了 25 分」才知道
+ * 这个月根本没记收入。
+ */
+describe('助手报预算健康度', () => {
+  function health(month = '2026-11') {
+    const { ctx } = createContext();
+    const payload = JSON.parse(
+      executeAssistantToolCall(createCall('get_budget_status', { month }), ctx).content
+    );
+    return payload.health;
+  }
+
+  it('分数与扣分项来自智能预算同一套算法', () => {
+    const result = health();
+
+    // 本月记了 28 元支出、没有收入进账 → 收支平衡扣满 25 分;超支与节奏都不扣
+    expect(result).toMatchObject({ score: 75, level: 'good', levelLabel: '状态良好' });
+    expect(result.factors).toHaveLength(3);
+
+    const balance = result.factors.find((item: { label: string }) => item.label === '收支平衡');
+    expect(balance.penalty).toBe(25);
+    expect(balance.detail).toContain('收入');
+  });
+
+  it('提示词要求连扣分项一起说,不许只甩一个分数', () => {
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('health.score');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('扣分');
+  });
+});

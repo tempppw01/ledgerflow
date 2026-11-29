@@ -20,6 +20,7 @@ import {
   parseDateInput
 } from '../../smart-budget/model/budgetInsights';
 import { buildBudgetOverview } from '../../smart-budget/model/budgetOverview';
+import { calculateBudgetHealth } from '../../smart-budget/model/budgetHealth';
 import {
   calculateBudgetPacing,
   type BudgetPacingStatus
@@ -719,6 +720,7 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '17. 用户明确要求「把这期订阅记上/把扣费记下来」时才调用 generate_subscription_charge(先用 list_subscriptions 确认是哪一个,名字对不上就先问)。返回 duplicated=true 表示今天已经记过,直接说「没有重复记账」,不要换个说法再试一次;成功时如实说出金额和推进后的续费日。这个订阅如果是「已暂停」,要顺口提醒一句用户自己暂停过。只是问「扣多少」「什么时候扣」时不要生成流水。',
   '18. 用户要改订阅时才调用 update_subscription,并且只传他要改的那几项 —— 没说的字段会保持原样,不要顺手补齐。暂停/恢复用 status(active/paused);「已到期」「即将到期」是按日期算出来的,不能手写。改完要说清改了什么(例如「Netflix 从 68 改成 78,折合每月不变仍是 78」),不要只说改好了。',
   '19. 预算只有一个来源:用户问「这个月预算还够吗」「哪个分类超了」「还能花多少」时调用 get_budget_status。如果它返回「还没有确认过预算方案」,就照原话让用户去「智能预算」页设置,**不要**用收入或历史支出替他编一个预算。报数时用工具给的 totalBudget、totalSpent、remainingAmount 和 pacing.statusLabel,不要换口径(比如把「花得比计划快」说成「超支风险高」)。',
+  '20. 报预算健康度时必须连扣分项一起说:用 health.score / health.levelLabel,并说出 factors 里扣分最多的那一两项(例如「收支平衡扣了 25 分:本月没有收入进账」)。**不要只甩一个分数**,也不要把它说成概率、评级或平台对比 —— 它是这套账本自己的执行情况打分。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(
     ([intent, words]) => `${intent}:${words.join('、')}`
@@ -2363,6 +2365,23 @@ function executeGetBudgetStatus(
     totalSpent: overview.totalSpent
   });
 
+  /*
+   * 健康度:连扣分项一起给。
+   *
+   * 这个分数页面已经在自己算,助手跟着同一份实现走(不传翻译器,用模型里那套中文兜底文案),
+   * 关键是把 factors 也带回去:只甩一个「72 分」,用户没法判断该做什么;带上
+   * 「分类超支 0 / 执行节奏 0 / 收支平衡 25 分」才知道问题在哪。
+   */
+  const health = calculateBudgetHealth({
+    executionRate: overview.executionRate,
+    overspentCount: overview.overspentCount,
+    worstOverspendRatio: rows.reduce((max, row) => (row.ratio > max ? row.ratio : max), 0),
+    projectedExecutionRate:
+      pacing && overview.totalBudget > 0 ? pacing.projectedSpent / overview.totalBudget : undefined,
+    monthIncome: overview.monthIncome,
+    monthExpense: overview.monthExpense
+  });
+
   const viewId = toViewId('agent-budget-status', 0);
   return {
     content: JSON.stringify({
@@ -2388,6 +2407,18 @@ function executeGetBudgetStatus(
             projectedOverspend: normalizeMoney(pacing.projectedOverspend)
           }
         : null,
+      health: {
+        score: health.score,
+        level: health.level,
+        levelLabel: health.label,
+        summary: health.summary,
+        // 扣分项:0 分的项也留着,模型才能说清「不是这里扣的」
+        factors: health.factors.map((factor) => ({
+          label: factor.label,
+          penalty: factor.penalty,
+          detail: factor.detail
+        }))
+      },
       categories: [...rows]
         .sort((a, b) => b.ratio - a.ratio)
         .slice(0, 10)
