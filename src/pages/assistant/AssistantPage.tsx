@@ -2538,7 +2538,7 @@ export function AssistantPage() {
                   <div className="chat-mode-welcome-copy">
                     <div className="chat-mode-welcome-eyebrow">
                       {tf('assistant.welcome.eyebrowBrand', 'AI 助手')} <span>·</span>{' '}
-                      {tf('assistant.welcome.eyebrowScope', '记账、问答、改账')}
+                      {tf('assistant.welcome.eyebrowScope', '记账、查账、订阅、预算')}
                     </div>
                     <h2>
                       {tf('assistant.welcome.headlineLead', '记一笔、查一笔，')}
