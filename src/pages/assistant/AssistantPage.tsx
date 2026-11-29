@@ -37,6 +37,7 @@ import { extractGlobalMemoriesFromConversation } from '../../features/assistant/
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { useSmartBudgetStore } from '../../shared/store/useSmartBudgetStore';
 import { findDuplicateSubscription } from '../../features/subscriptions/model/subscriptionDuplicate';
+import { resolveInitialRenewalDate } from '../../features/subscriptions/model/initialRenewalDate';
 import { useAppPreferences } from '../../shared/store/useAppPreferences';
 import {
   filterCountableTransactions,
@@ -1221,6 +1222,16 @@ export function AssistantPage() {
       return;
     }
 
+    /*
+     * 订阅没有续费日就永远不会提醒(状态是拿 expireDate || renewalDate 算的)，
+     * 所以给一个初始值:按账单日推到**第一个还没到的期**。这是推算，
+     * 备注和提示条都要说清楚,不能伪装成用户自己填的。
+     */
+    const initialRenewalDate = resolveInitialRenewalDate({
+      from: resolveTransactionLocalDay(entry.date),
+      billingCycle: 'monthly'
+    });
+    const initialRenewalNote = initialRenewalDate ? '；下次扣费日按账单日推算，可在订阅页修改' : '';
     addSubscription({
       name: candidateName,
       kind: entry.subscriptionSuggestion.kind,
@@ -1229,13 +1240,18 @@ export function AssistantPage() {
       billingCycle: 'monthly',
       accountId: undefined,
       provider: undefined,
-      note: `来自 AI 识别：${entry.subscriptionSuggestion.reason}`,
-      renewalDate: undefined,
+      note: `来自 AI 识别：${entry.subscriptionSuggestion.reason}${initialRenewalNote}`,
+      renewalDate: initialRenewalDate,
       expireDate: undefined,
       autoRenew: true
     });
 
-    wb.setToastState('已加入订阅管理', 'success');
+    wb.setToastState(
+      initialRenewalDate
+        ? '已加入订阅管理 · 下次扣费日按账单日推算，可在订阅页修改'
+        : '已加入订阅管理',
+      'success'
+    );
   };
 
   const assistantOverview = useMemo(() => {
