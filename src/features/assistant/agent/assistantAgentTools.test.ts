@@ -1253,6 +1253,22 @@ describe('助手生成订阅支出', () => {
 describe('工具与系统提示词一一对应', () => {
   const toolNames = ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name);
 
+  it('能力自述要覆盖每一类数据,否则模型自己都答不上「你能做什么」', () => {
+    const capabilityLine = ASSISTANT_AGENT_INSTRUCTIONS.split('\n')[0];
+    ['账户', '分类', '订阅', '预算', '回收站'].forEach((domain) => {
+      expect(capabilityLine).toContain(domain);
+    });
+  });
+
+  it('不会再把订阅说成「只能查」', () => {
+    /*
+     * 规则 14 原本写着「订阅只能查」,那是只读订阅时留下的;后来加了
+     * create_subscription / update_subscription / generate_subscription_charge,
+     * 这句话会让模型把「帮我把它记成订阅」答成「我只能查询」。
+     */
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).not.toContain('订阅只能查');
+  });
+
   it('每个工具都在提示词里有对应规则', () => {
     const missing = toolNames.filter((name) => !ASSISTANT_AGENT_INSTRUCTIONS.includes(name));
     expect(missing).toEqual([]);
