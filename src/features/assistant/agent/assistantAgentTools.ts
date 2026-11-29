@@ -12,8 +12,12 @@ import {
   SUBSCRIPTION_STATUS_LABELS,
   resolveSubscriptionStatus
 } from '../../subscriptions/model/subscriptionStatus';
+import { detectSubscriptionSuggestion } from '../workbench/workbenchUtils';
 import { buildDuplicateGroups } from '../../transactions/model/duplicateGroups';
-import { findDuplicateSubscription } from '../../subscriptions/model/subscriptionDuplicate';
+import {
+  findDuplicateSubscription,
+  normalizeSubscriptionName
+} from '../../subscriptions/model/subscriptionDuplicate';
 import type { BudgetRecommendation } from '../../smart-budget/model/budgetPlanner';
 import { syncRecommendationWithExpenseCategories } from '../../smart-budget/model/budgetPlan';
 import {
@@ -448,6 +452,24 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'find_subscription_candidates',
+      description:
+        '在账单流水里找「像是订阅、但订阅管理里还没登记」的支出:按备注聚合,用与账单预览卡相同的关键词规则判断像不像订阅,再与已有订阅按名称比对。回答「我有哪些订阅没登记」「每月还有哪些固定支出漏了」时用它。只读,不会创建订阅。',
+      parameters: {
+        type: 'object',
+        properties: {
+          months: {
+            type: 'number',
+            description: '往回看几个月,默认 6,最多 12'
+          }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'find_duplicate_transactions',
       description:
         '找出疑似重复记账的账单:按订单号 / 商户单号,或「同一天 + 同金额 + 同方向 + 同备注」分组,返回每组条数与条目 id。与交易页「检查重复账单」用的是同一份规则。**只报告不删除** —— 要删必须先让用户逐组确认。',
@@ -767,6 +789,7 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '20. 报预算健康度时必须连扣分项一起说:用 health.score / health.levelLabel,并说出 factors 里扣分最多的那一两项(例如「收支平衡扣了 25 分:本月没有收入进账」)。**不要只甩一个分数**,也不要把它说成概率、评级或平台对比 —— 它是这套账本自己的执行情况打分。',
   '21. 用户要找回已删除的订阅时,先 list_subscriptions(includeTrashed=true) 拿到 id,再 restore_subscription。带 trashed 的条目在回收站里、不计入月成本合计,恢复之后才重新算;不要在在用列表里按名字猜一个然后「恢复」它 —— 那是另一条订阅。',
   '22. 用户问「有没有重复记的账」时调用 find_duplicate_transactions(与交易页「检查重复账单」同一份规则)。**只报告,不要自己删**:把每组的日期、金额、备注列出来,让用户确认保留哪一笔,再用 delete_transaction 逐条处理。没找到重复就直说没有,不要凭记忆猜。',
+  '23. 用户问「有没有订阅没登记」「每月还有哪些固定支出漏了」时调用 find_subscription_candidates(它用的是账单预览卡那套关键词规则,判断与「加入订阅管理」按钮一致)。**只报告**:列出候选的名称、近几个月出现几次、大概每月多少钱,再问用户要不要用 create_subscription 加进去;已经登记过的不要重复加,也不要把一次性消费硬说成订阅。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(
     ([intent, words]) => `${intent}:${words.join('、')}`
@@ -1671,6 +1694,133 @@ function executeSummary(args: Record<string, unknown>, ctx: AgentToolContext): A
         id: viewId,
         kind: 'read',
         label: `已汇总 ${rows.length} 笔收支,支出 ¥${normalizeMoney(expenseTotal).toFixed(2)}`,
+        undoable: false
+      }
+    ],
+    undo: []
+  };
+}
+
+/* ---------- 订阅:找出「像订阅但还没登记」的支出(只读) ---------- */
+
+/** 往回数几个月的本地日历日,用作时间窗起点。 */
+function monthsAgoDateKey(months: number): string {
+  const [year, month, day] = todayLocalDateKey().split('-').map(Number);
+  const date = new Date(year, month - 1 - months, day);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * 找「像订阅但没登记」的支出。
+ *
+ * 这个工具的价值全在**两条复用**上:
+ *   1. 「像不像订阅」用的是账单预览卡那句话的同一套关键词规则
+ *      (`detectSubscriptionSuggestion`)—— 预览卡说「可加入订阅管理」的账单,
+ *      在这里也应该出现;两套规则不一致,用户会觉得助手在瞎说;
+ *   2. 「登没登记」用的是订阅去重的同一套名称归一(`normalizeSubscriptionName`)。
+ *
+ * 它只读:要不要加进订阅管理,是用户看了候选之后说了算(助手再调 create_subscription)。
+ */
+function executeFindSubscriptionCandidates(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  // 注意:toNumber(undefined) 返回 0 而不是 null,所以缺省值必须在这里判,
+  // 否则「没传 months」会被当成 1 —— 时间窗突然收窄,候选全被筛掉。
+  const rawMonths = args.months === undefined ? 6 : toNumber(args.months);
+  const months = Math.min(Math.max(Math.trunc(rawMonths ?? 6), 1), 12);
+  const windowStart = monthsAgoDateKey(months);
+
+  const groups = new Map<
+    string,
+    { name: string; items: TransactionItem[]; kind: string; reason: string }
+  >();
+
+  filterCountableTransactions(ctx.transactions)
+    .filter((item) => item.type === 'expense')
+    .filter((item) => resolveTransactionLocalDay(item.date) >= windowStart)
+    .forEach((item) => {
+      const suggestion = detectSubscriptionSuggestion({
+        type: item.type,
+        note: item.note,
+        category: findCategoryName(ctx.categories, item.categoryId),
+        tags: item.tags
+      });
+      if (!suggestion) return;
+
+      const name =
+        String(item.note || '').trim() || findCategoryName(ctx.categories, item.categoryId);
+      const key = normalizeSubscriptionName(name);
+      const current = groups.get(key);
+      if (current) {
+        current.items.push(item);
+        return;
+      }
+      groups.set(key, {
+        name,
+        items: [item],
+        kind: SUBSCRIPTION_KIND_LABELS[suggestion.kind] || suggestion.kind,
+        reason: suggestion.reason
+      });
+    });
+
+  const candidates = Array.from(groups.values())
+    .map((group) => {
+      const amounts = group.items.map((item) => Math.max(0, Number(item.amount) || 0));
+      const averageAmount = normalizeMoney(
+        amounts.reduce((sum, amount) => sum + amount, 0) / Math.max(amounts.length, 1)
+      );
+      const dates = group.items
+        .map((item) => resolveTransactionLocalDay(item.date))
+        .sort((a, b) => a.localeCompare(b));
+      // 名称归一后相同就算「已登记」:订阅页里可能叫「Netflix 高级会员」,账单备注是「Netflix」
+      const tracked = ctx.subscriptions.find(
+        (item) =>
+          normalizeSubscriptionName(item.name) === normalizeSubscriptionName(group.name) ||
+          normalizeSubscriptionName(item.name).includes(normalizeSubscriptionName(group.name))
+      );
+      return {
+        name: group.name,
+        occurrences: group.items.length,
+        averageAmount,
+        currency: 'CNY',
+        kind: group.kind,
+        reason: group.reason,
+        firstDate: dates[0] || null,
+        lastDate: dates[dates.length - 1] || null,
+        alreadyTracked: Boolean(tracked),
+        existingSubscriptionId: tracked?.id ?? null
+      };
+    })
+    .sort((a, b) =>
+      a.alreadyTracked === b.alreadyTracked
+        ? b.occurrences - a.occurrences
+        : a.alreadyTracked
+          ? 1
+          : -1
+    )
+    .slice(0, 15);
+
+  const untrackedCount = candidates.filter((item) => !item.alreadyTracked).length;
+  const viewId = toViewId('agent-subscription-candidates', 0);
+
+  return {
+    content: JSON.stringify({
+      ok: true,
+      months,
+      windowStart,
+      candidateCount: candidates.length,
+      untrackedCount,
+      candidates
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'read',
+        label: candidates.length
+          ? `找到 ${candidates.length} 个像订阅的支出,其中 ${untrackedCount} 个还没登记`
+          : `近 ${months} 个月没有找到像订阅的支出`,
         undoable: false
       }
     ],
@@ -3215,6 +3365,8 @@ export function executeAssistantToolCall(
       return executeQuery(args, ctx);
     case 'summarize_transactions':
       return executeSummary(args, ctx);
+    case 'find_subscription_candidates':
+      return executeFindSubscriptionCandidates(args, ctx);
     case 'find_duplicate_transactions':
       return executeFindDuplicateTransactions(args, ctx);
     case 'list_subscriptions':

@@ -538,7 +538,8 @@ function isFutureDate(dateText: string): boolean {
  *
  * 所以中文要求带上业务词(话费、月租、中国移动)，英文一律加词边界。
  */
-function detectSubscriptionSuggestion(input: {
+/** 导出给助手复用:预览卡上的「可加入订阅管理」与助手找候选必须是同一套规则。 */
+export function detectSubscriptionSuggestion(input: {
   type: TransactionType;
   note?: string;
   category?: string;

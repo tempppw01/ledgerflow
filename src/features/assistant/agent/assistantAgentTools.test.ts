@@ -1726,3 +1726,115 @@ describe('助手找重复记账', () => {
     expect(withTrashed).toMatchObject({ groupCount: 1, duplicateCount: 2 });
   });
 });
+
+/*
+ * 找「像订阅但还没登记」的支出(find_subscription_candidates)。
+ *
+ * 它的价值全在两条复用:判断「像不像订阅」用账单预览卡那套关键词规则,
+ * 判断「登没登记」用订阅去重的名称归一。规则一旦分叉,用户会看到
+ * 「预览卡说可加入订阅管理,助手却说没有」。
+ */
+describe('助手找没登记的订阅', () => {
+  function monthsAgoKey(months: number) {
+    const now = new Date();
+    const date = new Date(now.getFullYear(), now.getMonth() - months, 15);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  function expense(id: string, note: string, monthsAgo: number, amount = 68) {
+    return {
+      id,
+      type: 'expense' as const,
+      categoryId: 'cat-food',
+      accountId: 'acc-card',
+      amount,
+      date: monthsAgoKey(monthsAgo),
+      note,
+      tags: [],
+      status: 'completed' as const
+    };
+  }
+
+  it('工具与提示词都暴露了它', () => {
+    expect(ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name)).toContain(
+      'find_subscription_candidates'
+    );
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('find_subscription_candidates');
+    // 提示词要写清「只报告,加不加由用户决定」
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('create_subscription');
+  });
+
+  it('按备注聚合:出现几次、大概每月多少', () => {
+    const { ctx } = createContext();
+    ctx.transactions.push(
+      expense('sub-1', '某某视频会员', 0),
+      expense('sub-2', '某某视频会员', 1),
+      expense('sub-3', '某某视频会员', 2, 78)
+    );
+
+    const payload = JSON.parse(
+      executeAssistantToolCall(createCall('find_subscription_candidates', {}), ctx).content
+    );
+
+    expect(payload).toMatchObject({ ok: true, candidateCount: 1, untrackedCount: 1 });
+    expect(payload.candidates[0]).toMatchObject({
+      name: '某某视频会员',
+      occurrences: 3,
+      alreadyTracked: false,
+      existingSubscriptionId: null
+    });
+    // 三次分别 68 / 68 / 78,平均取两位小数
+    expect(payload.candidates[0].averageAmount).toBeCloseTo(71.33, 2);
+    expect(payload.candidates[0].lastDate).toBe(monthsAgoKey(0));
+  });
+
+  it('订阅管理里已经有同名的,就标成已登记(不再劝用户重复加)', () => {
+    const { ctx } = createContext();
+    // 夹具里已有「Netflix 高级会员」,这里的备注是「Netflix」
+    ctx.transactions.push(expense('nf-1', 'Netflix', 0), expense('nf-2', 'Netflix', 1));
+
+    const payload = JSON.parse(
+      executeAssistantToolCall(createCall('find_subscription_candidates', {}), ctx).content
+    );
+
+    expect(payload.untrackedCount).toBe(0);
+    expect(payload.candidates[0]).toMatchObject({
+      name: 'Netflix',
+      alreadyTracked: true,
+      existingSubscriptionId: 'sub-netflix'
+    });
+  });
+
+  it('一次性消费不算候选(关键词规则由预览卡那套决定)', () => {
+    const { ctx } = createContext();
+    ctx.transactions.push(expense('one-off', '买了一台显示器', 0, 1299));
+
+    const payload = JSON.parse(
+      executeAssistantToolCall(createCall('find_subscription_candidates', {}), ctx).content
+    );
+
+    expect(payload.candidateCount).toBe(0);
+  });
+
+  it('months 收窄时间窗,窗口外的不再算', () => {
+    const { ctx } = createContext();
+    ctx.transactions.push(
+      expense('v-1', '某某视频会员', 0),
+      expense('v-2', '某某视频会员', 1),
+      expense('v-3', '某某视频会员', 5)
+    );
+
+    const defaultWindow = JSON.parse(
+      executeAssistantToolCall(createCall('find_subscription_candidates', {}), ctx).content
+    );
+    expect(defaultWindow.candidates[0].occurrences).toBe(3);
+
+    const narrow = JSON.parse(
+      executeAssistantToolCall(createCall('find_subscription_candidates', { months: 2 }), ctx)
+        .content
+    );
+    expect(narrow).toMatchObject({ months: 2 });
+    expect(narrow.candidates[0].occurrences).toBe(2);
+  });
+});
