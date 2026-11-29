@@ -52,6 +52,11 @@ export interface AgentToolContext {
     payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ) => string;
   removeSubscription: (id: string) => void;
+  /**
+   * 把某个订阅的这一期记成支出流水(store 同时推进续费日)。
+   * 失败时抛错(账户被删、订阅不存在),由工具转成给模型看的 error。
+   */
+  generateSubscriptionCharge: (id: string) => GeneratedSubscriptionCharge;
   addCategory: (name: string, options?: { kind?: Category['kind']; parentId?: string }) => string;
   updateCategory: (id: string, payload: Partial<Omit<Category, 'id'>>) => void;
   removeCategory: (id: string) => void;
@@ -81,6 +86,21 @@ export interface AgentActionView {
 export interface AgentUndoEntry {
   id: string;
   run: () => void;
+}
+
+/**
+ * 生成订阅支出的结果。
+ *
+ * store 的 action 只回 `transactionId`,那是**不够的**:它同时写了流水(insert)、
+ * 又推进了订阅的续费日(update),而工具上下文里的两份数组是本轮开头拍的工作副本。
+ * 不把这两行带回来,同一轮里接着问「本月花了多少」就会漏掉刚记的那笔、
+ * 「下次什么时候扣」也还是旧日期 —— 同一个回答里两套数。
+ */
+export interface GeneratedSubscriptionCharge {
+  transactionId: string;
+  duplicated: boolean;
+  transaction?: TransactionItem;
+  subscription?: SubscriptionItem;
 }
 
 export interface AgentToolExecution {
@@ -431,6 +451,22 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'generate_subscription_charge',
+      description:
+        '把某个订阅的这一期记成一条支出流水:金额取订阅金额,并自动把续费日推进到下一期(同一天同一订阅不会重复记账)。只在用户明确要求「把这期订阅记上/把扣费记下来」时调用;只是问「扣多少/什么时候扣」用 list_subscriptions。可撤销(撤销会删掉流水并把续费日退回上一期)。',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: '订阅 id,来自 list_subscriptions' },
+          name: { type: 'string', description: '订阅名称,没有 id 时用它定位' }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'create_transactions',
       description: '新增一笔或多笔账单。金额始终为正数,收入/支出由 type 决定;日期缺省为今天。',
       parameters: {
@@ -598,6 +634,7 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '14. 订阅只能查:用户问“每月订阅要扣多少钱”“有哪些订阅要续费/快到期”“XX 会员多少钱”时调用 list_subscriptions。订阅费用**不在账单流水里**,不要用 summarize_transactions 或 query_transactions 去凑;没查到就直接说这个账本里没有匹配的订阅。',
   '15. 说订阅金额时按工具结果的 monthlyAmount(已按月折算)讲,并说明这是「折算到每月」的口径;不同币种各自合计,**不做汇率折算**,不要把 USD/HKD 的数字和人民币加在一起。整个账本的月成本看 monthlyByCurrency(全部未暂停订阅),带筛选的一次提问看 matchedMonthlyByCurrency;已暂停(paused)的订阅不计入月成本,但要如实说出被排除在外。订阅的修改和删除仍在订阅页完成,你不改不删。',
   '16. 只有用户明确要把某个服务「记成订阅/加到订阅管理」时才调用 create_subscription:名称和金额必填,周期、币种、扣费账户、下次扣费日有就带上,不确定就不要编。用户只是在说一笔已经花掉的钱时,那是账单,用 create_transactions —— 不要把同一件事同时记成订阅和流水。若返回「已存在同名同币种同金额的订阅」,如实说明并让用户去订阅页改金额或改名,不要换个写法硬塞第二条。',
+  '17. 用户明确要求「把这期订阅记上/把扣费记下来」时才调用 generate_subscription_charge(先用 list_subscriptions 确认是哪一个,名字对不上就先问)。返回 duplicated=true 表示今天已经记过,直接说「没有重复记账」,不要换个说法再试一次;成功时如实说出金额和推进后的续费日。这个订阅如果是「已暂停」,要顺口提醒一句用户自己暂停过。只是问「扣多少」「什么时候扣」时不要生成流水。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(
     ([intent, words]) => `${intent}:${words.join('、')}`
@@ -1642,9 +1679,12 @@ const SUBSCRIPTION_CYCLE_VALUES: readonly string[] = [
 ];
 const SUBSCRIPTION_KIND_VALUES: readonly string[] = ['digital', 'mobile', 'membership', 'other'];
 
-function subscriptionFailure(error: string): AgentToolExecution {
+function subscriptionFailure(
+  error: string,
+  candidates: Array<{ id: string; name: string }> = []
+): AgentToolExecution {
   return {
-    content: JSON.stringify({ ok: false, error, candidates: [] }),
+    content: JSON.stringify({ ok: false, error, candidates }),
     views: [],
     undo: []
   };
@@ -1804,6 +1844,156 @@ function executeCreateSubscription(
           ctx.removeSubscription(id);
           const index = ctx.subscriptions.findIndex((item) => item.id === id);
           if (index >= 0) ctx.subscriptions.splice(index, 1);
+        }
+      }
+    ]
+  };
+}
+
+/* ---------- 订阅:生成这一期的支出 ---------- */
+
+interface SubscriptionTargetResolution {
+  item?: SubscriptionItem;
+  error?: string;
+  candidates?: Array<{ id: string; name: string }>;
+}
+
+/**
+ * 用 id 或名称定位订阅。
+ *
+ * 名称先精确后包含,和账户那边一个套路:包含匹配命中多条时**不猜**,把候选摆出来让用户选
+ * ——「Netflix」「Netflix 高级会员」同时存在时猜错一次,就是多记一笔或少记一笔支出。
+ */
+function resolveSubscriptionTarget(
+  ctx: AgentToolContext,
+  args: Record<string, unknown>
+): SubscriptionTargetResolution {
+  const id = toText(args.id).trim();
+  if (id) {
+    const byId = ctx.subscriptions.find((item) => item.id === id);
+    return byId ? { item: byId } : { error: `未找到订阅 id:${id}` };
+  }
+
+  const name = toText(args.name).trim();
+  if (!name) {
+    return { error: '请提供订阅名称或 id(可先用 list_subscriptions 查)。' };
+  }
+  const needle = name.toLowerCase();
+  const exact = ctx.subscriptions.filter((item) => item.name.trim().toLowerCase() === needle);
+  if (exact.length === 1) return { item: exact[0] };
+  const pool =
+    exact.length > 1
+      ? exact
+      : ctx.subscriptions.filter((item) => item.name.toLowerCase().includes(needle));
+  if (pool.length === 1) return { item: pool[0] };
+  if (pool.length === 0) return { error: `未找到订阅:${name}` };
+  return {
+    error: `找到多个匹配订阅,请确认是哪一个:${pool.map((item) => item.name).join('、')}`,
+    candidates: pool.slice(0, 10).map((item) => ({ id: item.id, name: item.name }))
+  };
+}
+
+/**
+ * 生成订阅支出。
+ *
+ * 这个动作是**复合写**:store 里同时插入一条流水、又推进订阅的续费日。所以成功之后不能只回
+ * 「记好了」:工作副本里的两份数组都要跟着改,否则同一轮里紧接着的 summarize_transactions
+ * 会漏掉刚记的这笔、list_subscriptions 还会报上一期的日期。
+ *
+ * 重复记账由 store 兜底(同一天 + 同一账户 + 同一金额 + 带「订阅」标签 + 备注含订阅名),
+ * 命中时它返回的是**已有那笔**,这里如实说明「今天已经记过」,不假装又记了一笔。
+ */
+function executeGenerateSubscriptionCharge(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const resolved = resolveSubscriptionTarget(ctx, args);
+  if (!resolved.item) {
+    // 把候选一起带回去,模型才能问「是哪一个」,而不是自己挑一个记错账。
+    return subscriptionFailure(resolved.error || '未找到订阅。', resolved.candidates);
+  }
+
+  const target = resolved.item;
+  const before = { ...target };
+
+  let result: GeneratedSubscriptionCharge;
+  try {
+    result = ctx.generateSubscriptionCharge(target.id);
+  } catch (error) {
+    return subscriptionFailure(
+      error instanceof Error && error.message ? error.message : '生成订阅支出失败,请稍后重试。'
+    );
+  }
+
+  const viewId = toViewId('agent-subscription-charge', 0);
+
+  if (result.duplicated) {
+    return {
+      content: JSON.stringify({
+        ok: true,
+        duplicated: true,
+        transactionId: result.transactionId,
+        subscription: serializeSubscription(before, ctx),
+        message: '今天已经为这个订阅生成过支出,没有重复记账。'
+      }),
+      views: [
+        {
+          id: viewId,
+          kind: 'read',
+          label: `今天已为「${target.name}」生成过支出,未重复记账`,
+          undoable: false
+        }
+      ],
+      undo: []
+    };
+  }
+
+  const generatedTransaction = result.transaction;
+  const generatedSubscription = result.subscription;
+
+  // 同一轮内保持一致:新流水进工作副本,订阅换成推进后的那一行。
+  if (
+    generatedTransaction &&
+    !ctx.transactions.some((item) => item.id === generatedTransaction.id)
+  ) {
+    ctx.transactions.push(generatedTransaction);
+  }
+  if (generatedSubscription) {
+    const index = ctx.subscriptions.findIndex((item) => item.id === generatedSubscription.id);
+    if (index >= 0) ctx.subscriptions[index] = generatedSubscription;
+  }
+
+  const amountText = `${before.currency || 'CNY'} ${normalizeMoney(Number(before.amount || 0)).toFixed(2)}`;
+  const nextDate = generatedSubscription?.renewalDate;
+  return {
+    content: JSON.stringify({
+      ok: true,
+      duplicated: false,
+      transactionId: result.transactionId,
+      subscription: generatedSubscription
+        ? serializeSubscription(generatedSubscription, ctx)
+        : serializeSubscription(before, ctx)
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'create',
+        label: nextDate
+          ? `已生成订阅支出:${target.name} ${amountText},续费日推进到 ${nextDate}`
+          : `已生成订阅支出:${target.name} ${amountText}`,
+        undoable: true
+      }
+    ],
+    undo: [
+      {
+        id: viewId,
+        run: () => {
+          // store 删流水时会顺带把续费日退回上一期(靠 prevRenewalDate),工作副本照做。
+          ctx.removeTransaction(result.transactionId);
+          const txIndex = ctx.transactions.findIndex((item) => item.id === result.transactionId);
+          if (txIndex >= 0) ctx.transactions.splice(txIndex, 1);
+          const subIndex = ctx.subscriptions.findIndex((item) => item.id === before.id);
+          if (subIndex >= 0) ctx.subscriptions[subIndex] = { ...before };
         }
       }
     ]
@@ -2396,6 +2586,8 @@ export function executeAssistantToolCall(
       return executeListSubscriptions(args, ctx);
     case 'create_subscription':
       return executeCreateSubscription(args, ctx);
+    case 'generate_subscription_charge':
+      return executeGenerateSubscriptionCharge(args, ctx);
     case 'create_transactions':
       return executeCreate(args, ctx);
     case 'update_transaction':

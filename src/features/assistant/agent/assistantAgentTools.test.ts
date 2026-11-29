@@ -142,6 +142,44 @@ function createContext() {
       const index = subscriptions.findIndex((item) => item.id === id);
       if (index >= 0) subscriptions.splice(index, 1);
     }),
+    /*
+     * store 的复合写:插一条流水 + 推进续费日。mock 也照这个行为做——
+     * 同一天第二次调用返回 duplicated(真实 store 就是这样兜底的)。
+     */
+    generateSubscriptionCharge: vi.fn((id: string) => {
+      const target = subscriptions.find((item) => item.id === id);
+      if (!target) throw new Error('未找到订阅项目。');
+      const transactionId = `tx-charge-${id}`;
+      if (transactions.some((row) => row.id === transactionId)) {
+        return { transactionId, duplicated: true };
+      }
+      const now = new Date().toISOString();
+      const transaction: TransactionItem = {
+        id: transactionId,
+        type: 'expense',
+        categoryId: 'cat-food',
+        accountId: 'acc-card',
+        amount: target.amount,
+        date: '2026-11-30',
+        note: `订阅支出:${target.name}`,
+        tags: ['订阅', target.name],
+        source: 'manual',
+        status: 'completed',
+        updatedAt: now
+      };
+      transactions.push(transaction);
+      const advanced = {
+        ...target,
+        renewalDate: '2027-01-08',
+        prevRenewalDate: target.renewalDate,
+        lastGeneratedAt: now,
+        lastGeneratedTransactionId: transactionId,
+        updatedAt: now
+      };
+      const index = subscriptions.findIndex((item) => item.id === id);
+      subscriptions[index] = advanced;
+      return { transactionId, duplicated: false, transaction, subscription: advanced };
+    }),
     addCategory: vi.fn((name: string, options?: { parentId?: string; kind?: Category['kind'] }) => {
       const existing = categories.find(
         (item) => item.name === name && (item.parentId || '') === (options?.parentId || '')
@@ -1080,5 +1118,96 @@ describe('助手新建订阅', () => {
     expect(payload.ok).toBe(false);
     expect(payload.error).toContain('list_accounts');
     expect(ctx.subscriptions).toHaveLength(5);
+  });
+});
+
+/*
+ * 生成订阅支出(generate_subscription_charge)。
+ *
+ * 这是助手第一个**复合写**:store 里同时插流水、推进订阅续费日。所以除了「记上了」,
+ * 还钉住「同一轮里后面的查询和汇总看得到」「撤销能把两件事都退回去」。
+ */
+describe('助手生成订阅支出', () => {
+  function generate(args: Record<string, unknown>) {
+    const { ctx } = createContext();
+    const result = executeAssistantToolCall(createCall('generate_subscription_charge', args), ctx);
+    return { ctx, result, payload: JSON.parse(result.content) };
+  }
+
+  it('工具与提示词都暴露了生成订阅支出', () => {
+    expect(ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name)).toContain(
+      'generate_subscription_charge'
+    );
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('generate_subscription_charge');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('duplicated');
+  });
+
+  it('按名称定位:记出一笔支出并推进续费日,同一轮里两处都看得到', () => {
+    const { ctx, result, payload } = generate({ name: 'Netflix 高级会员' });
+
+    expect(payload.ok).toBe(true);
+    expect(payload.duplicated).toBe(false);
+    expect(payload.subscription).toMatchObject({ renewalDate: '2027-01-08', monthlyAmount: 68 });
+    expect(result.views[0]).toMatchObject({ kind: 'create', undoable: true });
+
+    // 同一轮里再查订阅:要看到推进后的续费日,而不是本轮开头的工作副本
+    const listed = JSON.parse(
+      executeAssistantToolCall(createCall('list_subscriptions', {}), ctx).content
+    );
+    expect(
+      listed.subscriptions.find((item: { id: string }) => item.id === 'sub-netflix').renewalDate
+    ).toBe('2027-01-08');
+
+    // 同一轮里再汇总:新记的 68 必须算进来(夹具原有 28 支出)
+    const summary = JSON.parse(
+      executeAssistantToolCall(createCall('summarize_transactions', {}), ctx).content
+    );
+    expect(summary.expenseTotal).toBe(96);
+  });
+
+  it('撤销把流水删掉、续费日退回上一期', () => {
+    const { ctx, result } = generate({ name: 'Netflix 高级会员' });
+
+    result.undo[0].run();
+
+    expect(ctx.removeTransaction).toHaveBeenCalledWith('tx-charge-sub-netflix');
+    expect(ctx.transactions.some((item) => item.id === 'tx-charge-sub-netflix')).toBe(false);
+    expect(ctx.subscriptions.find((item) => item.id === 'sub-netflix')?.renewalDate).toBe(
+      '2026-12-08'
+    );
+  });
+
+  it('同一天第二次不重复记账,并说明那笔已经存在', () => {
+    const { ctx } = createContext();
+    const args = { name: 'Netflix 高级会员' };
+    executeAssistantToolCall(createCall('generate_subscription_charge', args), ctx);
+    const second = executeAssistantToolCall(createCall('generate_subscription_charge', args), ctx);
+
+    const payload = JSON.parse(second.content);
+    expect(payload.ok).toBe(true);
+    expect(payload.duplicated).toBe(true);
+    expect(payload.message).toContain('没有重复记账');
+    // 没有新写一笔,所以没有可撤销的东西
+    expect(second.undo).toEqual([]);
+    expect(ctx.transactions.filter((item) => item.id === 'tx-charge-sub-netflix')).toHaveLength(1);
+  });
+
+  it('找不到或找到多条时先失败,不猜着记', () => {
+    const missing = generate({ name: '不存在的订阅' });
+    expect(missing.payload.ok).toBe(false);
+    expect(missing.payload.error).toContain('未找到订阅');
+    expect(missing.ctx.transactions).toHaveLength(1);
+
+    // 「会员」同时命中 Netflix 高级会员 与 WPS 会员,不许猜
+    const ambiguous = generate({ name: '会员' });
+    expect(ambiguous.payload.ok).toBe(false);
+    expect(ambiguous.payload.error).toContain('多个匹配订阅');
+    expect(ambiguous.payload.candidates.length).toBeGreaterThan(1);
+  });
+
+  it('没给名称也没给 id 时说清先查哪一步', () => {
+    const { payload } = generate({});
+    expect(payload.ok).toBe(false);
+    expect(payload.error).toContain('list_subscriptions');
   });
 });

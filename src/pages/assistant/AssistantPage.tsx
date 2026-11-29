@@ -901,6 +901,7 @@ export function AssistantPage() {
   const restoreTransaction = useFinanceStore((s) => s.restoreTransaction);
   const addSubscription = useFinanceStore((s) => s.addSubscription);
   const removeSubscription = useFinanceStore((s) => s.removeSubscription);
+  const generateSubscriptionTransaction = useFinanceStore((s) => s.generateSubscriptionTransaction);
   const addDebt = useAppPreferences((s) => s.addDebt);
 
   const wb = useAssistantWorkbench({
@@ -916,6 +917,20 @@ export function AssistantPage() {
     subscriptions,
     addSubscription,
     removeSubscription,
+    /*
+     * 生成订阅支出是复合写(插入流水 + 推进续费日),store 只回 transactionId。
+     * 动作跑完再读一次 store,把这两行一起交给工具 —— 同一轮对话里后面那句
+     * 「本月花了多少」才不会漏掉刚记的这笔。
+     */
+    generateSubscriptionCharge: (id: string) => {
+      const result = generateSubscriptionTransaction(id);
+      const state = useFinanceStore.getState();
+      return {
+        ...result,
+        transaction: state.transactions.find((item) => item.id === result.transactionId),
+        subscription: state.subscriptions.find((item) => item.id === id)
+      };
+    },
     addCategory,
     updateCategory,
     removeCategory,
