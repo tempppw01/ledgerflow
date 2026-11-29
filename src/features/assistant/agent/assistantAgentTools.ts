@@ -12,6 +12,18 @@ import {
   SUBSCRIPTION_STATUS_LABELS,
   resolveSubscriptionStatus
 } from '../../subscriptions/model/subscriptionStatus';
+import type { BudgetRecommendation } from '../../smart-budget/model/budgetPlanner';
+import { syncRecommendationWithExpenseCategories } from '../../smart-budget/model/budgetPlan';
+import {
+  buildBudgetTrackingRows,
+  formatMonthKey,
+  parseDateInput
+} from '../../smart-budget/model/budgetInsights';
+import { buildBudgetOverview } from '../../smart-budget/model/budgetOverview';
+import {
+  calculateBudgetPacing,
+  type BudgetPacingStatus
+} from '../../smart-budget/model/budgetPacing';
 import type {
   AccountUpdatePayload,
   AddTransactionAction,
@@ -62,6 +74,14 @@ export interface AgentToolContext {
    * 失败时抛错(账户被删、订阅不存在),由工具转成给模型看的 error。
    */
   generateSubscriptionCharge: (id: string) => GeneratedSubscriptionCharge;
+  /**
+   * 已确认的预算方案;用户没做过预算设置时是 null。
+   *
+   * 预算数**必须来自这里**,不能让模型拿「收入 × 某个比例」自己算:智能预算页的
+   * 「本月预算 / 已经用掉」是这套方案 + 账本分类算出来的,助手另算一套,
+   * 同一屏就会出现两个预算数。
+   */
+  budgetRecommendation: BudgetRecommendation | null;
   addCategory: (name: string, options?: { kind?: Category['kind']; parentId?: string }) => string;
   updateCategory: (id: string, payload: Partial<Omit<Category, 'id'>>) => void;
   removeCategory: (id: string) => void;
@@ -390,6 +410,21 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'get_budget_status',
+      description:
+        '查询智能预算里「已确认方案」的执行情况:本月预算、已经用掉、还能花、各分类用量,以及按当前节奏推算的月底结果。回答「这个月预算还够吗」「哪个分类超了」时用它 —— 预算数只能来自这里,不要拿收入或历史支出自己推算。只读。',
+      parameters: {
+        type: 'object',
+        properties: {
+          month: { type: 'string', description: '月份 YYYY-MM,缺省为当前月' }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'list_subscriptions',
       description:
         '查询订阅服务:名称、金额、计费周期、下次续费/到期日、状态,以及按月折算后的月成本合计(按币种分组)。回答“我每月订阅要扣多少钱”“有哪些订阅快到期了”“XX 会员多少钱”这类问题时用它 —— 订阅数据不在账单流水里,不要用 summarize_transactions 猜。只读,不会改动订阅。',
@@ -683,6 +718,7 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '16. 只有用户明确要把某个服务「记成订阅/加到订阅管理」时才调用 create_subscription:名称和金额必填,周期、币种、扣费账户、下次扣费日有就带上,不确定就不要编。用户只是在说一笔已经花掉的钱时,那是账单,用 create_transactions —— 不要把同一件事同时记成订阅和流水。若返回「已存在同名同币种同金额的订阅」,如实说明并让用户去订阅页改金额或改名,不要换个写法硬塞第二条。',
   '17. 用户明确要求「把这期订阅记上/把扣费记下来」时才调用 generate_subscription_charge(先用 list_subscriptions 确认是哪一个,名字对不上就先问)。返回 duplicated=true 表示今天已经记过,直接说「没有重复记账」,不要换个说法再试一次;成功时如实说出金额和推进后的续费日。这个订阅如果是「已暂停」,要顺口提醒一句用户自己暂停过。只是问「扣多少」「什么时候扣」时不要生成流水。',
   '18. 用户要改订阅时才调用 update_subscription,并且只传他要改的那几项 —— 没说的字段会保持原样,不要顺手补齐。暂停/恢复用 status(active/paused);「已到期」「即将到期」是按日期算出来的,不能手写。改完要说清改了什么(例如「Netflix 从 68 改成 78,折合每月不变仍是 78」),不要只说改好了。',
+  '19. 预算只有一个来源:用户问「这个月预算还够吗」「哪个分类超了」「还能花多少」时调用 get_budget_status。如果它返回「还没有确认过预算方案」,就照原话让用户去「智能预算」页设置,**不要**用收入或历史支出替他编一个预算。报数时用工具给的 totalBudget、totalSpent、remainingAmount 和 pacing.statusLabel,不要换口径(比如把「花得比计划快」说成「超支风险高」)。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(
     ([intent, words]) => `${intent}:${words.join('、')}`
@@ -2259,6 +2295,125 @@ function executeGenerateSubscriptionCharge(
   };
 }
 
+/* ---------- 预算:智能预算里已确认方案的执行情况(只读) ---------- */
+
+/** 与智能预算页「按当前节奏」那几句同义:模型照着说,不要自己发明「超支风险高」这类口径。 */
+const BUDGET_PACING_LABELS: Record<BudgetPacingStatus, string> = {
+  safe: '节奏正常',
+  warning: '花得比计划快',
+  over: '预计超支'
+};
+
+/**
+ * 预算执行情况。
+ *
+ * 数字**全部复用智能预算页的那条链**:同步分类 → 逐分类跟踪行 → 总览 → 节奏推算。
+ * 自己再写一遍口径的后果很具体:页面说「本月预算 ¥6,000、已用 72%」,助手说
+ * 「你还有 4,500 可以花」—— 用户没法判断该信哪个。
+ *
+ * 没做过预算设置就**如实说做不了**,不要拿收入×比例编一个预算出来。
+ */
+function executeGetBudgetStatus(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const rawMonth = toText(args.month).trim();
+  if (rawMonth && !/^\d{4}-\d{2}$/.test(rawMonth)) {
+    return subscriptionFailure(`月份请用 YYYY-MM 格式,收到的是:${rawMonth}`);
+  }
+  const monthKey = rawMonth || formatMonthKey(new Date());
+
+  if (!ctx.budgetRecommendation) {
+    return subscriptionFailure(
+      '这个账本还没有确认过预算方案,我报不出预算数。请先在「智能预算」页完成一次预算设置。'
+    );
+  }
+
+  const recommendation = syncRecommendationWithExpenseCategories(
+    ctx.budgetRecommendation,
+    ctx.categories
+  );
+  const rows = buildBudgetTrackingRows({
+    recommendation,
+    transactions: ctx.transactions,
+    categories: ctx.categories,
+    monthKey
+  });
+  if (rows.length === 0) {
+    return subscriptionFailure(
+      `预算方案里在 ${monthKey} 没有可跟踪的分类,先确认预算分类与账本分类是否对得上。`
+    );
+  }
+
+  // 与页面同一条筛选:先排掉不计入余额的行,再按本地月份取当月。
+  const monthTransactions = filterCountableTransactions(ctx.transactions).filter((item) => {
+    const date = parseDateInput(item.date);
+    return !Number.isNaN(date.getTime()) && formatMonthKey(date) === monthKey;
+  });
+  const monthSummary = summarizeTransactions(monthTransactions);
+
+  const overview = buildBudgetOverview({
+    rows,
+    monthIncome: monthSummary.incomeTotal,
+    monthExpense: monthSummary.expenseTotal
+  });
+  const pacing = calculateBudgetPacing({
+    monthKey,
+    totalBudget: overview.totalBudget,
+    totalSpent: overview.totalSpent
+  });
+
+  const viewId = toViewId('agent-budget-status', 0);
+  return {
+    content: JSON.stringify({
+      ok: true,
+      monthKey,
+      totalBudget: normalizeMoney(overview.totalBudget),
+      totalSpent: normalizeMoney(overview.totalSpent),
+      remainingAmount: normalizeMoney(overview.remainingAmount),
+      executionPercent: Number((overview.executionRate * 100).toFixed(1)),
+      overspentCount: overview.overspentCount,
+      safeCount: overview.safeCount,
+      monthIncome: normalizeMoney(overview.monthIncome),
+      monthExpense: normalizeMoney(overview.monthExpense),
+      pacing: pacing
+        ? {
+            status: pacing.status,
+            statusLabel: BUDGET_PACING_LABELS[pacing.status],
+            isCurrentMonth: pacing.isCurrentMonth,
+            isFutureMonth: pacing.isFutureMonth,
+            daysRemaining: pacing.daysRemaining,
+            dailyAllowance: normalizeMoney(pacing.dailyAllowance),
+            projectedSpent: normalizeMoney(pacing.projectedSpent),
+            projectedOverspend: normalizeMoney(pacing.projectedOverspend)
+          }
+        : null,
+      categories: [...rows]
+        .sort((a, b) => b.ratio - a.ratio)
+        .slice(0, 10)
+        .map((row) => ({
+          category: row.category,
+          budgetAmount: normalizeMoney(row.budgetAmount),
+          spentAmount: normalizeMoney(row.spentAmount),
+          remainingAmount: normalizeMoney(row.budgetAmount - row.spentAmount),
+          usedPercent: Number((row.ratio * 100).toFixed(1)),
+          overspent: row.isOverspent
+        }))
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'read',
+        label: `${monthKey} 预算 ¥${normalizeMoney(overview.totalBudget).toFixed(2)},已用 ¥${normalizeMoney(
+          overview.totalSpent
+        ).toFixed(2)}${pacing ? `(${BUDGET_PACING_LABELS[pacing.status]})` : ''}`,
+        undoable: false
+      }
+    ],
+    undo: []
+  };
+}
+
 /* ---------- 分类:定位、影响面、增删改与找回 ---------- */
 
 interface CategoryTargetResolution {
@@ -2849,6 +3004,8 @@ export function executeAssistantToolCall(
       return executeGenerateSubscriptionCharge(args, ctx);
     case 'update_subscription':
       return executeUpdateSubscription(args, ctx);
+    case 'get_budget_status':
+      return executeGetBudgetStatus(args, ctx);
     case 'create_transactions':
       return executeCreate(args, ctx);
     case 'update_transaction':

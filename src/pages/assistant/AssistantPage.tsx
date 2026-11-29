@@ -35,6 +35,7 @@ import { useGlobalMemoryStore } from '../../shared/store/useGlobalMemoryStore';
 import { sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import { extractGlobalMemoriesFromConversation } from '../../features/assistant/memory/extractGlobalMemories';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
+import { useSmartBudgetStore } from '../../shared/store/useSmartBudgetStore';
 import { useAppPreferences } from '../../shared/store/useAppPreferences';
 import {
   filterCountableTransactions,
@@ -903,6 +904,11 @@ export function AssistantPage() {
   const removeSubscription = useFinanceStore((s) => s.removeSubscription);
   const updateSubscription = useFinanceStore((s) => s.updateSubscription);
   const generateSubscriptionTransaction = useFinanceStore((s) => s.generateSubscriptionTransaction);
+  /*
+   * 预算数只认智能预算里已确认的方案:助手不拿收入或历史支出自己推算,
+   * 否则同一屏会出现两个预算数(页面一套、助手一套)。
+   */
+  const budgetRecommendation = useSmartBudgetStore((s) => s.confirmedPlan?.recommendation ?? null);
   const addDebt = useAppPreferences((s) => s.addDebt);
 
   const wb = useAssistantWorkbench({
@@ -916,6 +922,7 @@ export function AssistantPage() {
     transactions,
     trashedTransactions,
     subscriptions,
+    budgetRecommendation,
     addSubscription,
     removeSubscription,
     updateSubscription,

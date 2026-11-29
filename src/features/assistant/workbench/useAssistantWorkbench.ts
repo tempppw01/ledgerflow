@@ -37,6 +37,7 @@ import type { Account } from '../../../entities/account/types';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
 import type { SubscriptionItem } from '../../../entities/subscription/types';
+import type { BudgetRecommendation } from '../../smart-budget/model/budgetPlanner';
 import { useDebugLogStore } from '../../../shared/store/useDebugLogStore';
 import { useAiSettings } from '../../../shared/store/useAiSettings';
 import type {
@@ -134,6 +135,8 @@ interface UseAssistantWorkbenchInput {
   ) => void;
   /** 生成订阅这一期的支出(同时推进续费日);返回新流水与推进后的订阅,供同一轮内保持一致。 */
   generateSubscriptionCharge?: (id: string) => GeneratedSubscriptionCharge;
+  /** 智能预算里已确认的方案(没设置过就是 null):预算数只能从这里取,助手不自己推算。 */
+  budgetRecommendation?: BudgetRecommendation | null;
   addCategory: (name: string, options?: { kind?: Category['kind']; parentId?: string }) => string;
   updateCategory?: (id: string, payload: Partial<Omit<Category, 'id'>>) => void;
   removeCategory?: (id: string) => void;
@@ -647,6 +650,8 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
       (() => {
         throw new Error('订阅生成支出能力尚未连接,请刷新页面后重试。');
       }),
+    // 缺省为 null:没做过预算设置是正常状态,工具会如实说「报不出预算数」。
+    budgetRecommendation: input.budgetRecommendation ?? null,
     addCategory: input.addCategory,
     updateCategory:
       input.updateCategory ||

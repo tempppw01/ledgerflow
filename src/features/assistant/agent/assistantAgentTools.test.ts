@@ -126,6 +126,22 @@ function createContext() {
     transactions: [...transactions],
     trashedTransactions: [...trashed],
     subscriptions: [...subscriptions],
+    /*
+     * 已确认的预算方案:分类名要与账本分类对得上(餐饮),否则跟踪行会是空的。
+     * 预算合计 3400,当月只有那笔 28 元的午餐 —— 数字小但够验口径。
+     */
+    budgetRecommendation: {
+      monthlyIncome: 12000,
+      monthlyFixedExpense: 4000,
+      disposableIncome: 8000,
+      savingsAmount: 2000,
+      flexibleBudget: 6000,
+      categoryBudgets: [
+        { category: '餐饮', amount: 1800, ratio: 0.15 },
+        { category: '交通', amount: 600, ratio: 0.05 },
+        { category: '购物', amount: 1000, ratio: 0.0833 }
+      ]
+    },
     // 新建订阅的 mock:store 只回 id,行由工具自己组装(与真实 store 的契约一致)
     addSubscription: vi.fn((payload) => {
       const id = `sub-new-${subscriptions.length + 1}`;
@@ -1368,5 +1384,84 @@ describe('助手修改订阅', () => {
     const { payload } = update({ id: 'sub-cloud', account: '不存在的卡' });
     expect(payload.ok).toBe(false);
     expect(payload.error).toContain('list_accounts');
+  });
+});
+
+/*
+ * 预算执行情况(get_budget_status)。
+ *
+ * 预算是最容易被「聪明的助手」编出来的东西:用户问「我还能花多少」,模型完全可以
+ * 拿收入乘个比例就给个数。所以这里钉的是「数只能来自已确认的方案」——
+ * 没设置就如实说做不了。
+ */
+describe('助手查预算', () => {
+  function budget(args: Record<string, unknown> = {}) {
+    const { ctx } = createContext();
+    const result = executeAssistantToolCall(createCall('get_budget_status', args), ctx);
+    return { ctx, result, payload: JSON.parse(result.content) };
+  }
+
+  it('工具与提示词都暴露了预算查询,并禁止自己推算', () => {
+    expect(ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name)).toContain('get_budget_status');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('get_budget_status');
+    // 必须出现「智能预算」这个唯一来源,否则模型会拿收入自己乘
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('智能预算');
+  });
+
+  it('按已确认方案报数:预算、已用、还能花、分类用量', () => {
+    const { result, payload } = budget({ month: '2026-11' });
+
+    expect(payload.ok).toBe(true);
+    expect(payload.monthKey).toBe('2026-11');
+    /*
+     * 总预算等于方案里的 flexibleBudget(6000),不是夹具那三个分类的 3400:
+     * 与页面一样先跑 syncRecommendationWithExpenseCategories —— 它把同一笔总预算
+     * 按**账本现有分类**重新分配(所以上面那三个分类名只是摆设,金额会被重算)。
+     * 这里钉的正是「数来自方案」:不管怎么分配,总额还是方案那一笔。
+     */
+    expect(payload.totalBudget).toBe(6000);
+    expect(
+      payload.categories.reduce(
+        (sum: number, row: { budgetAmount: number }) => sum + row.budgetAmount,
+        0
+      )
+    ).toBe(6000);
+    expect(payload.totalSpent).toBe(28);
+    expect(payload.remainingAmount).toBe(5972);
+    expect(payload.executionPercent).toBe(0.5);
+    expect(payload.overspentCount).toBe(0);
+    expect(payload.categories[0]).toMatchObject({
+      category: '餐饮',
+      spentAmount: 28,
+      overspent: false
+    });
+    expect(result.views[0]).toMatchObject({ kind: 'read', undoable: false });
+  });
+
+  it('没做过预算设置就如实说做不了,不自己编一个预算', () => {
+    const { ctx } = createContext();
+    ctx.budgetRecommendation = null;
+
+    const payload = JSON.parse(
+      executeAssistantToolCall(createCall('get_budget_status', {}), ctx).content
+    );
+
+    expect(payload.ok).toBe(false);
+    expect(payload.error).toContain('智能预算');
+  });
+
+  it('未来的月份标出来,不当成已经走完的月份', () => {
+    const { payload } = budget({ month: '2099-12' });
+
+    expect(payload.ok).toBe(true);
+    expect(payload.totalSpent).toBe(0);
+    expect(payload.pacing).toMatchObject({ isFutureMonth: true, daysRemaining: 31 });
+  });
+
+  it('月份格式不对时先失败,而不是猜成这个月', () => {
+    const { payload } = budget({ month: '2026/11' });
+
+    expect(payload.ok).toBe(false);
+    expect(payload.error).toContain('YYYY-MM');
   });
 });
