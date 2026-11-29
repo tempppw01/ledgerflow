@@ -12342,10 +12342,31 @@ body.categories-accounts-resizing {
 @media (max-width: 640px) {
   .sql-sync-notice {
     right: 10px;
-    bottom: 76px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
     left: 10px;
     max-width: none;
     align-items: flex-start;
+  }
+
+  /* 演示横幅有两个操作按钮,窄屏时保持内容易读,动作各占一行便于触达。 */
+  .demo-mode-notice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+
+  .demo-mode-notice > span:not(.sql-sync-notice-dot) {
+    grid-column: 2;
+  }
+
+  .demo-mode-notice button {
+    grid-column: 2;
+    width: 100%;
+    min-height: 40px;
+    justify-self: stretch;
+    font-size: 12px;
   }
 }
 
