@@ -244,6 +244,110 @@ function mockAiSettings() {
 }
 
 describe('useAssistantWorkbench Agent 工具', () => {
+  it('同批工具调用不能伪造用户确认,后续用户回合确认后才删除账户', async () => {
+    mockAiSettings();
+    const removeAccount = vi.fn();
+    const { fetchMock, state } = mockAgentChatFetch([
+      createSseResponse([
+        sse({
+          choices: [
+            {
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: 'call_delete_account',
+                    type: 'function',
+                    function: {
+                      name: 'delete_account',
+                      arguments: JSON.stringify({ name: '现金' })
+                    }
+                  },
+                  {
+                    index: 1,
+                    id: 'call_delete_transaction',
+                    type: 'function',
+                    function: {
+                      name: 'delete_transaction',
+                      arguments: JSON.stringify({ id: 'tx-existing' })
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }),
+        '',
+        'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}',
+        '',
+        'data: [DONE]',
+        ''
+      ]),
+      createSseResponse([
+        sseToolCallChunk('call_confirmed_delete', 'delete_account', {
+          name: '现金',
+          confirmLinkedTransactions: true
+        }),
+        '',
+        'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}',
+        '',
+        'data: [DONE]',
+        ''
+      ]),
+      createSseResponse([
+        'data: {"choices":[{"delta":{"content":"已删除现金账户,关联流水仍保留。"}}]}',
+        '',
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}',
+        '',
+        'data: [DONE]',
+        ''
+      ])
+    ]);
+
+    const { result } = renderHook(() =>
+      useAssistantWorkbench({
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'test-key',
+        model: 'test-model',
+        categories,
+        accounts,
+        transactions: [existingTransaction],
+        addCategory: vi.fn(),
+        addAccount: vi.fn(),
+        removeAccount,
+        addTransaction: vi.fn() as unknown as AddTransactionAction,
+        updateTransaction: vi.fn(),
+        removeTransaction: vi.fn(),
+        restoreTransaction: vi.fn()
+      })
+    );
+
+    await act(async () => {
+      await result.current.handleRecognizeWithPrompt(
+        '删除现金账户',
+        { imageDataUrls: [], pdfDataUrls: [] },
+        { task: 'chat', agent: true }
+      );
+    });
+
+    expect(state.chatCalls).toBe(1);
+    expect(removeAccount).not.toHaveBeenCalled();
+    expect(result.current.rawContent).toContain('仍有 1 笔关联流水');
+
+    await act(async () => {
+      await result.current.handleRecognizeWithPrompt(
+        '确认删除现金账户',
+        { imageDataUrls: [], pdfDataUrls: [] },
+        { task: 'chat', agent: true }
+      );
+    });
+
+    expect(state.chatCalls).toBe(3);
+    expect(removeAccount).toHaveBeenCalledWith('acc-cash');
+    expect(result.current.rawContent).toContain('已删除现金账户');
+    fetchMock.mockRestore();
+  });
+
   it('模型调用 create_transactions 时落账并支持撤销', async () => {
     mockAiSettings();
     const addTransaction = vi.fn(() => 'tx-agent-1');

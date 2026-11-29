@@ -853,22 +853,56 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
       });
 
       const roundViews: AgentActionView[] = [];
-      calls.forEach((call) => {
+      let confirmationRequired = false;
+      for (const call of calls) {
+        // 模型在同一响应中不能把工具自己的“需要确认”回执当作用户授权。
+        // 在得到真实账本影响后立即终止本轮，待用户下一条消息确认后再继续。
+        if (confirmationRequired) {
+          messages.push({
+            role: 'tool',
+            text: JSON.stringify({
+              ok: false,
+              error: '本轮已发现需要用户明确确认的影响；请先告知用户，本次后续工具调用未执行。'
+            }),
+            toolCallId: call.id
+          });
+          addLog({
+            action: 'assistant.agent',
+            status: 'info',
+            message: `工具 ${call.name} 因等待用户确认而未执行`
+          });
+          continue;
+        }
+
         const execution = options.executeTool(call);
         execution.undo.forEach((entry) => agentUndoRef.current.set(entry.id, entry.run));
         roundViews.push(...execution.views);
         messages.push({ role: 'tool', text: execution.content, toolCallId: call.id });
+        try {
+          const toolResult = JSON.parse(execution.content) as {
+            requiresConfirmation?: unknown;
+            error?: unknown;
+          };
+          confirmationRequired = toolResult.requiresConfirmation === true;
+          if (confirmationRequired && typeof toolResult.error === 'string') {
+            content = toolResult.error;
+            setRawContent(content);
+          }
+        } catch {
+          confirmationRequired = false;
+        }
         addLog({
           action: 'assistant.agent',
           status: 'success',
           message: `工具 ${call.name} 执行完成`
         });
-      });
+      }
 
       if (roundViews.length > 0) {
         lastActionSummary = roundViews.map((view) => view.label).join(';');
         setAgentActions((prev) => [...prev, ...roundViews]);
       }
+      if (confirmationRequired) break;
     }
 
     if (!content.trim()) {
