@@ -100,6 +100,16 @@ describe('creditAgentTools 工具定义', () => {
     // 识别/分析类请求不应自动写库,保持“保存前确认”的体验。
     expect(CREDIT_AGENT_INSTRUCTIONS).toContain('不要调用任何写入工具');
   });
+
+  it('工具清单与指令一一对应:都点过名,也不提不存在的工具', () => {
+    const names = CREDIT_AGENT_TOOLS.map((tool) => tool.function.name);
+    // 少点名一个,模型就可能只在一半情况下想起来用它(记账助手那边 update_transaction
+    // 就这么被漏掉过)
+    expect(names.filter((name) => !CREDIT_AGENT_INSTRUCTIONS.includes(name))).toEqual([]);
+    // 反过来:指令里提到的工具名必须真实存在,否则模型会去调一个不存在的函数
+    const mentioned = new Set(CREDIT_AGENT_INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []);
+    expect([...mentioned].filter((name) => !names.includes(name))).toEqual([]);
+  });
 });
 
 describe('creditAgentTools 读取类工具', () => {

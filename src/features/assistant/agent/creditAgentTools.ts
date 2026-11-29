@@ -79,7 +79,7 @@ export const CREDIT_AGENT_TOOLS: ChatToolDefinition[] = [
         },
         additionalProperties: false
       }
-    },
+    }
   },
   {
     type: 'function',
@@ -110,7 +110,7 @@ export const CREDIT_AGENT_TOOLS: ChatToolDefinition[] = [
         },
         additionalProperties: false
       }
-    },
+    }
   },
   {
     type: 'function',
@@ -348,8 +348,11 @@ export const CREDIT_AGENT_INSTRUCTIONS = [
   '9. 同一轮拿到明确 id 后直接复用,不要为每个后续动作重复查询同一负债。',
   '10. 始终使用简体中文回答;工具执行完成后用一两句说明实际结果(草稿缺什么、负债、余额、金额、时间),不要输出 JSON,禁止只回复“马上处理”等预告性空话。',
   '11. 只做台账操作与解释,不替用户转账、不承诺减免利息或收益;涉及投资、记账的深度分析交给对应模式。',
+  '12. 已有草稿用 query_credit_drafts 查,不要凭记忆,修改已有负债用 update_debt,删除负债用 delete_debt,这两个动作都要先 query_debts 拿到明确 id,删除仍按规则 8 先确认,不要的草稿用 delete_credit_draft。',
   '【常见用户词汇】',
-  ...Object.entries(CREDIT_COMMAND_VOCABULARY).map(([intent, words]) => `${intent}:${words.join('、')}`)
+  ...Object.entries(CREDIT_COMMAND_VOCABULARY).map(
+    ([intent, words]) => `${intent}:${words.join('、')}`
+  )
 ].join('\n');
 
 function parseArgs(raw: string): Record<string, unknown> {
@@ -645,7 +648,10 @@ function executeQueryCreditDrafts(
         kind: 'read',
         label: matched.length
           ? `已读取 ${matched.length} 条信贷草稿:${matched
-              .map((draft) => `${draft.name || '待确认草稿'}(缺${draft.pendingFields.join('、') || '无'})`)
+              .map(
+                (draft) =>
+                  `${draft.name || '待确认草稿'}(缺${draft.pendingFields.join('、') || '无'})`
+              )
               .join(';')}`
           : '查询信贷草稿:当前没有匹配项',
         undoable: false
@@ -1323,7 +1329,8 @@ function executeDeleteRepaymentRecord(
 
   const previousDebt = ctx.debts.find((debt) => debt.id === previous.debtId);
   const previousDebtSnapshot = previousDebt ? { ...previousDebt } : null;
-  const periodDelta = previousDebt && repaymentAdvancesPeriod(previous.amount, previousDebt) ? -1 : 0;
+  const periodDelta =
+    previousDebt && repaymentAdvancesPeriod(previous.amount, previousDebt) ? -1 : 0;
   const periodPatch = previousDebt ? applyPeriodDelta(previousDebt, periodDelta) : null;
   const nextDebt = previousDebt
     ? {

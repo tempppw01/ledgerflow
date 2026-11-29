@@ -6,6 +6,7 @@ import type {
 } from '../../../entities/investment/types';
 import {
   executeInvestmentToolCall,
+  INVESTMENT_AGENT_INSTRUCTIONS,
   INVESTMENT_AGENT_TOOLS,
   type InvestmentAgentContext
 } from './investmentAgentTools';
@@ -92,6 +93,13 @@ describe('investment agent tools', () => {
       'update_watch_holding_shares',
       'update_investment_goal_progress'
     ]);
+  });
+
+  it('工具清单与指令一一对应:都点过名,也不提不存在的工具', () => {
+    const names = INVESTMENT_AGENT_TOOLS.map((tool) => tool.function.name);
+    expect(names.filter((name) => !INVESTMENT_AGENT_INSTRUCTIONS.includes(name))).toEqual([]);
+    const mentioned = new Set(INVESTMENT_AGENT_INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []);
+    expect([...mentioned].filter((name) => !names.includes(name))).toEqual([]);
   });
 
   it('returns portfolio totals, positions and goal gaps', () => {

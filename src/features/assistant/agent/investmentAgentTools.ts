@@ -102,8 +102,8 @@ export const INVESTMENT_AGENT_TOOLS: ChatToolDefinition[] = [
 export const INVESTMENT_AGENT_INSTRUCTIONS = [
   '你可以使用投资工具核对和更新用户自己的投资数据。',
   '规则:',
-  '1. 回答持仓比例、盈亏、目标缺口或某只自选基金前,先调用工具读取真实数据,不要凭上下文猜测金额。',
-  '2. 用户要求记录持有份额或目标已存金额时,先确认唯一目标,再调用更新工具;匹配到多个候选时先让用户选择。',
+  '1. 回答持仓比例、盈亏、目标缺口前先调用 get_portfolio_snapshot,查某只自选基金先调用 query_investment_watchlist,不要凭上下文猜测金额。',
+  '2. 用户要求记录持有份额时调用 update_watch_holding_shares,记录目标已存金额时调用 update_investment_goal_progress,先确认唯一目标,匹配到多个候选时先让用户选择。',
   '3. 工具执行后,用自然语言说明更新了什么,不要输出原始 JSON。',
   '4. 工具只能修改自选持有份额和目标已存金额,不能替用户交易、转账或承诺收益。'
 ].join('\n');
