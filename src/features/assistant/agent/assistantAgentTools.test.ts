@@ -39,17 +39,42 @@ function createContext() {
     }
   ];
   const trashed: TransactionItem[] = [];
+  const trashedCategories: Category[] = [];
 
   const ctx: AgentToolContext = {
     // 工作副本:与 store 数组分离,由工具执行时同步更新。
     categories: [...categories],
+    trashedCategories: [...trashedCategories],
     accounts: [...accounts],
     trashedAccounts: [...trashedAccounts],
     transactions: [...transactions],
-    addCategory: vi.fn((name: string) => {
+    trashedTransactions: [...trashed],
+    addCategory: vi.fn((name: string, options?: { parentId?: string; kind?: Category['kind'] }) => {
+      const existing = categories.find(
+        (item) => item.name === name && (item.parentId || '') === (options?.parentId || '')
+      );
+      if (existing) return existing.id;
       const id = `cat-${categories.length + 1}`;
-      categories.push({ id, name });
+      categories.push({ id, name, parentId: options?.parentId, kind: options?.kind });
       return id;
+    }),
+    updateCategory: vi.fn((id, payload) => {
+      const index = categories.findIndex((item) => item.id === id);
+      if (index >= 0) categories[index] = { ...categories[index], ...payload };
+    }),
+    removeCategory: vi.fn((id) => {
+      const index = categories.findIndex((item) => item.id === id);
+      if (index >= 0) {
+        const [removed] = categories.splice(index, 1);
+        trashedCategories.push({ ...removed, trashedAt: new Date().toISOString() });
+      }
+    }),
+    restoreCategory: vi.fn((id) => {
+      const index = trashedCategories.findIndex((item) => item.id === id);
+      if (index >= 0) {
+        const [restored] = trashedCategories.splice(index, 1);
+        categories.push({ ...restored, trashedAt: undefined });
+      }
     }),
     addAccount: vi.fn((name: string, type?: Account['type']) => {
       const id = `acc-${accounts.length + 1}`;
@@ -93,11 +118,21 @@ function createContext() {
     }),
     restoreTransaction: vi.fn((id) => {
       const index = trashed.findIndex((item) => item.id === id);
-      if (index >= 0) transactions.push(...trashed.splice(index, 1));
+      if (index < 0) return { restoredCount: 0, uncategorizedCount: 0 };
+      transactions.push(...trashed.splice(index, 1));
+      return { restoredCount: 1, uncategorizedCount: 0 };
     })
   };
 
-  return { ctx, categories, accounts, trashedAccounts, transactions, trashed };
+  return {
+    ctx,
+    categories,
+    accounts,
+    trashedAccounts,
+    transactions,
+    trashed,
+    trashedCategories
+  };
 }
 
 describe('assistantAgentTools', () => {
@@ -112,11 +147,16 @@ describe('assistantAgentTools', () => {
         'delete_account',
         'restore_account',
         'list_categories',
+        'create_category',
+        'update_category',
+        'delete_category',
+        'restore_category',
         'query_transactions',
         'summarize_transactions',
         'create_transactions',
         'update_transaction',
-        'delete_transaction'
+        'delete_transaction',
+        'restore_transaction'
       ])
     );
     expect(new Set(names).size).toBe(names.length);
@@ -137,6 +177,19 @@ describe('assistantAgentTools', () => {
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('confirmLinkedTransactions=true');
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('校准实际余额');
     expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('负债模式');
+  });
+
+  it('分类与找回的提示词写清了新工具、两级限制和删除影响', () => {
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('create_category');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('update_category');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('delete_category');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('restore_category');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('restore_transaction');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('includeTrashed=true');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('confirmImpact=true');
+    // 两级限制与「删分类会改到账单」这两条是产品语义,提示词里不能漏
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('最多两级');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('未分类');
   });
 
   it('list_accounts 返回账户余额、关联流水和汇总,并可查看回收站', () => {
@@ -513,5 +566,202 @@ describe('assistantAgentTools', () => {
       (JSON.parse(afterDelete.content) as { accounts: Array<{ id: string; balance: number }> })
         .accounts.find((item) => item.id === 'acc-wechat')?.balance
     ).toBe(200);
+  });
+});
+
+/*
+ * 分类管理 + 回收站找回。这两块以前完全没有工具:助手能记账却建不出分类,也不能把删错的账单找回来。
+ * 每组都钉住「做了什么」和「说了什么」——影响面必须出现在工具结果里,否则模型没法如实转述。
+ */
+describe('assistantAgentTools:分类与找回', () => {
+  it('create_category 能建一级分类,也能挂到一级分类下(最多两级)', () => {
+    const { ctx } = createContext();
+
+    const created = executeAssistantToolCall(createCall('create_category', { name: '宠物' }), ctx);
+    const createdPayload = JSON.parse(created.content) as {
+      ok: boolean;
+      createdId: string;
+      category: { name: string; kind: string; parentName: string | null };
+    };
+    expect(createdPayload.ok).toBe(true);
+    expect(createdPayload.category.parentName).toBeNull();
+
+    const child = executeAssistantToolCall(
+      createCall('create_category', { name: '猫粮', parent: '宠物' }),
+      ctx
+    );
+    const childPayload = JSON.parse(child.content) as {
+      ok: boolean;
+      category: { parentName: string | null };
+    };
+    expect(childPayload.ok).toBe(true);
+    expect(childPayload.category.parentName).toBe('宠物');
+
+    // 三级:不允许,而且要给出原因,不能静默建成一级分类
+    const grandChild = executeAssistantToolCall(
+      createCall('create_category', { name: '冻干', parent: '猫粮' }),
+      ctx
+    );
+    expect(JSON.parse(grandChild.content)).toMatchObject({ ok: false });
+    expect(grandChild.content).toContain('两级');
+  });
+
+  it('create_category 同级同名直接复用,并如实说明', () => {
+    const { ctx, categories } = createContext();
+    const before = categories.length;
+
+    const reused = executeAssistantToolCall(createCall('create_category', { name: '餐饮' }), ctx);
+
+    expect(JSON.parse(reused.content)).toMatchObject({ ok: true, reused: true });
+    expect(reused.views[0].label).toContain('已存在');
+    expect(categories.length).toBe(before);
+  });
+
+  it('create_category 撤销后分类消失', () => {
+    const { ctx, categories } = createContext();
+    const created = executeAssistantToolCall(createCall('create_category', { name: '健身' }), ctx);
+    const { createdId } = JSON.parse(created.content) as { createdId: string };
+    expect(categories.some((item) => item.id === createdId)).toBe(true);
+
+    created.undo[0].run();
+
+    expect(categories.some((item) => item.id === createdId)).toBe(false);
+  });
+
+  it('update_category 改名与换上级都生效,并在撤销时回到原值', () => {
+    const { ctx, categories } = createContext();
+    const created = executeAssistantToolCall(createCall('create_category', { name: '外卖' }), ctx);
+    const { createdId } = JSON.parse(created.content) as { createdId: string };
+
+    const renamed = executeAssistantToolCall(
+      createCall('update_category', { id: createdId, newName: '外食', parent: '餐饮' }),
+      ctx
+    );
+    const payload = JSON.parse(renamed.content) as {
+      ok: boolean;
+      category: { name: string; parentName: string | null };
+    };
+    expect(payload.category).toMatchObject({ name: '外食', parentName: '餐饮' });
+    expect(renamed.views[0].label).toContain('外食');
+    expect(renamed.views[0].label).toContain('餐饮');
+
+    renamed.undo[0].run();
+
+    const afterUndo = categories.find((item) => item.id === createdId);
+    expect(afterUndo).toMatchObject({ name: '外卖' });
+    expect(afterUndo?.parentId).toBeUndefined();
+  });
+
+  it('update_category 同级重名会被挡下,而不是造出两个同名分类', () => {
+    const { ctx } = createContext();
+    const result = executeAssistantToolCall(
+      createCall('update_category', { name: '工资', newName: '餐饮' }),
+      ctx
+    );
+    expect(JSON.parse(result.content)).toMatchObject({ ok: false });
+    expect(result.content).toContain('已经有分类');
+  });
+
+  it('delete_category 命中账单时先要确认,确认后才移入回收站,并如实说明影响', () => {
+    const { ctx, categories, trashedCategories } = createContext();
+
+    const blocked = executeAssistantToolCall(createCall('delete_category', { name: '餐饮' }), ctx);
+    expect(JSON.parse(blocked.content)).toMatchObject({ ok: false });
+    expect(blocked.content).toContain('未分类');
+    expect(categories.some((item) => item.name === '餐饮')).toBe(true);
+
+    const deleted = executeAssistantToolCall(
+      createCall('delete_category', { name: '餐饮', confirmImpact: true }),
+      ctx
+    );
+    expect(JSON.parse(deleted.content)).toMatchObject({
+      ok: true,
+      impact: { transactions: 1, children: 0 }
+    });
+    expect(categories.some((item) => item.name === '餐饮')).toBe(false);
+    expect(trashedCategories.map((item) => item.name)).toContain('餐饮');
+    // 与页面同一句承诺:这类账单变成「未分类」。查工作副本 —— 同一轮里后续工具读的是它。
+    expect(ctx.transactions.find((item) => item.id === 'tx-lunch')?.categoryId).toBe('');
+
+    deleted.undo[0].run();
+
+    expect(categories.some((item) => item.name === '餐饮')).toBe(true);
+    expect(ctx.transactions.find((item) => item.id === 'tx-lunch')?.categoryId).toBe('cat-food');
+  });
+
+  it('delete_category 会把子分类提升为一级,并在影响说明里写出来', () => {
+    const { ctx } = createContext();
+    const parent = executeAssistantToolCall(createCall('create_category', { name: '宠物' }), ctx);
+    const { createdId } = JSON.parse(parent.content) as { createdId: string };
+    executeAssistantToolCall(createCall('create_category', { name: '猫粮', parent: '宠物' }), ctx);
+
+    const blocked = executeAssistantToolCall(createCall('delete_category', { id: createdId }), ctx);
+    expect(blocked.content).toContain('子分类会被提升为一级分类');
+
+    const deleted = executeAssistantToolCall(
+      createCall('delete_category', { id: createdId, confirmImpact: true }),
+      ctx
+    );
+    expect(JSON.parse(deleted.content)).toMatchObject({ ok: true, impact: { children: 1 } });
+    // store 会连带处理(提升子分类、把账单归到未分类),工作副本必须同步到同一状态,
+    // 否则同一轮里后面的工具读到的是另一份账本。
+    expect(ctx.categories.find((item) => item.name === '猫粮')?.parentId).toBeUndefined();
+    expect(ctx.removeCategory).toHaveBeenCalledWith(createdId);
+  });
+
+  it('restore_category 把分类找回;上级还在回收站时按一级分类恢复', () => {
+    const { ctx, categories } = createContext();
+
+    executeAssistantToolCall(createCall('delete_category', { name: '餐饮', confirmImpact: true }), ctx);
+    const listed = executeAssistantToolCall(
+      createCall('list_categories', { includeTrashed: true }),
+      ctx
+    );
+    const trashedList = (JSON.parse(listed.content) as {
+      trashedCategories: Array<{ id: string; name: string }>;
+    }).trashedCategories;
+    expect(trashedList.map((item) => item.name)).toContain('餐饮');
+
+    const restored = executeAssistantToolCall(
+      createCall('restore_category', { id: 'cat-food' }),
+      ctx
+    );
+    expect(JSON.parse(restored.content)).toMatchObject({ ok: true, restoredId: 'cat-food' });
+    expect(categories.some((item) => item.id === 'cat-food')).toBe(true);
+  });
+
+  it('restore_transaction:先能查到回收站里的那笔,恢复后回到账本,撤销再回去', () => {
+    const { ctx, transactions } = createContext();
+
+    executeAssistantToolCall(createCall('delete_transaction', { id: 'tx-lunch' }), ctx);
+    const listed = executeAssistantToolCall(
+      createCall('query_transactions', { includeTrashed: true }),
+      ctx
+    );
+    const rows = (JSON.parse(listed.content) as {
+      transactions: Array<{ id: string; trashed: boolean }>;
+    }).transactions;
+    expect(rows.find((item) => item.id === 'tx-lunch')?.trashed).toBe(true);
+
+    const restored = executeAssistantToolCall(
+      createCall('restore_transaction', { id: 'tx-lunch' }),
+      ctx
+    );
+    expect(JSON.parse(restored.content)).toMatchObject({ ok: true, restoredCount: 1 });
+    expect(transactions.some((item) => item.id === 'tx-lunch')).toBe(true);
+
+    restored.undo[0].run();
+
+    expect(transactions.some((item) => item.id === 'tx-lunch')).toBe(false);
+  });
+
+  it('restore_transaction 找不到目标时说清下一步,而不是静默成功', () => {
+    const { ctx } = createContext();
+    const result = executeAssistantToolCall(
+      createCall('restore_transaction', { id: 'tx-not-exist' }),
+      ctx
+    );
+    expect(JSON.parse(result.content)).toMatchObject({ ok: false });
+    expect(result.content).toContain('includeTrashed=true');
   });
 });

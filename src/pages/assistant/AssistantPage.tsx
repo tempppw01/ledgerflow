@@ -879,11 +879,16 @@ export function AssistantPage() {
   const addGlobalMemory = useGlobalMemoryStore((s) => s.addMemory);
 
   const categories = useFinanceStore((s) => s.categories);
+  const trashedCategories = useFinanceStore((s) => s.trashedCategories);
   const accounts = useFinanceStore((s) => s.accounts);
   const trashedAccounts = useFinanceStore((s) => s.trashedAccounts);
   const transactions = useFinanceStore((s) => s.transactions);
+  const trashedTransactions = useFinanceStore((s) => s.trashedTransactions);
   const subscriptions = useFinanceStore((s) => s.subscriptions);
   const addCategory = useFinanceStore((s) => s.addCategory);
+  const updateCategory = useFinanceStore((s) => s.updateCategory);
+  const removeCategory = useFinanceStore((s) => s.removeCategory);
+  const restoreCategory = useFinanceStore((s) => s.restoreCategory);
   const addAccount = useFinanceStore((s) => s.addAccount);
   const updateAccount = useFinanceStore((s) => s.updateAccount);
   const updateAccountBalance = useFinanceStore((s) => s.updateAccountBalance);
@@ -901,10 +906,15 @@ export function AssistantPage() {
     apiKey,
     model,
     categories,
+    trashedCategories,
     accounts,
     trashedAccounts,
     transactions,
+    trashedTransactions,
     addCategory,
+    updateCategory,
+    removeCategory,
+    restoreCategory,
     addAccount,
     updateAccount,
     updateAccountBalance,

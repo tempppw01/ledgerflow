@@ -4,7 +4,8 @@ import type { TransactionItem, TransactionType } from '../../../entities/transac
 import { ACCOUNT_TYPE_LABELS } from '../../accounts/model/accountTypes';
 import type {
   AccountUpdatePayload,
-  AddTransactionAction
+  AddTransactionAction,
+  RestoreTransactionResult
 } from '../../../shared/store/useFinanceStore';
 import { isBalanceAffectingStatus, todayLocalDateKey } from '../../../shared/lib/localDate';
 import {
@@ -27,10 +28,18 @@ import { resolveTransactionLocalDay } from '../../../shared/lib/localDate';
 
 export interface AgentToolContext {
   categories: Category[];
+  trashedCategories: Category[];
   accounts: Account[];
   trashedAccounts: Account[];
   transactions: TransactionItem[];
-  addCategory: (name: string) => string;
+  trashedTransactions: TransactionItem[];
+  addCategory: (
+    name: string,
+    options?: { kind?: Category['kind']; parentId?: string }
+  ) => string;
+  updateCategory: (id: string, payload: Partial<Omit<Category, 'id'>>) => void;
+  removeCategory: (id: string) => void;
+  restoreCategory: (id: string) => void;
   addAccount: (name: string, type?: Account['type'], initialBalance?: number) => string;
   updateAccount: (id: string, payload: AccountUpdatePayload) => void;
   updateAccountBalance: (id: string, balance: number) => void;
@@ -39,7 +48,8 @@ export interface AgentToolContext {
   addTransaction: AddTransactionAction;
   updateTransaction: (id: string, payload: Omit<TransactionItem, 'id'>) => void;
   removeTransaction: (id: string) => void;
-  restoreTransaction: (id: string) => void;
+  /** 返回恢复结果:退款/冲正会随原交易一起回来,所以是「恢复了几笔」而不是 void。 */
+  restoreTransaction: (id: string) => RestoreTransactionResult;
 }
 
 export type AgentActionKind = 'read' | 'create' | 'update' | 'delete';
@@ -203,8 +213,98 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
     type: 'function',
     function: {
       name: 'list_categories',
-      description: '列出账本中的分类名称与 id,新增或修改账单前可用它确认分类。',
-      parameters: { type: 'object', properties: {}, additionalProperties: false }
+      description:
+        '列出账本中的分类(id、名称、收支类型、上级分类)以及回收站里的分类。新增/移动/删除分类或需要确认分类归属前调用它。',
+      parameters: {
+        type: 'object',
+        properties: {
+          includeTrashed: { type: 'boolean', description: '是否同时返回回收站中的分类' },
+          keyword: { type: 'string', description: '按分类名称筛选,留空返回全部' }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_category',
+      description:
+        '新建记账分类(可选作为某个一级分类的子分类)。用户说“给我加一个宠物/健身分类”这类要求时调用;创建前先 list_categories 看是否已存在同名。可撤销。',
+      parameters: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: '分类名称,1-24 个字符' },
+          kind: {
+            type: 'string',
+            enum: ['expense', 'income'],
+            description: '收支类型,缺省按支出'
+          },
+          parent: {
+            type: 'string',
+            description: '上级分类的名称或 id;留空表示一级分类。只能挂到一级分类下(最多两级)'
+          }
+        },
+        required: ['name'],
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_category',
+      description:
+        '给分类改名,或把分类移到另一个一级分类下(也可移回一级)。用户说“把外卖改名叫外食”“把外卖归到餐饮下面”时调用。可撤销。',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: '分类 id,优先使用(先用 list_categories 拿到)' },
+          name: { type: 'string', description: '要修改的分类名称或 id(没有 id 时用名称定位)' },
+          newName: { type: 'string', description: '新的分类名称,不改名时留空' },
+          parent: {
+            type: 'string',
+            description: '目标上级分类的名称或 id;传空字符串表示移回一级分类;留空表示不改归属'
+          }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_category',
+      description:
+        '把分类移入回收站(可恢复)。会影响历史账单:该分类下的账单会变成“未分类”,其子分类会被提升为一级分类。命中影响时先向用户说明并拿到确认,再带 confirmImpact=true 调一次。可撤销。',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: '分类 id,优先使用' },
+          name: { type: 'string', description: '分类名称(没有 id 时用名称定位)' },
+          confirmImpact: {
+            type: 'boolean',
+            description: '该分类有账单或子分类时,用户确认影响后传 true'
+          }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'restore_category',
+      description:
+        '把回收站里的分类恢复回来。用户说“把刚才删的分类找回来”时,先 list_categories(includeTrashed=true) 拿到 id,再调用它。可撤销。',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: '回收站中分类的 id' },
+          name: { type: 'string', description: '分类名称(没有 id 时用名称定位)' }
+        },
+        additionalProperties: false
+      }
     }
   },
   {
@@ -220,7 +320,11 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
           category: { type: 'string', description: '分类名称' },
           startDate: { type: 'string', description: '开始日期 YYYY-MM-DD' },
           endDate: { type: 'string', description: '结束日期 YYYY-MM-DD' },
-          limit: { type: 'number', description: `返回条数,默认 10,最多 ${MAX_QUERY_LIMIT}` }
+          limit: { type: 'number', description: `返回条数,默认 10,最多 ${MAX_QUERY_LIMIT}` },
+          includeTrashed: {
+            type: 'boolean',
+            description: '是否检索回收站里的账单(用于找回来删错的那笔)'
+          }
         },
         additionalProperties: false
       }
@@ -310,11 +414,29 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
         additionalProperties: false
       }
     }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'restore_transaction',
+      description:
+        '把回收站里的账单恢复回账本。用户说“把刚才删的那笔找回来”时,先用 query_transactions(includeTrashed=true) 拿到 id,再调用它。可撤销。',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: '回收站中账单的 id' }
+        },
+        required: ['id'],
+        additionalProperties: false
+      }
+    }
   }
 ];
 
 export const ASSISTANT_COMMAND_VOCABULARY = {
   accountQuery: ['有多少钱', '余额', '卡里', '卡内', '钱包', '零钱', '总资产', '净资产', '额度'],
+  category: ['分类', '新建分类', '加个分类', '改个名', '改名', '归类', '归到', '子分类', '并入', '删掉这个分类'],
+  recycle: ['找回', '恢复', '删错了', '误删', '回收站', '撤销删除'],
   createTransaction: ['花了', '买了', '付了', '扣了', '刷了', '支出', '消费', '转账', '付的'],
   createIncome: ['收到', '到账', '发了', '入账', '报销', '退款', '返现'],
   update: ['改成', '改一下', '不是', '应该是', '换成', '调整', '纠正', '记错了', '错了', '重新记'],
@@ -326,7 +448,7 @@ export const ASSISTANT_COMMAND_VOCABULARY = {
 } as const;
 
 export const ASSISTANT_AGENT_INSTRUCTIONS = [
-  '你是可以直接操作账本的记账助手,支持查账、记账、改账、删账,以及管理现金/银行卡/虚拟支付等资金账户。',
+  '你是可以直接操作账本的记账助手,支持查账、记账、改账、删账、从回收站找回,以及管理资金账户与记账分类。',
   '规则:',
   '1. 需要账本事实(余额、金额、账户、分类、历史账单)时先调用工具,不要凭记忆或历史对话编造数据。账户余额和流水数每次回答前都要重新读取当前状态。',
   '2. 用户明确要求开户时调用 create_account;账户类型只使用现金、借记卡、储蓄卡或虚拟账户。信用卡、借款等负债请在负债模式处理。',
@@ -339,6 +461,9 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '8. 金额一律为正数,收入/支出由 type 区分;日期缺省用今天。账户余额校准可以输入用户给出的实际余额数值。',
   '9. 始终使用简体中文回答。工具执行完成后,用一两句说明实际结果(账户、余额、金额、分类、时间),不要输出 JSON;禁止只回复“I will”“马上处理”等预告性空话。',
   '10. 涉及投资、信贷的深度分析仍交给对应模式,这里只做账本与资金账户操作和解释。',
+  '11. 分类也归你管:用户要新建分类时调用 create_category(可用 parent 挂到已有的某个一级分类下,账本最多两级;同名同级会直接复用并如实说明);改名用 update_category,换上级分类也用它(parent 传名称,传空字符串表示移回一级)。',
+  '12. 删除分类调用 delete_category:它会让该分类下的账单变成“未分类”、子分类被提升为一级分类。命中这两种影响时,必须先把这个影响告诉用户并等确认,再带 confirmImpact=true 调一次;删错了用 restore_category 找回(先 list_categories(includeTrashed=true))。',
+  '13. 用户要找回已删除的账单时,先 query_transactions(includeTrashed=true) 拿到 id,再 restore_transaction。退款/冲正会随原账单一起回来,如实说明恢复了几笔、有没有转成未分类。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(([intent, words]) => `${intent}:${words.join('、')}`)
 ].join('\n');
@@ -1104,6 +1229,10 @@ function executeDelete(args: Record<string, unknown>, ctx: AgentToolContext): Ag
   ctx.removeTransaction(id);
   const rowIndex = ctx.transactions.findIndex((item) => item.id === id);
   if (rowIndex >= 0) ctx.transactions.splice(rowIndex, 1);
+  // 工作副本里也要能看到「它进了回收站」,否则同一轮里接着 restore_transaction 找不到目标。
+  if (!ctx.trashedTransactions.some((item) => item.id === id)) {
+    ctx.trashedTransactions.push({ ...target, trashedAt: new Date().toISOString() });
+  }
   recalculateContextAccountBalances(ctx);
   const viewId = toViewId('agent-delete', 0);
   return {
@@ -1138,8 +1267,12 @@ function executeQuery(args: Record<string, unknown>, ctx: AgentToolContext): Age
   const startDate = toText(args.startDate);
   const endDate = toText(args.endDate);
   const limit = Math.min(Math.max(Math.trunc(toNumber(args.limit) ?? 10), 1), MAX_QUERY_LIMIT);
+  const includeTrashed = args.includeTrashed === true;
 
-  const rows = ctx.transactions
+  // 回收站里的账单不进 summarize(那是「花了多少」的口径);这里只用于「找回删错的那笔」。
+  const source = includeTrashed ? [...ctx.transactions, ...ctx.trashedTransactions] : ctx.transactions;
+
+  const rows = source
     .filter((row) => (typeFilter ? row.type === typeFilter : true))
     .filter((row) => (startDate ? resolveTransactionLocalDay(row.date) >= startDate : true))
     .filter((row) => (endDate ? resolveTransactionLocalDay(row.date) <= endDate : true))
@@ -1151,7 +1284,7 @@ function executeQuery(args: Record<string, unknown>, ctx: AgentToolContext): Age
     .filter((row) => matchesKeyword(row, keyword, ctx))
     .sort((a, b) => +new Date(b.date) - +new Date(a.date))
     .slice(0, limit)
-    .map((row) => serializeTransaction(row, ctx));
+    .map((row) => ({ ...serializeTransaction(row, ctx), trashed: Boolean(row.trashedAt) }));
 
   const viewId = toViewId('agent-transaction-read', 0);
   return {
@@ -1237,35 +1370,528 @@ function executeSummary(args: Record<string, unknown>, ctx: AgentToolContext): A
   };
 }
 
-function executeList(call: ChatToolCall, ctx: AgentToolContext): AgentToolExecution {
-  const payload =
-    call.name === 'list_accounts'
-      ? {
-          accounts: ctx.accounts.map((item) => ({
-            id: item.id,
-            name: item.name,
-            type: item.type,
-            balance: item.balance
-          }))
-        }
-      : {
-          categories: ctx.categories.map((item) => ({
-            id: item.id,
-            name: item.name,
-            kind: (item as { kind?: string }).kind
-          }))
-        };
+/* ---------- 分类:定位、影响面、增删改与找回 ---------- */
 
-  const categoryCount =
-    'categories' in payload && Array.isArray(payload.categories) ? payload.categories.length : 0;
-  const viewId = toViewId('agent-category-read', 0);
+interface CategoryTargetResolution {
+  category?: Category;
+  error?: string;
+  candidates?: Array<{ id: string; name: string }>;
+}
+
+function normalizeCategoryNameInput(value: unknown): string {
+  return toText(value)
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 24);
+}
+
+function categoryKindLabel(kind?: Category['kind']): string {
+  return kind === 'income' ? '收入' : '支出';
+}
+
+/**
+ * 分类的影响面:挂了多少笔启用中的账单、有几个子分类。
+ *
+ * 删除分类在 store 里会做两件用户看不见的事 —— 把这批账单的 categoryId 清成 ''(未分类)、
+ * 把子分类提升为一级分类。工具必须先把这个影响说清楚,再等用户确认(与删除账户同一个规矩)。
+ */
+function categoryUsage(categoryId: string, ctx: AgentToolContext) {
   return {
-    content: JSON.stringify({ ok: true, ...payload }),
+    transactionCount: ctx.transactions.filter(
+      (row) => row.categoryId === categoryId && !row.trashedAt
+    ).length,
+    childCount: ctx.categories.filter((item) => item.parentId === categoryId).length
+  };
+}
+
+function categoryParentName(category: Category, categories: Category[]): string | null {
+  if (!category.parentId) return null;
+  return categories.find((item) => item.id === category.parentId)?.name || null;
+}
+
+function serializeCategory(category: Category, ctx: AgentToolContext) {
+  const usage = categoryUsage(category.id, ctx);
+  return {
+    id: category.id,
+    name: category.name,
+    kind: category.kind || 'expense',
+    kindLabel: categoryKindLabel(category.kind),
+    parentId: category.parentId || null,
+    parentName: categoryParentName(category, ctx.categories),
+    transactionCount: usage.transactionCount,
+    childCount: usage.childCount,
+    trashed: Boolean(category.trashedAt),
+    trashedAt: category.trashedAt || null
+  };
+}
+
+function resolveCategoryTarget(
+  pool: Category[],
+  args: Record<string, unknown>,
+  label = '分类'
+): CategoryTargetResolution {
+  const id = toText(args.id);
+  if (id) {
+    const category = pool.find((item) => item.id === id);
+    return category
+      ? { category }
+      : { error: `未找到${label}:${id}`, candidates: [] as Array<{ id: string; name: string }> };
+  }
+
+  const name = normalizeCategoryNameInput(args.name);
+  if (!name) {
+    return {
+      error: `需要提供${label}的 id 或名称。`,
+      candidates: [] as Array<{ id: string; name: string }>
+    };
+  }
+
+  const normalized = name.toLowerCase();
+  const exact = pool.filter((item) => item.name.trim().toLowerCase() === normalized);
+  const matches = exact.length
+    ? exact
+    : pool.filter((item) => item.name.toLowerCase().includes(normalized));
+  if (matches.length === 1) return { category: matches[0] };
+  if (!matches.length) {
+    return { error: `未找到${label}:${name}`, candidates: [] as Array<{ id: string; name: string }> };
+  }
+  return {
+    error: `找到多个匹配的${label},请先确认要操作哪一个:${matches.map((item) => item.name).join('、')}`,
+    candidates: matches.slice(0, 10).map((item) => ({ id: item.id, name: item.name }))
+  };
+}
+
+function categoryFailure(
+  error = '分类操作失败。',
+  candidates: Array<{ id: string; name: string }> = []
+) {
+  return {
+    content: JSON.stringify({ ok: false, error, candidates }),
+    views: [],
+    undo: []
+  } satisfies AgentToolExecution;
+}
+
+type ParentResolution =
+  | { changed: false }
+  | { changed: true; parentId?: string; error?: string; candidates?: Array<{ id: string; name: string }> };
+
+/**
+ * 解析「上级分类」参数:空字符串 = 移回一级分类;未传 = 不改归属。
+ * 两级限制在这里把住 —— 账本只支持一级 + 子分类,挂到子分类下会让界面与筛选口径都乱。
+ */
+function resolveParentCategoryId(
+  value: unknown,
+  ctx: AgentToolContext,
+  currentId?: string
+): ParentResolution {
+  if (value === undefined) return { changed: false };
+  const text = toText(value);
+  if (!text) return { changed: true, parentId: undefined };
+
+  /*
+   * parent 既可能是 id 也可能是名称,而 resolveCategoryTarget 会「先按 id 找」——
+   * 直接把同一段文本同时当 id 和 name 传进去,名称就永远匹配不上(实测:parent='宠物' 报未找到)。
+   * 所以只有文本真的等于某个 id 时才走 id 分支。
+   */
+  const parentLookup = {
+    id: ctx.categories.some((item) => item.id === text) ? text : '',
+    name: text
+  };
+  const resolved = resolveCategoryTarget(ctx.categories, parentLookup, '上级分类');
+  if (!resolved.category) {
+    return { changed: true, error: resolved.error, candidates: resolved.candidates };
+  }
+  const parent = resolved.category;
+  if (currentId && parent.id === currentId) {
+    return { changed: true, error: '分类不能作为自己的上级。' };
+  }
+  if (parent.parentId) {
+    return {
+      changed: true,
+      error: `「${parent.name}」自己已经是子分类,账本最多支持两级,不能再往下挂。`
+    };
+  }
+  if (currentId && ctx.categories.some((item) => item.parentId === currentId)) {
+    return { changed: true, error: '这个分类下已经有子分类,不能再挂到别的分类下。' };
+  }
+  return { changed: true, parentId: parent.id };
+}
+
+function executeCreateCategory(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const name = normalizeCategoryNameInput(args.name);
+  if (!name) return categoryFailure('分类名称需为 1-24 个字符,且不能包含 < 或 >。');
+  const kind: Category['kind'] = toText(args.kind) === 'income' ? 'income' : 'expense';
+  const parentResolution = resolveParentCategoryId(args.parent, ctx);
+  if (parentResolution.changed && parentResolution.error) {
+    return categoryFailure(parentResolution.error, parentResolution.candidates);
+  }
+  const parentId = parentResolution.changed ? parentResolution.parentId : undefined;
+  const parentLabel = parentId
+    ? ctx.categories.find((item) => item.id === parentId)?.name || ''
+    : '';
+
+  // 同级同名会被 store 静默复用,不如先在工具层说清楚:「已存在,直接复用」。
+  const duplicate = ctx.categories.find(
+    (item) =>
+      item.name.trim().toLowerCase() === name.toLowerCase() &&
+      (item.parentId || '') === (parentId || '')
+  );
+  if (duplicate) {
+    return {
+      content: JSON.stringify({
+        ok: true,
+        reused: true,
+        createdId: duplicate.id,
+        category: serializeCategory(duplicate, ctx)
+      }),
+      views: [
+        {
+          id: toViewId('agent-category-read', 0),
+          kind: 'read',
+          label: `已存在分类「${duplicate.name}」,直接复用`,
+          undoable: false
+        }
+      ],
+      undo: []
+    };
+  }
+
+  const id = ctx.addCategory(name, { kind, parentId });
+  const category: Category = { id, name, kind, parentId };
+  ctx.categories.push(category);
+  const viewId = toViewId('agent-category-create', ctx.categories.length);
+  return {
+    content: JSON.stringify({ ok: true, createdId: id, category: serializeCategory(category, ctx) }),
     views: [
       {
         id: viewId,
+        kind: 'create',
+        label: `已新建分类:${parentLabel ? `${parentLabel} / ` : ''}${name}(${categoryKindLabel(kind)})`,
+        undoable: true
+      }
+    ],
+    undo: [
+      {
+        id: viewId,
+        run: () => {
+          ctx.removeCategory(id);
+          const index = ctx.categories.findIndex((item) => item.id === id);
+          if (index >= 0) ctx.categories.splice(index, 1);
+        }
+      }
+    ]
+  };
+}
+
+function executeUpdateCategory(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const resolved = resolveCategoryTarget(ctx.categories, args);
+  if (!resolved.category) return categoryFailure(resolved.error, resolved.candidates);
+  const target = resolved.category;
+
+  const nextName = normalizeCategoryNameInput(args.newName);
+  const parentResolution = resolveParentCategoryId(args.parent, ctx, target.id);
+  if (parentResolution.changed && parentResolution.error) {
+    return categoryFailure(parentResolution.error, parentResolution.candidates);
+  }
+
+  const payload: Partial<Omit<Category, 'id'>> = {};
+  if (nextName) payload.name = nextName;
+  if (parentResolution.changed) payload.parentId = parentResolution.parentId;
+  if (!Object.keys(payload).length) {
+    return categoryFailure('请说明要改什么:改名传 newName,换上级分类传 parent。');
+  }
+
+  const nextParentId = parentResolution.changed ? parentResolution.parentId : target.parentId;
+  if (nextName) {
+    const duplicate = ctx.categories.find(
+      (item) =>
+        item.id !== target.id &&
+        item.name.trim().toLowerCase() === nextName.toLowerCase() &&
+        (item.parentId || '') === (nextParentId || '')
+    );
+    if (duplicate) {
+      return categoryFailure(`同级下已经有分类「${nextName}」,换个名字,或先把两者合并。`);
+    }
+  }
+
+  const before: Partial<Omit<Category, 'id'>> = { name: target.name, parentId: target.parentId };
+  ctx.updateCategory(target.id, payload);
+  const index = ctx.categories.findIndex((item) => item.id === target.id);
+  const after = { ...target, ...payload };
+  if (index >= 0) ctx.categories[index] = after;
+
+  const changes: string[] = [];
+  if (nextName) changes.push(`改名为「${nextName}」`);
+  if (parentResolution.changed) {
+    const parentName = after.parentId
+      ? ctx.categories.find((item) => item.id === after.parentId)?.name || ''
+      : '';
+    changes.push(parentName ? `归入「${parentName}」` : '移回一级分类');
+  }
+
+  const viewId = toViewId('agent-category-update', 0);
+  return {
+    content: JSON.stringify({ ok: true, updatedId: target.id, category: serializeCategory(after, ctx) }),
+    views: [
+      {
+        id: viewId,
+        kind: 'update',
+        label: `已更新分类「${target.name}」:${changes.join('、')}`,
+        undoable: true
+      }
+    ],
+    undo: [
+      {
+        id: viewId,
+        run: () => {
+          ctx.updateCategory(target.id, before);
+          const current = ctx.categories.findIndex((item) => item.id === target.id);
+          if (current >= 0) ctx.categories[current] = { ...ctx.categories[current], ...before };
+        }
+      }
+    ]
+  };
+}
+
+function executeDeleteCategory(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const resolved = resolveCategoryTarget(ctx.categories, args);
+  if (!resolved.category) return categoryFailure(resolved.error, resolved.candidates);
+  const target = resolved.category;
+  const usage = categoryUsage(target.id, ctx);
+  const impactParts = [
+    usage.transactionCount ? `${usage.transactionCount} 笔账单会变成「未分类」` : '',
+    usage.childCount ? `${usage.childCount} 个子分类会被提升为一级分类` : ''
+  ].filter(Boolean);
+
+  if (impactParts.length && args.confirmImpact !== true) {
+    return categoryFailure(
+      `「${target.name}」还有${impactParts.join('、')}。请先向用户说明这个影响,确认后再调用一次并传 confirmImpact=true。`
+    );
+  }
+
+  const affectedRows = ctx.transactions.filter((row) => row.categoryId === target.id);
+  const childIds = ctx.categories
+    .filter((item) => item.parentId === target.id)
+    .map((item) => item.id);
+
+  ctx.removeCategory(target.id);
+  ctx.categories = ctx.categories
+    .filter((item) => item.id !== target.id)
+    .map((item) => (item.parentId === target.id ? { ...item, parentId: undefined } : item));
+  ctx.trashedCategories = [
+    ...ctx.trashedCategories.filter((item) => item.id !== target.id),
+    { ...target, trashedAt: new Date().toISOString() }
+  ];
+  ctx.transactions = ctx.transactions.map((row) =>
+    row.categoryId === target.id ? { ...row, categoryId: '' } : row
+  );
+
+  const viewId = toViewId('agent-category-delete', 0);
+  return {
+    content: JSON.stringify({
+      ok: true,
+      deletedId: target.id,
+      impact: { transactions: usage.transactionCount, children: usage.childCount }
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'delete',
+        label: `已把分类「${target.name}」移入回收站${impactParts.length ? `(${impactParts.join('、')})` : ''}`,
+        undoable: true
+      }
+    ],
+    undo: [
+      {
+        id: viewId,
+        run: () => {
+          ctx.restoreCategory(target.id);
+          ctx.trashedCategories = ctx.trashedCategories.filter((item) => item.id !== target.id);
+          if (!ctx.categories.some((item) => item.id === target.id)) {
+            ctx.categories.push({ ...target, trashedAt: undefined });
+          }
+          ctx.categories = ctx.categories.map((item) =>
+            childIds.includes(item.id) ? { ...item, parentId: target.id } : item
+          );
+          const affectedIds = new Set(affectedRows.map((row) => row.id));
+          ctx.transactions = ctx.transactions.map((row) =>
+            affectedIds.has(row.id) ? { ...row, categoryId: target.id } : row
+          );
+        }
+      }
+    ]
+  };
+}
+
+function executeRestoreCategory(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const resolved = resolveCategoryTarget(ctx.trashedCategories, args);
+  if (!resolved.category) return categoryFailure(resolved.error, resolved.candidates);
+  const target = resolved.category;
+
+  /*
+   * 父分类可能还躺在回收站里:原样恢复会留下一个指向已删除分类的 parentId
+   * (界面上看不出来、筛选与占比却会算错)。这种情况按一级分类恢复,并如实说明。
+   */
+  const parentMissing =
+    Boolean(target.parentId) && !ctx.categories.some((item) => item.id === target.parentId);
+
+  ctx.restoreCategory(target.id);
+  if (parentMissing) ctx.updateCategory(target.id, { parentId: undefined });
+  ctx.trashedCategories = ctx.trashedCategories.filter((item) => item.id !== target.id);
+  const restored: Category = { ...target, trashedAt: undefined, parentId: parentMissing ? undefined : target.parentId };
+  if (!ctx.categories.some((item) => item.id === target.id)) ctx.categories.push(restored);
+
+  const viewId = toViewId('agent-category-restore', 0);
+  return {
+    content: JSON.stringify({
+      ok: true,
+      restoredId: target.id,
+      parentPromoted: parentMissing,
+      category: serializeCategory(restored, ctx)
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'update',
+        label: `已恢复分类「${target.name}」${parentMissing ? '(原上级分类已不在,恢复为一级分类)' : ''}`,
+        undoable: true
+      }
+    ],
+    undo: [
+      {
+        id: viewId,
+        run: () => {
+          ctx.removeCategory(target.id);
+          ctx.categories = ctx.categories.filter((item) => item.id !== target.id);
+          if (!ctx.trashedCategories.some((item) => item.id === target.id)) {
+            ctx.trashedCategories.push(target);
+          }
+        }
+      }
+    ]
+  };
+}
+
+function executeRestoreTransaction(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const id = toText(args.id);
+  const target = ctx.trashedTransactions.find((item) => item.id === id);
+  if (!target) {
+    return {
+      content: JSON.stringify({
+        ok: false,
+        error: `回收站里没有这笔账单:${id || '(空 id)'}。可以先 query_transactions(includeTrashed=true) 找到 id。`
+      }),
+      views: [],
+      undo: []
+    };
+  }
+
+  const result = ctx.restoreTransaction(id);
+  if (!result.restoredCount) {
+    return {
+      content: JSON.stringify({ ok: false, error: '恢复失败:这笔账单可能已被彻底删除。' }),
+      views: [],
+      undo: []
+    };
+  }
+
+  /*
+   * store 会把「退款/冲正」一起恢复(与删除时的承诺对称)。工作副本要跟上,
+   * 否则同一轮里后续工具看到的仍是一份缺了退款行的账本。
+   */
+  const dependents = ctx.trashedTransactions.filter(
+    (row) => row.id !== id && row.refundOfTransactionId === id && isTransactionRefundLike(row)
+  );
+  const restoredIds = new Set([id, ...dependents.map((row) => row.id)]);
+  const restoredRows = ctx.trashedTransactions
+    .filter((row) => restoredIds.has(row.id))
+    .map((row) => ({ ...row, trashedAt: undefined }));
+  ctx.trashedTransactions = ctx.trashedTransactions.filter((row) => !restoredIds.has(row.id));
+  restoredRows.forEach((row) => {
+    if (!ctx.transactions.some((item) => item.id === row.id)) ctx.transactions.push(row);
+  });
+  recalculateContextAccountBalances(ctx);
+
+  const viewId = toViewId('agent-transaction-restore', 0);
+  return {
+    content: JSON.stringify({
+      ok: true,
+      restoredId: id,
+      restoredCount: result.restoredCount,
+      uncategorizedCount: result.uncategorizedCount,
+      transaction: serializeTransaction(target, ctx)
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'update',
+        label: `已从回收站恢复${result.restoredCount > 1 ? ` ${result.restoredCount} 笔账单` : `:${target.note || findCategoryName(ctx.categories, target.categoryId)} ¥${Number(target.amount).toFixed(2)}`}${
+          result.uncategorizedCount ? `(${result.uncategorizedCount} 笔分类已不在,按未分类恢复)` : ''
+        }`,
+        undoable: true
+      }
+    ],
+    undo: [
+      {
+        id: viewId,
+        run: () => {
+          ctx.removeTransaction(id);
+          ctx.transactions = ctx.transactions.filter((row) => !restoredIds.has(row.id));
+          restoredRows.forEach((row) => {
+            if (!ctx.trashedTransactions.some((item) => item.id === row.id)) {
+              ctx.trashedTransactions.push(row);
+            }
+          });
+          recalculateContextAccountBalances(ctx);
+        }
+      }
+    ]
+  };
+}
+
+function executeListCategories(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const keyword = toText(args.keyword).toLowerCase();
+  const includeTrashed = args.includeTrashed === true;
+  const match = (item: Category) => (keyword ? item.name.toLowerCase().includes(keyword) : true);
+
+  const categories = ctx.categories.filter(match).map((item) => serializeCategory(item, ctx));
+  const trashedCategories = includeTrashed
+    ? ctx.trashedCategories.filter(match).map((item) => serializeCategory(item, ctx))
+    : [];
+
+  return {
+    content: JSON.stringify({
+      ok: true,
+      count: categories.length,
+      categories,
+      trashedCategories
+    }),
+    views: [
+      {
+        id: toViewId('agent-category-read', 0),
         kind: 'read',
-        label: `已读取 ${categoryCount} 个分类`,
+        label: `已读取 ${categories.length} 个分类${
+          trashedCategories.length ? `(回收站里还有 ${trashedCategories.length} 个)` : ''
+        }`,
         undoable: false
       }
     ],
@@ -1284,7 +1910,15 @@ export function executeAssistantToolCall(
     case 'list_accounts':
       return executeListAccounts(args, ctx);
     case 'list_categories':
-      return executeList(call, ctx);
+      return executeListCategories(args, ctx);
+    case 'create_category':
+      return executeCreateCategory(args, ctx);
+    case 'update_category':
+      return executeUpdateCategory(args, ctx);
+    case 'delete_category':
+      return executeDeleteCategory(args, ctx);
+    case 'restore_category':
+      return executeRestoreCategory(args, ctx);
     case 'create_account':
       return executeCreateAccount(args, ctx);
     case 'update_account':
@@ -1305,6 +1939,8 @@ export function executeAssistantToolCall(
       return executeUpdate(args, ctx);
     case 'delete_transaction':
       return executeDelete(args, ctx);
+    case 'restore_transaction':
+      return executeRestoreTransaction(args, ctx);
     default:
       return {
         content: JSON.stringify({ ok: false, error: `未知工具:${call.name}` }),

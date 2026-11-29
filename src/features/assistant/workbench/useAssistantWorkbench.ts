@@ -40,6 +40,7 @@ import { useAiSettings } from '../../../shared/store/useAiSettings';
 import type {
   AccountUpdatePayload,
   AddTransactionAction,
+  RestoreTransactionResult,
   TransactionBatchOperation
 } from '../../../shared/store/useFinanceStore';
 import { AI_MODEL_PRESETS, mergeAiModelOptions } from '../../../shared/config/aiModels';
@@ -114,10 +115,15 @@ interface UseAssistantWorkbenchInput {
   apiKey: string;
   model: string;
   categories: Category[];
+  trashedCategories?: Category[];
   accounts: Account[];
   trashedAccounts?: Account[];
   transactions: TransactionItem[];
-  addCategory: (name: string) => string;
+  trashedTransactions?: TransactionItem[];
+  addCategory: (name: string, options?: { kind?: Category['kind']; parentId?: string }) => string;
+  updateCategory?: (id: string, payload: Partial<Omit<Category, 'id'>>) => void;
+  removeCategory?: (id: string) => void;
+  restoreCategory?: (id: string) => void;
   addAccount: (name: string, type?: Account['type'], initialBalance?: number) => string;
   updateAccount?: (id: string, payload: AccountUpdatePayload) => void;
   updateAccountBalance?: (id: string, balance: number) => void;
@@ -126,7 +132,7 @@ interface UseAssistantWorkbenchInput {
   addTransaction: AddTransactionAction;
   updateTransaction: (id: string, payload: Omit<TransactionItem, 'id'>) => void;
   removeTransaction: (id: string) => void;
-  restoreTransaction: (id: string) => void;
+  restoreTransaction: (id: string) => RestoreTransactionResult;
   debts?: DebtItem[];
   repaymentRecords?: RepaymentRecord[];
   monthlyIncome?: number;
@@ -554,10 +560,27 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     // 复制一份工作副本:同一轮对话内的多次工具调用能互相看到结果,
     // 又不会直接改动 store 的数组引用。
     categories: [...input.categories],
+    trashedCategories: [...(input.trashedCategories || [])],
     accounts: [...input.accounts],
     trashedAccounts: [...(input.trashedAccounts || [])],
     transactions: [...input.transactions],
+    trashedTransactions: [...(input.trashedTransactions || [])],
     addCategory: input.addCategory,
+    updateCategory:
+      input.updateCategory ||
+      (() => {
+        throw new Error('分类更新能力尚未连接,请刷新页面后重试。');
+      }),
+    removeCategory:
+      input.removeCategory ||
+      (() => {
+        throw new Error('分类删除能力尚未连接,请刷新页面后重试。');
+      }),
+    restoreCategory:
+      input.restoreCategory ||
+      (() => {
+        throw new Error('分类恢复能力尚未连接,请刷新页面后重试。');
+      }),
     addAccount: input.addAccount,
     updateAccount:
       input.updateAccount ||
