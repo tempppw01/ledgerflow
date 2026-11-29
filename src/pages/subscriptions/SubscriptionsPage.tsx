@@ -13,6 +13,7 @@ import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { DatePicker } from '../../shared/ui/DatePicker';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
 import { resolveBrandMark } from '../../features/subscriptions/model/brandMark';
+import { toMonthlyAmount } from '../../features/subscriptions/model/subscriptionCost';
 import { SubscriptionBrandLogo } from '../../features/subscriptions/ui/SubscriptionBrandLogo';
 
 /**
@@ -61,24 +62,6 @@ const STATUS_CLASS: Record<SubscriptionStatus, string> = {
   expired: 'badge badge-danger',
   paused: 'badge'
 };
-
-function toMonthlyAmount(
-  item: Pick<SubscriptionItem, 'amount' | 'billingCycle' | 'customCycleDays'>
-) {
-  const amount = Number(item.amount || 0);
-  if (!Number.isFinite(amount) || amount <= 0) return 0;
-  if (item.billingCycle === 'monthly') return amount;
-  if (item.billingCycle === 'quarterly') return amount / 3;
-  if (item.billingCycle === 'semiannual') return amount / 6;
-  if (item.billingCycle === 'yearly') return amount / 12;
-  if (item.billingCycle === 'custom' && item.customCycleDays && item.customCycleDays > 0) {
-    return (amount / item.customCycleDays) * 30;
-  }
-  // 走到这里的是「自定义周期但没填天数」的历史数据 —— 界面已不再允许保存这种
-  // 状态(见 handleSubmit 的校验),这里按「每月」处理只是兜底,并不准确。
-  // 没有改成 0 或抛错,是因为那会静默改动既有用户的月合计。
-  return amount;
-}
 
 const DEFAULT_FORM = {
   name: '',

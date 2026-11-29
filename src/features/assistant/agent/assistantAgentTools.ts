@@ -1,7 +1,14 @@
 import type { Account } from '../../../entities/account/types';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionItem, TransactionType } from '../../../entities/transaction/types';
+import type { SubscriptionItem } from '../../../entities/subscription/types';
 import { ACCOUNT_TYPE_LABELS } from '../../accounts/model/accountTypes';
+import {
+  BILLING_CYCLE_LABELS,
+  SUBSCRIPTION_KIND_LABELS,
+  toMonthlyAmount
+} from '../../subscriptions/model/subscriptionCost';
+import { SUBSCRIPTION_STATUS_LABELS } from '../../subscriptions/model/subscriptionStatus';
 import type {
   AccountUpdatePayload,
   AddTransactionAction,
@@ -33,6 +40,11 @@ export interface AgentToolContext {
   trashedAccounts: Account[];
   transactions: TransactionItem[];
   trashedTransactions: TransactionItem[];
+  /**
+   * 订阅。助手只读它们(订阅的增删改仍在订阅页),所以这里是纯数据,没有写回调 ——
+   * 但**必须有**:没有它,「我每月订阅扣多少钱」只能靠模型编。
+   */
+  subscriptions: SubscriptionItem[];
   addCategory: (
     name: string,
     options?: { kind?: Category['kind']; parentId?: string }
@@ -349,6 +361,31 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'list_subscriptions',
+      description:
+        '查询订阅服务:名称、金额、计费周期、下次续费/到期日、状态,以及按月折算后的月成本合计(按币种分组)。回答“我每月订阅要扣多少钱”“有哪些订阅快到期了”“XX 会员多少钱”这类问题时用它 —— 订阅数据不在账单流水里,不要用 summarize_transactions 猜。只读,不会改动订阅。',
+      parameters: {
+        type: 'object',
+        properties: {
+          keyword: { type: 'string', description: '订阅名称、服务商或备注关键词' },
+          status: {
+            type: 'string',
+            enum: ['active', 'due-soon', 'expired', 'paused'],
+            description: '只看某个状态的订阅;缺省返回全部'
+          },
+          billingCycle: {
+            type: 'string',
+            enum: ['monthly', 'quarterly', 'semiannual', 'yearly', 'custom'],
+            description: '只看某种计费周期'
+          }
+        },
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'create_transactions',
       description: '新增一笔或多笔账单。金额始终为正数,收入/支出由 type 决定;日期缺省为今天。',
       parameters: {
@@ -437,6 +474,7 @@ export const ASSISTANT_COMMAND_VOCABULARY = {
   accountQuery: ['有多少钱', '余额', '卡里', '卡内', '钱包', '零钱', '总资产', '净资产', '额度'],
   category: ['分类', '新建分类', '加个分类', '改个名', '改名', '归类', '归到', '子分类', '并入', '删掉这个分类'],
   recycle: ['找回', '恢复', '删错了', '误删', '回收站', '撤销删除'],
+  subscriptionQuery: ['订阅', '会员', '续费', '月费', '年费', '包月', '自动续费', '扣费', '快要到期'],
   createTransaction: ['花了', '买了', '付了', '扣了', '刷了', '支出', '消费', '转账', '付的'],
   createIncome: ['收到', '到账', '发了', '入账', '报销', '退款', '返现'],
   update: ['改成', '改一下', '不是', '应该是', '换成', '调整', '纠正', '记错了', '错了', '重新记'],
@@ -448,7 +486,7 @@ export const ASSISTANT_COMMAND_VOCABULARY = {
 } as const;
 
 export const ASSISTANT_AGENT_INSTRUCTIONS = [
-  '你是可以直接操作账本的记账助手,支持查账、记账、改账、删账、从回收站找回,以及管理资金账户与记账分类。',
+  '你是可以直接操作账本的记账助手,支持查账、记账、改账、删账、从回收站找回,管理资金账户与记账分类,以及查询订阅。',
   '规则:',
   '1. 需要账本事实(余额、金额、账户、分类、历史账单)时先调用工具,不要凭记忆或历史对话编造数据。账户余额和流水数每次回答前都要重新读取当前状态。',
   '2. 用户明确要求开户时调用 create_account;账户类型只使用现金、借记卡、储蓄卡或虚拟账户。信用卡、借款等负债请在负债模式处理。',
@@ -464,6 +502,8 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '11. 分类也归你管:用户要新建分类时调用 create_category(可用 parent 挂到已有的某个一级分类下,账本最多两级;同名同级会直接复用并如实说明);改名用 update_category,换上级分类也用它(parent 传名称,传空字符串表示移回一级)。',
   '12. 删除分类调用 delete_category:它会让该分类下的账单变成“未分类”、子分类被提升为一级分类。命中这两种影响时,必须先把这个影响告诉用户并等确认,再带 confirmImpact=true 调一次;删错了用 restore_category 找回(先 list_categories(includeTrashed=true))。',
   '13. 用户要找回已删除的账单时,先 query_transactions(includeTrashed=true) 拿到 id,再 restore_transaction。退款/冲正会随原账单一起回来,如实说明恢复了几笔、有没有转成未分类。',
+  '14. 订阅只能查:用户问“每月订阅要扣多少钱”“有哪些订阅要续费/快到期”“XX 会员多少钱”时调用 list_subscriptions。订阅费用**不在账单流水里**,不要用 summarize_transactions 或 query_transactions 去凑;没查到就直接说这个账本里没有匹配的订阅。',
+  '15. 说订阅金额时按工具结果的 monthlyAmount(已按月折算)讲,并说明这是「折算到每月」的口径;不同币种各自合计,**不做汇率折算**,不要把 USD/HKD 的数字和人民币加在一起。整个账本的月成本看 monthlyByCurrency(全部未暂停订阅),带筛选的一次提问看 matchedMonthlyByCurrency;已暂停(paused)的订阅不计入月成本,但要如实说出被排除在外。订阅的新增、修改、删除在订阅页完成,你不改动它们。',
   '【常见用户词汇】',
   ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(([intent, words]) => `${intent}:${words.join('、')}`)
 ].join('\n');
@@ -1370,6 +1410,126 @@ function executeSummary(args: Record<string, unknown>, ctx: AgentToolContext): A
   };
 }
 
+/* ---------- 订阅:只读查询(增删改仍在订阅页) ---------- */
+
+const MAX_SUBSCRIPTION_ROWS = 50;
+
+function matchesSubscriptionKeyword(item: SubscriptionItem, keyword: string): boolean {
+  const needle = keyword.trim().toLowerCase();
+  if (!needle) return true;
+  return [item.name, item.provider, item.note]
+    .filter((value): value is string => Boolean(value))
+    .some((value) => value.toLowerCase().includes(needle));
+}
+
+function dailyRenewalTime(item: SubscriptionItem): number {
+  const raw = item.renewalDate || item.expireDate || item.updatedAt || '';
+  const time = new Date(raw).getTime();
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+}
+
+function toCurrencyTotals(items: SubscriptionItem[]): Array<{ currency: string; amount: number }> {
+  const grouped = new Map<string, number>();
+  items.forEach((item) => {
+    const currency = item.currency || 'CNY';
+    grouped.set(currency, (grouped.get(currency) || 0) + toMonthlyAmount(item));
+  });
+  return Array.from(grouped.entries())
+    .map(([currency, amount]) => ({ currency, amount: normalizeMoney(amount) }))
+    .sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
+function serializeSubscription(item: SubscriptionItem, ctx: AgentToolContext) {
+  return {
+    id: item.id,
+    name: item.name,
+    kind: SUBSCRIPTION_KIND_LABELS[item.kind] || item.kind,
+    provider: item.provider || null,
+    amount: normalizeMoney(Number(item.amount || 0)),
+    currency: item.currency || 'CNY',
+    billingCycle: BILLING_CYCLE_LABELS[item.billingCycle] || item.billingCycle,
+    /** 按月折算的等效月成本,口径与订阅页的 toMonthlyAmount 完全同一份实现。 */
+    monthlyAmount: normalizeMoney(toMonthlyAmount(item)),
+    renewalDate: item.renewalDate || null,
+    expireDate: item.expireDate || null,
+    autoRenew: item.autoRenew !== false,
+    status: item.status,
+    statusLabel: SUBSCRIPTION_STATUS_LABELS[item.status] || item.status,
+    accountName: item.accountId ? findAccountName(ctx.accounts, item.accountId) : null,
+    note: item.note || null
+  };
+}
+
+/**
+ * 订阅查询。
+ *
+ * 三个口径是刻意钉住的:
+ * 1. **状态直接用 store 里的 `item.status`**,不在这里重新推导 —— 订阅页读取的是同一个字段,
+ *    助手自己再算一遍就会出现「页面说即将到期、助手说正常」那种两套数(`resolveSubscriptionStatus`
+ *    由 store 在水合与订阅增删改时写入)。
+ * 2. **月成本按币种各自合计,不折算汇率**:订阅可以是 USD/HKD,而账本只记人民币金额,
+ *    把 15 USD 和 30 CNY 加成一个数比不回答更糟。
+ * 3. **已暂停的订阅不计入月成本**(与订阅页的「预计月度固定成本」一致),但单独报数量,
+ *    这样模型可以说清「另外 2 个已暂停,没算进去」,而不是静默少算。
+ *
+ * 另外:合计始终针对**全部未暂停订阅**,不跟着筛选走 —— 否则用户问「视频会员每月多少」
+ * 会得到一个被筛选缩小过的数字,却看起来像整个账本的月成本。筛选口径另给
+ * `matchedMonthlyByCurrency`,两个数都摆出来,模型没法混。
+ */
+function executeListSubscriptions(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const keyword = toText(args.keyword);
+  const statusFilter = toText(args.status);
+  const cycleFilter = toText(args.billingCycle);
+
+  const all = ctx.subscriptions || [];
+  const notPaused = all.filter((item) => item.status !== 'paused');
+
+  const filtered = all
+    .filter((item) => (statusFilter ? item.status === statusFilter : true))
+    .filter((item) => (cycleFilter ? item.billingCycle === cycleFilter : true))
+    .filter((item) => matchesSubscriptionKeyword(item, keyword))
+    .sort((a, b) => dailyRenewalTime(a) - dailyRenewalTime(b));
+
+  const rows = filtered.slice(0, MAX_SUBSCRIPTION_ROWS).map((item) => serializeSubscription(item, ctx));
+  const hasFilter = Boolean(keyword || statusFilter || cycleFilter);
+
+  const payload: Record<string, unknown> = {
+    ok: true,
+    count: rows.length,
+    totalCount: all.length,
+    truncated: filtered.length > rows.length,
+    pausedCount: all.length - notPaused.length,
+    // 全部未暂停订阅的月成本(按币种,不折算汇率)—— 与订阅页「预计月度固定成本」同一口径
+    monthlyByCurrency: toCurrencyTotals(notPaused),
+    subscriptions: rows
+  };
+  if (hasFilter) {
+    payload.matchedMonthlyByCurrency = toCurrencyTotals(
+      filtered.filter((item) => item.status !== 'paused')
+    );
+  }
+
+  const viewId = toViewId('agent-subscription-read', 0);
+  const cnyTotal = toCurrencyTotals(notPaused).find((entry) => entry.currency === 'CNY');
+  return {
+    content: JSON.stringify(payload),
+    views: [
+      {
+        id: viewId,
+        kind: 'read',
+        label: cnyTotal
+          ? `已查到 ${rows.length} 个订阅,月成本约 ¥${cnyTotal.amount.toFixed(2)}`
+          : `已查到 ${rows.length} 个订阅`,
+        undoable: false
+      }
+    ],
+    undo: []
+  };
+}
+
 /* ---------- 分类:定位、影响面、增删改与找回 ---------- */
 
 interface CategoryTargetResolution {
@@ -1933,6 +2093,8 @@ export function executeAssistantToolCall(
       return executeQuery(args, ctx);
     case 'summarize_transactions':
       return executeSummary(args, ctx);
+    case 'list_subscriptions':
+      return executeListSubscriptions(args, ctx);
     case 'create_transactions':
       return executeCreate(args, ctx);
     case 'update_transaction':

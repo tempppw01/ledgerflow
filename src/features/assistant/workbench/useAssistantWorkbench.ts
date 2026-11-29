@@ -35,6 +35,7 @@ import type { ChatToolDefinition } from '../api/openaiCompatibleClient';
 import type { Account } from '../../../entities/account/types';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
+import type { SubscriptionItem } from '../../../entities/subscription/types';
 import { useDebugLogStore } from '../../../shared/store/useDebugLogStore';
 import { useAiSettings } from '../../../shared/store/useAiSettings';
 import type {
@@ -120,6 +121,8 @@ interface UseAssistantWorkbenchInput {
   trashedAccounts?: Account[];
   transactions: TransactionItem[];
   trashedTransactions?: TransactionItem[];
+  /** 订阅只读快照:助手据此回答「每月订阅要扣多少」,订阅的增删改仍在订阅页。 */
+  subscriptions?: SubscriptionItem[];
   addCategory: (name: string, options?: { kind?: Category['kind']; parentId?: string }) => string;
   updateCategory?: (id: string, payload: Partial<Omit<Category, 'id'>>) => void;
   removeCategory?: (id: string) => void;
@@ -612,6 +615,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     trashedAccounts: [...(input.trashedAccounts || [])],
     transactions: [...input.transactions],
     trashedTransactions: [...(input.trashedTransactions || [])],
+    subscriptions: [...(input.subscriptions || [])],
     addCategory: input.addCategory,
     updateCategory:
       input.updateCategory ||

@@ -1,5 +1,20 @@
 import type { SubscriptionItem } from '../../../entities/subscription/types';
 
+/**
+ * 状态的中文文案 —— 给 AI 助手的工具结果用。
+ *
+ * 界面不走这张表(界面用 i18n 的 `subscriptions.status.*`,要跟着语言切换),
+ * 但工具结果不是界面文案:它回传给模型,而助手**始终用简体中文回答**。
+ * 所以这里给中文,和账户类型、账单分类那几处一样,避免模型自己把
+ * `due-soon` 译成「即将到期」以外的说法(实测会写成「快到期了」「马上逾期」)。
+ */
+export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionItem['status'], string> = {
+  active: '正常',
+  'due-soon': '即将到期',
+  expired: '已到期',
+  paused: '已暂停'
+};
+
 /** `<input type="date">` 与账本里存的到期日都是纯日期。 */
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

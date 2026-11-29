@@ -911,6 +911,7 @@ export function AssistantPage() {
     trashedAccounts,
     transactions,
     trashedTransactions,
+    subscriptions,
     addCategory,
     updateCategory,
     removeCategory,

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Account } from '../../../entities/account/types';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
+import type { SubscriptionItem } from '../../../entities/subscription/types';
 import type { ChatToolCall } from '../api/openaiCompatibleClient';
 import {
   ASSISTANT_AGENT_INSTRUCTIONS,
@@ -41,6 +42,81 @@ function createContext() {
   const trashed: TransactionItem[] = [];
   const trashedCategories: Category[] = [];
 
+  /*
+   * 订阅夹具:刻意混了币种、周期和状态,因为这正是「每月订阅要扣多少」最容易算错的三处 ——
+   * 年付/季付要折算、外币不能和人民币相加、已暂停的不能计入。
+   */
+  const subscriptions: SubscriptionItem[] = [
+    {
+      id: 'sub-netflix',
+      name: 'Netflix 高级会员',
+      kind: 'digital',
+      amount: 68,
+      currency: 'CNY',
+      billingCycle: 'monthly',
+      accountId: 'acc-card',
+      renewalDate: '2026-12-08',
+      status: 'active',
+      autoRenew: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-11-08T00:00:00.000Z'
+    },
+    {
+      id: 'sub-cloud',
+      name: '云盘年费',
+      kind: 'digital',
+      provider: 'CloudDrive',
+      amount: 240,
+      currency: 'CNY',
+      billingCycle: 'yearly',
+      renewalDate: '2026-12-01',
+      status: 'active',
+      autoRenew: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-11-01T00:00:00.000Z'
+    },
+    {
+      id: 'sub-spotify',
+      name: 'Spotify',
+      kind: 'digital',
+      amount: 15,
+      currency: 'USD',
+      billingCycle: 'monthly',
+      renewalDate: '2026-11-30',
+      status: 'due-soon',
+      autoRenew: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-11-01T00:00:00.000Z'
+    },
+    {
+      id: 'sub-gym',
+      name: '健身房季卡',
+      kind: 'membership',
+      amount: 300,
+      currency: 'CNY',
+      billingCycle: 'quarterly',
+      expireDate: '2027-03-01',
+      status: 'paused',
+      autoRenew: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-11-01T00:00:00.000Z'
+    },
+    {
+      id: 'sub-wps',
+      name: 'WPS 会员',
+      kind: 'digital',
+      note: '去年买的,已过期',
+      amount: 300,
+      currency: 'CNY',
+      billingCycle: 'yearly',
+      expireDate: '2026-10-01',
+      status: 'expired',
+      autoRenew: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z'
+    }
+  ];
+
   const ctx: AgentToolContext = {
     // 工作副本:与 store 数组分离,由工具执行时同步更新。
     categories: [...categories],
@@ -49,6 +125,7 @@ function createContext() {
     trashedAccounts: [...trashedAccounts],
     transactions: [...transactions],
     trashedTransactions: [...trashed],
+    subscriptions: [...subscriptions],
     addCategory: vi.fn((name: string, options?: { parentId?: string; kind?: Category['kind'] }) => {
       const existing = categories.find(
         (item) => item.name === name && (item.parentId || '') === (options?.parentId || '')
@@ -763,5 +840,103 @@ describe('assistantAgentTools:分类与找回', () => {
     );
     expect(JSON.parse(result.content)).toMatchObject({ ok: false });
     expect(result.content).toContain('includeTrashed=true');
+  });
+});
+
+/*
+ * 订阅查询(list_subscriptions)。
+ *
+ * 这块能力的价值全在口径上:订阅页的「预计月度固定成本」和助手回答同一个问题,
+ * 两处必须给同一个数。所以这里钉三件事 —— 周期折算、币种不混算、暂停不计入。
+ */
+describe('助手查订阅', () => {
+  function run(args: Record<string, unknown>) {
+    const { ctx } = createContext();
+    return JSON.parse(executeAssistantToolCall(createCall('list_subscriptions', args), ctx).content);
+  }
+
+  it('工具与提示词都暴露了订阅能力', () => {
+    const names = ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name);
+    expect(names).toContain('list_subscriptions');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('list_subscriptions');
+    // 说明「订阅不在流水里」,否则模型会去 summarize_transactions 凑一个数出来
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('summarize_transactions');
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('monthlyAmount');
+  });
+
+  it('年付/季付折算到每月,外币单独成组不折算汇率', () => {
+    const payload = run({});
+
+    expect(payload.ok).toBe(true);
+    expect(payload.totalCount).toBe(5);
+    expect(payload.count).toBe(5);
+    // 68 + 240/12 + 300/12 = 113;15 USD 不与人民币相加
+    expect(payload.monthlyByCurrency).toEqual([
+      { currency: 'CNY', amount: 113 },
+      { currency: 'USD', amount: 15 }
+    ]);
+
+    const byId = new Map(payload.subscriptions.map((item: { id: string }) => [item.id, item]));
+    expect(byId.get('sub-cloud')).toMatchObject({ billingCycle: '每年', monthlyAmount: 20 });
+    expect(byId.get('sub-netflix')).toMatchObject({
+      billingCycle: '每月',
+      monthlyAmount: 68,
+      statusLabel: '正常',
+      accountName: '招商银行卡',
+      kind: '数字订阅'
+    });
+    expect(byId.get('sub-spotify')).toMatchObject({ currency: 'USD', statusLabel: '即将到期' });
+  });
+
+  it('已暂停的订阅不计入月成本,但仍列出来并单独报数量', () => {
+    const payload = run({});
+
+    expect(payload.pausedCount).toBe(1);
+    // 季卡 300/3 = 100;算进去会是 213 —— 页面口径只为「还要扣的钱」服务,暂停的不算
+    expect(payload.monthlyByCurrency).toEqual([
+      { currency: 'CNY', amount: 113 },
+      { currency: 'USD', amount: 15 }
+    ]);
+    expect(payload.subscriptions.map((item: { id: string }) => item.id)).toContain('sub-gym');
+  });
+
+  it('已到期但未暂停的订阅仍计入(只有暂停才排除,与订阅页一致)', () => {
+    const payload = run({ status: 'expired' });
+
+    expect(payload.count).toBe(1);
+    expect(payload.subscriptions[0]).toMatchObject({ id: 'sub-wps', monthlyAmount: 25 });
+    // 合计始终是全部未暂停订阅,不跟着筛选走
+    expect(payload.monthlyByCurrency.find((e: { currency: string }) => e.currency === 'CNY')).toEqual({
+      currency: 'CNY',
+      amount: 113
+    });
+    expect(payload.matchedMonthlyByCurrency).toEqual([{ currency: 'CNY', amount: 25 }]);
+  });
+
+  it('按关键词命中名称、服务商和备注', () => {
+    expect(run({ keyword: '云盘' }).count).toBe(1);
+    expect(run({ keyword: 'clouddrive' }).count).toBe(1);
+    expect(run({ keyword: '去年买的' }).subscriptions[0].id).toBe('sub-wps');
+
+    const miss = run({ keyword: '这个订不存在的' });
+    expect(miss.ok).toBe(true);
+    expect(miss.count).toBe(0);
+    // 没查到也要把账本口径带回去,模型才能说清「账本里一共几个订阅」
+    expect(miss.monthlyByCurrency).toEqual([
+      { currency: 'CNY', amount: 113 },
+      { currency: 'USD', amount: 15 }
+    ]);
+  });
+
+  it('是只读操作:没有撤销项,也不改动订阅数据', () => {
+    const { ctx } = createContext();
+    const before = JSON.stringify(ctx.subscriptions);
+
+    const result = executeAssistantToolCall(createCall('list_subscriptions', {}), ctx);
+
+    expect(result.undo).toEqual([]);
+    expect(result.views[0].kind).toBe('read');
+    expect(result.views[0].undoable).toBe(false);
+    expect(JSON.stringify(ctx.subscriptions)).toBe(before);
   });
 });
