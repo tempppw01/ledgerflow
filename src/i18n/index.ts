@@ -3,7 +3,6 @@ import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { registerApiTranslator } from '../shared/lib/apiErrorTranslator';
 import { setFormattingLocale } from '../shared/lib/format';
-import enTranslation from './locales/en/translation.json';
 import zhTranslation from './locales/zh/translation.json';
 
 function resolveInitialLanguage(): 'zh' | 'en' {
@@ -41,8 +40,7 @@ i18n
     lng: initialLanguage,
     fallbackLng: 'zh',
     resources: {
-      zh: { translation: zhTranslation },
-      en: { translation: enTranslation }
+      zh: { translation: zhTranslation }
     },
     initImmediate: false,
     supportedLngs: ['zh', 'en'],
@@ -68,6 +66,33 @@ applyDocumentLanguage(i18n.language || initialLanguage);
 setFormattingLocale(i18n.language || initialLanguage);
 i18n.off('languageChanged', handleLanguageChanged);
 i18n.on('languageChanged', handleLanguageChanged);
+
+/**
+ * 英文语言包**按需加载**。
+ *
+ * 两个语言包 raw 合计 375 kB(gzip 约 109 kB),而一次会话只需要其中一种 ——
+ * 静态都打进入口 chunk,等于让中文用户白下 191 kB(gzip 53 kB)。
+ * 所以这里只同步打包默认语言(zh),英文等到真的要用时再 `import()`。
+ *
+ * 切换语言的路径必须先 await 它再 `changeLanguage`,否则会先渲染出一帧中文;
+ * 启动路径由 main.tsx 在渲染前 await(`languageResourcesReady`)。
+ */
+export async function ensureLanguageResources(language?: string): Promise<void> {
+  const target = String(language || i18n.resolvedLanguage || i18n.language || '').toLowerCase();
+  if (!target.startsWith('en')) return;
+  if (i18n.hasResourceBundle('en', 'translation')) return;
+
+  const { default: enTranslation } = await import('./locales/en/translation.json');
+  i18n.addResourceBundle('en', 'translation', enTranslation, true, true);
+}
+
+/** 启动时用:main.tsx 渲染前 await,英文用户就不会先看到一帧中文。 */
+export const languageResourcesReady = ensureLanguageResources(initialLanguage);
+
+// 从设置页/切换器切到英文时也补上(它们会先 await,这里只是兜底)。
+i18n.on('languageChanged', (language) => {
+  void ensureLanguageResources(language);
+});
 // API 层的错误文案走同一个 i18n 实例(那边不在模块顶层引入 i18n,避免影响初始化顺序)
 registerApiTranslator((key, options) => i18n.t(key, options));
 

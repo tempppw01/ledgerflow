@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ensureLanguageResources } from '../../i18n';
 import { useNavigate } from 'react-router-dom';
 import { fetchEmbeddings } from '../../features/assistant/api/openaiEmbeddingClient';
 import { fetchAiModels, sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
@@ -1373,7 +1374,11 @@ export function SettingsPage({
                 <select
                   value={currentLanguage}
                   onChange={(e) => {
-                    void i18n.changeLanguage(e.target.value === 'en' ? 'en' : 'zh');
+                    const nextLanguage = e.target.value === 'en' ? 'en' : 'zh';
+                    // 英文包是按需 chunk:先等它到位再切,免得闪一帧中文
+                    void ensureLanguageResources(nextLanguage).then(() =>
+                      i18n.changeLanguage(nextLanguage)
+                    );
                     showSaveToast();
                   }}
                 >

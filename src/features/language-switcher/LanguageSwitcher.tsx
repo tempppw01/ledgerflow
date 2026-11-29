@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ensureLanguageResources } from '../../i18n';
 import { CHEVRON_DOWN_ICON_URL, GLOBE_ICON_URL } from '../../shared/config/brandAssets';
 import { useMenuKeyboard } from '../../shared/lib/useMenuKeyboard';
 import './language-switcher.css';
@@ -63,7 +64,8 @@ export function LanguageSwitcher() {
       setOpen(false);
       triggerRef.current?.focus();
       if (language !== activeLanguage) {
-        void i18n.changeLanguage(language);
+        // 英文包是按需 chunk:先等它到位再切,免得闪一帧中文
+        void ensureLanguageResources(language).then(() => i18n.changeLanguage(language));
       }
     },
     [activeLanguage, i18n]

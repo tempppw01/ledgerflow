@@ -22,6 +22,16 @@ vi.mock('react-i18next', () => ({
   })
 }));
 
+/*
+ * 页面在切换语言时会先 await `ensureLanguageResources`(英文包是按需 chunk),
+ * 那会**加载真实的 i18n 模块** —— 而本文件把 react-i18next 整个 mock 掉了,
+ * 真模块初始化时会因为拿不到真实实例而报错。这里把它挡掉,只留一个可 await 的空实现。
+ */
+vi.mock('../../i18n', () => ({
+  ensureLanguageResources: () => Promise.resolve(),
+  default: { changeLanguage: () => Promise.resolve() }
+}));
+
 vi.mock('../../features/auth/ui/authContext', () => ({
   useAuth: () => ({
     user: {
