@@ -517,7 +517,7 @@
       "headlineAccent": "just say it",
       "featureVoiceNlTitle": "One-line logging",
       "featureOcrTitle": "Screenshot capture",
-      "featureEditTitle": "Look up and edit",
+      "featureEditTitle": "Lookups, subscriptions, budget",
       "briefPrefix": "This month: ",
       "briefExpense": "Spending",
       "briefIncome": "Income",
@@ -526,10 +526,10 @@
       "briefEmpty": "No data yet",
       "briefKeepLogging": "Keep logging",
       "briefCutLarge": "Rein in big-ticket items first",
-      "description": "Say \"lunch 28 yuan\" and it is recorded; paste a bill screenshot and I read it for you. You can also ask what your subscriptions cost each month, whether this month's budget still holds, or have me edit or delete an entry.",
+      "description": "Say \"lunch 28 yuan\" and it is recorded; paste a bill screenshot and I read it for you. You can also ask what your subscriptions cost each month, whether this month's budget still holds, or have me edit or delete an entry. You can also ask why a balance changed, or whether anything was logged twice.",
       "featureVoiceNlNote": "Plain language goes straight to the books",
       "featureOcrNote": "Check each entry before saving",
-      "featureEditNote": "Add, remove or change any entry"
+      "featureEditNote": "Ask about entries, subscriptions and budget — or spot duplicate entries"
     },
     "creditWelcome": {
       "sectionAria": "AI Credit Assistant",

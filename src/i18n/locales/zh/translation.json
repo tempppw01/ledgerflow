@@ -517,7 +517,7 @@
       "headlineAccent": "直接说就行",
       "featureVoiceNlTitle": "一句话记账",
       "featureOcrTitle": "截图识别",
-      "featureEditTitle": "查账改账",
+      "featureEditTitle": "查账、订阅与预算",
       "briefPrefix": "本月",
       "briefExpense": "支出",
       "briefIncome": "收入",
@@ -526,10 +526,10 @@
       "briefEmpty": "暂无",
       "briefKeepLogging": "继续记录",
       "briefCutLarge": "先控大额",
-      "description": "说“午饭 28 元”直接记账，贴账单截图自动识别；也能问“每月订阅要扣多少”“这个月预算还够吗”，或者让我改、删某一笔账单。",
+      "description": "说“午饭 28 元”直接记账，贴账单截图自动识别；也能问“每月订阅要扣多少”“这个月预算还够吗”，或者让我改、删某一笔账单。余额为什么变了、有没有重复记的账,也都可以直接问。",
       "featureVoiceNlNote": "自然语言直接入账",
       "featureOcrNote": "保存前逐笔核对",
-      "featureEditNote": "增删改都能交给它"
+      "featureEditNote": "账单、订阅、预算都问得出来,也能查有没有重复记账"
     },
     "creditWelcome": {
       "sectionAria": "AI 信贷管家",
