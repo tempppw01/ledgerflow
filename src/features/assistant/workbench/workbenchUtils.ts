@@ -529,6 +529,17 @@ function isFutureDate(dateText: string): boolean {
   return targetKey > todayKey;
 }
 
+/*
+ * 订阅建议的关键词表:宁缺勿滥。
+ *
+ * 它决定的是预览卡上那个**可选**的「加入订阅管理」按钮，而且误报比漏报更烦人 ——
+ * 把「移动硬盘」标成话费，用户下次就不信这个提示了。两个已知的误报源都是「词里套词」:
+ *
+ *   · 裸的「移动/联通/电信」会命中「移动硬盘」「移动电源」「电信诈骗」;
+ *   · 裸的 `pro` / `plus` 会命中 improve、property、process。
+ *
+ * 所以中文要求带上业务词(话费、月租、中国移动)，英文一律加词边界。
+ */
 function detectSubscriptionSuggestion(input: {
   type: TransactionType;
   note?: string;
@@ -539,14 +550,16 @@ function detectSubscriptionSuggestion(input: {
   const haystack = [input.note || '', input.category || '', ...(input.tags || [])].join(' ');
   if (!haystack.trim()) return undefined;
 
-  if (/(话费|通信费|流量包|手机套餐|宽带|月租|移动|联通|电信)/i.test(haystack)) {
+  if (/(话费|通信费|流量包|手机套餐|宽带|月租|中国移动|中国联通|中国电信)/i.test(haystack)) {
     return { kind: 'mobile', reason: '识别到话费/通信/套餐类关键词，像是周期性通信支出。' };
   }
-  if (/(会员|月卡|年卡|续费|自动续费|订阅|subscription|premium|plus|pro)/i.test(haystack)) {
+  if (
+    /(会员|月卡|年卡|续费|自动续费|订阅|subscription|\bpremium\b|\bplus\b|\bpro\b)/i.test(haystack)
+  ) {
     return { kind: 'membership', reason: '识别到会员/续费/订阅类关键词，像是周期性会员支出。' };
   }
   if (
-    /(spotify|netflix|youtube|icloud|google one|chatgpt|claude|midjourney|notion|figma|cursor)/i.test(
+    /(spotify|netflix|youtube|icloud|google one|chatgpt|claude|midjourney|notion|figma|cursor|腾讯视频|爱奇艺|优酷|芒果tv|哔哩哔哩|b站|网易云音乐|qq音乐|百度网盘|阿里云盘|夸克网盘|88vip)/i.test(
       haystack
     )
   ) {
