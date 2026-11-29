@@ -247,6 +247,7 @@ describe('useAssistantWorkbench Agent 工具', () => {
   it('同批工具调用不能伪造用户确认,后续用户回合确认后才删除账户', async () => {
     mockAiSettings();
     const removeAccount = vi.fn();
+    const removeCategory = vi.fn();
     const { fetchMock, state } = mockAgentChatFetch([
       createSseResponse([
         sse({
@@ -316,9 +317,36 @@ describe('useAssistantWorkbench Agent 工具', () => {
         ''
       ]),
       createSseResponse([
-        sseToolCallChunk('call_confirmed_delete', 'delete_account', {
-          name: '现金',
-          confirmLinkedTransactions: true
+        sse({
+          choices: [
+            {
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: 'call_confirmed_delete',
+                    type: 'function',
+                    function: {
+                      name: 'delete_account',
+                      arguments: JSON.stringify({
+                        name: '现金',
+                        confirmLinkedTransactions: true
+                      })
+                    }
+                  },
+                  {
+                    index: 1,
+                    id: 'call_unauthorized_category_delete',
+                    type: 'function',
+                    function: {
+                      name: 'delete_category',
+                      arguments: JSON.stringify({ name: '餐饮', confirmImpact: true })
+                    }
+                  }
+                ]
+              }
+            }
+          ]
         }),
         '',
         'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}',
@@ -347,6 +375,7 @@ describe('useAssistantWorkbench Agent 工具', () => {
         addCategory: vi.fn(),
         addAccount: vi.fn(),
         removeAccount,
+        removeCategory,
         addTransaction: vi.fn() as unknown as AddTransactionAction,
         updateTransaction: vi.fn(),
         removeTransaction: vi.fn(),
@@ -413,9 +442,10 @@ describe('useAssistantWorkbench Agent 工具', () => {
       );
     });
 
-    expect(state.chatCalls).toBe(6);
+    expect(state.chatCalls).toBe(5);
     expect(removeAccount).toHaveBeenCalledWith('acc-cash');
-    expect(result.current.rawContent).toContain('已删除现金账户');
+    expect(removeCategory).not.toHaveBeenCalled();
+    expect(result.current.rawContent).toContain('尚未收到');
     fetchMock.mockRestore();
   });
 

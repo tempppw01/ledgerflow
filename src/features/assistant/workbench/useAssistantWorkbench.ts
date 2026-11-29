@@ -906,6 +906,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
       const roundViews: AgentActionView[] = [];
       let confirmationRequired = false;
       let blockedByConfirmation = false;
+      let impactConfirmationConsumed = false;
       for (const call of calls) {
         // 模型在同一响应中不能把工具自己的“需要确认”回执当作用户授权。
         // 在得到真实账本影响后立即终止本轮，待用户下一条消息确认后再继续。
@@ -927,11 +928,8 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
         }
 
         const callTarget = getImpactTarget(call);
-        const isMatchingImpactConfirmation =
-          userExplicitlyConfirmedImpact &&
-          pendingImpactConfirmation?.toolName === call.name &&
-          pendingImpactConfirmation.target === callTarget;
         const matchesPendingImpact =
+          !impactConfirmationConsumed &&
           pendingImpactConfirmation !== null &&
           pendingImpactConfirmation.toolName === call.name &&
           pendingImpactConfirmation.target === callTarget &&
@@ -967,8 +965,9 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
               toolName: call.name,
               target: callTarget
             };
-          } else if (isMatchingImpactConfirmation && toolResult.ok === true) {
+          } else if (matchesPendingImpact && toolResult.ok === true) {
             pendingImpactConfirmationRef.current = null;
+            impactConfirmationConsumed = true;
           }
           if (confirmationRequired && typeof toolResult.error === 'string') {
             content = toolResult.error;
