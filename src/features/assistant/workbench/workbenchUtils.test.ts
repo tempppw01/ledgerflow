@@ -451,6 +451,35 @@ describe('workbenchUtils', () => {
     );
   });
 
+  it('rolls up all scoped transactions even when prompt rows are capped', () => {
+    const categories: Category[] = [{ id: 'cat-food', name: '餐饮', kind: 'expense' }];
+    const accounts: Account[] = [];
+    const today = new Date().toISOString().slice(0, 10);
+    const transactions: TransactionItem[] = Array.from({ length: 5 }, (_, index) => ({
+      id: `tx-${index}`,
+      type: 'expense',
+      categoryId: 'cat-food',
+      accountId: '',
+      amount: 10,
+      date: today,
+      note: `消费${index}`,
+      tags: [],
+      status: 'completed'
+    }));
+
+    const snapshot = JSON.parse(
+      buildTransactionPromptContext(transactions, categories, accounts, {
+        maxRows: 2
+      })
+    );
+
+    expect(snapshot.rows).toHaveLength(2);
+    expect(snapshot.scopedTransactions).toBe(5);
+    expect(snapshot.includedTransactions).toBe(2);
+    expect(snapshot.rowsTruncated).toBe(true);
+    expect(snapshot.summary.totalExpense).toBe(50);
+  });
+
   it('发给模型的合计必须冲减退款、且不计入待支付的行', () => {
     const categories: Category[] = [{ id: 'cat-food', name: '餐饮', kind: 'expense' }];
     const accounts: Account[] = [{ id: 'acc-wx', name: '微信钱包', type: 'virtual' }];

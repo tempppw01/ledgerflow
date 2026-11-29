@@ -265,7 +265,7 @@ export function buildTransactionPromptContext(
    */
   const originalsById = new Map(transactions.map((item) => [item.id, item]));
   const countableIds = new Set(filterCountableTransactions(transactions).map((item) => item.id));
-  const totals = rows.reduce(
+  const totals = scopedRows.reduce(
     (acc, item) => {
       const original = originalsById.get(item.id);
       if (!original || !countableIds.has(item.id)) {
@@ -285,7 +285,9 @@ export function buildTransactionPromptContext(
     {
       generatedAt: new Date().toISOString(),
       totalTransactions: transactions.length,
+      scopedTransactions: scopedRows.length,
       includedTransactions: rows.length,
+      rowsTruncated: scopedRows.length > rows.length,
       focusQuestion: options?.focusQuestion?.trim() || '',
       focusRecentDays: recentDays || null,
       availableAccounts: accounts.map((item) => ({
