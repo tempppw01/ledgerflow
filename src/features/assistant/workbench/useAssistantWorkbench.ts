@@ -169,6 +169,21 @@ function hasExplicitImpactConfirmation(text: string, target: string): boolean {
   );
 }
 
+function hasConfirmationFlag(call: ChatToolCall): boolean {
+  const confirmationArgs: Record<string, string> = {
+    delete_account: 'confirmLinkedTransactions',
+    delete_category: 'confirmImpact'
+  };
+  const confirmationArg = confirmationArgs[call.name];
+  if (!confirmationArg) return false;
+  try {
+    const args = JSON.parse(call.arguments) as Record<string, unknown>;
+    return args[confirmationArg] === true;
+  } catch {
+    return false;
+  }
+}
+
 function getImpactTarget(call: ChatToolCall): string {
   try {
     const args = JSON.parse(call.arguments) as Record<string, unknown>;
@@ -242,6 +257,8 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
   const agentUndoRef = useRef(new Map<string, () => void>());
 
   /** 清空上一轮 Agent 操作记录(每次提交新问题前调用)。 */
+  const pendingImpactConfirmationRef = useRef<PendingImpactConfirmation | null>(null);
+
   const resetAgentActions = useCallback(() => {
     agentUndoRef.current.clear();
     setAgentActions([]);
@@ -689,8 +706,6 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
    * Agent 多轮循环:模型可以先查账户/分类/账单或负债/还款流水,再增删改,最后用自然语言总结。
    * 每轮都支持流式输出;个别服务商不支持 tools 时自动降级为普通对话。
    */
-  const pendingImpactConfirmationRef = useRef<PendingImpactConfirmation | null>(null);
-
   const runAgentConversation = async (options: {
     systemPrompt: string;
     text: string;
@@ -916,11 +931,14 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
           userExplicitlyConfirmedImpact &&
           pendingImpactConfirmation?.toolName === call.name &&
           pendingImpactConfirmation.target === callTarget;
+        const matchesPendingImpact =
+          pendingImpactConfirmation !== null &&
+          pendingImpactConfirmation.toolName === call.name &&
+          pendingImpactConfirmation.target === callTarget &&
+          userExplicitlyConfirmedImpact;
         if (
-          pendingImpactConfirmation &&
-          (call.name !== pendingImpactConfirmation.toolName ||
-            callTarget !== pendingImpactConfirmation.target ||
-            !userExplicitlyConfirmedImpact)
+          (pendingImpactConfirmation && !matchesPendingImpact) ||
+          (!pendingImpactConfirmation && hasConfirmationFlag(call))
         ) {
           const confirmationError = '尚未收到针对该项影响的明确确认；本次操作未执行。';
           messages.push({
@@ -1497,6 +1515,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
 
   const resetWorkbench = () => {
     recognizeAbortRef.current?.abort();
+    pendingImpactConfirmationRef.current = null;
     recognizeAbortRef.current = null;
     recognizeInFlightRef.current = false;
     setTextInput('');

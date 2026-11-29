@@ -295,6 +295,27 @@ describe('useAssistantWorkbench Agent 工具', () => {
         ''
       ]),
       createSseResponse([
+        sseToolCallChunk('call_no_confirmation_delete', 'delete_account', {
+          name: '现金'
+        }),
+        '',
+        'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}',
+        '',
+        'data: [DONE]',
+        ''
+      ]),
+      createSseResponse([
+        sseToolCallChunk('call_refused_delete', 'delete_account', {
+          name: '现金',
+          confirmLinkedTransactions: true
+        }),
+        '',
+        'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}',
+        '',
+        'data: [DONE]',
+        ''
+      ]),
+      createSseResponse([
         sseToolCallChunk('call_confirmed_delete', 'delete_account', {
           name: '现金',
           confirmLinkedTransactions: true
@@ -345,6 +366,33 @@ describe('useAssistantWorkbench Agent 工具', () => {
     expect(removeAccount).not.toHaveBeenCalled();
     expect(result.current.rawContent).toContain('仍有 1 笔关联流水');
 
+    act(() => {
+      result.current.resetWorkbench();
+    });
+
+    await act(async () => {
+      await result.current.handleRecognizeWithPrompt(
+        '确认删除现金账户',
+        { imageDataUrls: [], pdfDataUrls: [] },
+        { task: 'chat', agent: true }
+      );
+    });
+
+    expect(state.chatCalls).toBe(2);
+    expect(removeAccount).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.handleRecognizeWithPrompt(
+        '删除现金账户',
+        { imageDataUrls: [], pdfDataUrls: [] },
+        { task: 'chat', agent: true }
+      );
+    });
+
+    expect(state.chatCalls).toBe(3);
+    expect(removeAccount).not.toHaveBeenCalled();
+    expect(result.current.rawContent).toContain('仍有 1 笔关联流水');
+
     await act(async () => {
       await result.current.handleRecognizeWithPrompt(
         '为什么要删除？',
@@ -353,7 +401,7 @@ describe('useAssistantWorkbench Agent 工具', () => {
       );
     });
 
-    expect(state.chatCalls).toBe(2);
+    expect(state.chatCalls).toBe(4);
     expect(removeAccount).not.toHaveBeenCalled();
     expect(result.current.rawContent).toContain('尚未收到');
 
@@ -365,7 +413,7 @@ describe('useAssistantWorkbench Agent 工具', () => {
       );
     });
 
-    expect(state.chatCalls).toBe(4);
+    expect(state.chatCalls).toBe(6);
     expect(removeAccount).toHaveBeenCalledWith('acc-cash');
     expect(result.current.rawContent).toContain('已删除现金账户');
     fetchMock.mockRestore();
