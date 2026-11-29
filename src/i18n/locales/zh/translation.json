@@ -862,7 +862,9 @@
         "debtReminder": "还款提醒",
         "plannedRepayment": "计划还款",
         "overdueRenewal": "续费已逾期",
-        "subscriptionRenewal": "订阅续费"
+        "subscriptionRenewal": "订阅续费",
+        "moreHidden": "只列出最近 5 项，还有 {{count}} 项未列出",
+        "moreHiddenOne": "只列出最近 5 项，还有 1 项未列出"
       },
       "simulation": {
         "aria": "资产负债变动模拟",

@@ -862,7 +862,9 @@
         "debtReminder": "Repayment reminder",
         "plannedRepayment": "Planned repayment",
         "overdueRenewal": "Renewal overdue",
-        "subscriptionRenewal": "Subscription renewal"
+        "subscriptionRenewal": "Subscription renewal",
+        "moreHidden": "Only the five nearest are listed; {{count}} more remain",
+        "moreHiddenOne": "Only the five nearest are listed; 1 more remains"
       },
       "simulation": {
         "aria": "Asset and liability projection",

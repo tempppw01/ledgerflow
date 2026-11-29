@@ -135,12 +135,17 @@ export function DashboardCashflowAgenda({
           <span>{t('dashboard.ui.cashflow.subtitle')}</span>
         </div>
         <strong>
-          {agenda.length
+          {/*
+            这里必须用 items.length(**真实**总数),不能用 agenda.length:
+            下面是截断过的前 5 条,拿它当标题数字会把「未来 30 天有 9 项安排」写成「5 项安排」,
+            用户既看不到另外 4 项,也不知道自己被少报了。
+          */}
+          {items.length
             ? t(
-                agenda.length === 1
+                items.length === 1
                   ? 'dashboard.ui.cashflow.onePlan'
                   : 'dashboard.ui.cashflow.manyPlans',
-                { count: agenda.length }
+                { count: items.length }
               )
             : t('dashboard.ui.cashflow.emptyCount')}
         </strong>
@@ -185,6 +190,17 @@ export function DashboardCashflowAgenda({
             <p className="dashboard-cashflow-empty">{t('dashboard.ui.cashflow.empty')}</p>
           )}
         </div>
+        {/* 只列最近 5 项,其余的被截断了 —— 说一句,别让它静默消失。 */}
+        {items.length > agenda.length ? (
+          <p className="dashboard-cashflow-more">
+            {t(
+              items.length - agenda.length === 1
+                ? 'dashboard.ui.cashflow.moreHiddenOne'
+                : 'dashboard.ui.cashflow.moreHidden',
+              { count: items.length - agenda.length }
+            )}
+          </p>
+        ) : null}
         <div className="dashboard-finance-todos" aria-label={t('dashboard.ui.cashflow.todoAria')}>
           <span className="dashboard-cashflow-todo-title">
             {t('dashboard.ui.cashflow.todoTitle')}

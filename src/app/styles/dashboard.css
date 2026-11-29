@@ -198,6 +198,8 @@
 .dashboard-cashflow-event b.is-expense { color: var(--color-expense-text); }
 .dashboard-cashflow-event b.is-income { color: var(--color-income-text); }
 .dashboard-cashflow-empty { margin: 0; padding: var(--space-4) 0; color: var(--color-text-secondary); font-size: var(--font-sm); }
+/* 列表被截断时的说明行(只列最近 5 项)。跟空态区分开:这里是有内容的。 */
+.dashboard-cashflow-more { margin: 0; color: var(--color-text-muted); font-size: var(--font-xs); }
 .dashboard-finance-todos { display: grid; align-content: start; gap: 6px; padding-left: var(--space-4); border-left: 1px solid var(--color-divider); }
 .dashboard-cashflow-todo-title { margin-bottom: 4px; color: var(--color-text-secondary); font-size: var(--font-xs); font-weight: 700; }
 .dashboard-finance-todos button { display: flex; align-items: center; gap: 8px; padding: 7px 0; border: 0; background: transparent; color: var(--color-text); text-align: left; cursor: pointer; }
