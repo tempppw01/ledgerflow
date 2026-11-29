@@ -8,7 +8,10 @@ import {
   SUBSCRIPTION_KIND_LABELS,
   toMonthlyAmount
 } from '../../subscriptions/model/subscriptionCost';
-import { SUBSCRIPTION_STATUS_LABELS } from '../../subscriptions/model/subscriptionStatus';
+import {
+  SUBSCRIPTION_STATUS_LABELS,
+  resolveSubscriptionStatus
+} from '../../subscriptions/model/subscriptionStatus';
 import type {
   AccountUpdatePayload,
   AddTransactionAction,
@@ -41,14 +44,15 @@ export interface AgentToolContext {
   transactions: TransactionItem[];
   trashedTransactions: TransactionItem[];
   /**
-   * 订阅。助手只读它们(订阅的增删改仍在订阅页),所以这里是纯数据,没有写回调 ——
-   * 但**必须有**:没有它,「我每月订阅扣多少钱」只能靠模型编。
+   * 订阅。查是只读的;新建会落到订阅列表(可撤销),但助手**不改不删**已有订阅 ——
+   * 改周期/金额要在订阅页里看清楚再改,这里只做「把刚说的这条记成订阅」。
    */
   subscriptions: SubscriptionItem[];
-  addCategory: (
-    name: string,
-    options?: { kind?: Category['kind']; parentId?: string }
+  addSubscription: (
+    payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ) => string;
+  removeSubscription: (id: string) => void;
+  addCategory: (name: string, options?: { kind?: Category['kind']; parentId?: string }) => string;
   updateCategory: (id: string, payload: Partial<Omit<Category, 'id'>>) => void;
   removeCategory: (id: string) => void;
   restoreCategory: (id: string) => void;
@@ -386,6 +390,47 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'create_subscription',
+      description:
+        '新增一个订阅(会员、话费套餐、包年服务等),记进订阅列表,之后由用户在订阅页续费/生成支出。只在用户明确要“记成订阅/加到订阅管理”时调用;如果只是「这个月 Netflix 花了 68」,那是账单,应该用 create_transactions。可撤销。',
+      parameters: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: '订阅名称,例如「Netflix 高级会员」' },
+          amount: { type: 'number', description: '每期金额,正数' },
+          currency: { type: 'string', description: '币种,默认 CNY;外币原样传入,不做汇率折算' },
+          billingCycle: {
+            type: 'string',
+            enum: ['monthly', 'quarterly', 'semiannual', 'yearly', 'custom'],
+            description: '计费周期,默认每月'
+          },
+          customCycleDays: {
+            type: 'number',
+            description: 'billingCycle=custom 时的天数,必须大于 0'
+          },
+          kind: {
+            type: 'string',
+            enum: ['digital', 'mobile', 'membership', 'other'],
+            description: '订阅类型:数字订阅/话费通信/会员卡/其他,认不出就用 other'
+          },
+          account: {
+            type: 'string',
+            description: '扣费账户名称,可省略;给了就必须是账本里已有的账户'
+          },
+          provider: { type: 'string', description: '服务商' },
+          note: { type: 'string', description: '备注' },
+          renewalDate: { type: 'string', description: '下次扣费日 YYYY-MM-DD' },
+          expireDate: { type: 'string', description: '到期日 YYYY-MM-DD' },
+          autoRenew: { type: 'boolean', description: '是否自动续费,默认 true' }
+        },
+        required: ['name', 'amount'],
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'create_transactions',
       description: '新增一笔或多笔账单。金额始终为正数,收入/支出由 type 决定;日期缺省为今天。',
       parameters: {
@@ -472,17 +517,65 @@ export const ASSISTANT_AGENT_TOOLS: ChatToolDefinition[] = [
 
 export const ASSISTANT_COMMAND_VOCABULARY = {
   accountQuery: ['有多少钱', '余额', '卡里', '卡内', '钱包', '零钱', '总资产', '净资产', '额度'],
-  category: ['分类', '新建分类', '加个分类', '改个名', '改名', '归类', '归到', '子分类', '并入', '删掉这个分类'],
+  category: [
+    '分类',
+    '新建分类',
+    '加个分类',
+    '改个名',
+    '改名',
+    '归类',
+    '归到',
+    '子分类',
+    '并入',
+    '删掉这个分类'
+  ],
   recycle: ['找回', '恢复', '删错了', '误删', '回收站', '撤销删除'],
-  subscriptionQuery: ['订阅', '会员', '续费', '月费', '年费', '包月', '自动续费', '扣费', '快要到期'],
+  subscriptionQuery: [
+    '订阅',
+    '会员',
+    '续费',
+    '月费',
+    '年费',
+    '包月',
+    '自动续费',
+    '扣费',
+    '快要到期'
+  ],
   createTransaction: ['花了', '买了', '付了', '扣了', '刷了', '支出', '消费', '转账', '付的'],
   createIncome: ['收到', '到账', '发了', '入账', '报销', '退款', '返现'],
   update: ['改成', '改一下', '不是', '应该是', '换成', '调整', '纠正', '记错了', '错了', '重新记'],
   delete: ['删掉', '去掉', '不要了', '取消这笔', '撤销', '移除', '清理', '撤掉', '清掉'],
   confirm: ['确认', '对', '没错', '可以', '是的', '删吧', '继续', '嗯', '行', '好的'],
   cancel: ['不对', '先别', '不要', '取消', '算了', '暂停', '不用了', '别记了', '先这样'],
-  time: ['今天', '昨天', '前天', '这周', '上周', '本月', '上月', '月初', '月底', '号', '日', '昨晚', '上礼拜'],
-  amount: ['块', '元', '毛', '角', '半', '万', '千', '两百', '三百五十', '一百二', '50大洋', '五百整']
+  time: [
+    '今天',
+    '昨天',
+    '前天',
+    '这周',
+    '上周',
+    '本月',
+    '上月',
+    '月初',
+    '月底',
+    '号',
+    '日',
+    '昨晚',
+    '上礼拜'
+  ],
+  amount: [
+    '块',
+    '元',
+    '毛',
+    '角',
+    '半',
+    '万',
+    '千',
+    '两百',
+    '三百五十',
+    '一百二',
+    '50大洋',
+    '五百整'
+  ]
 } as const;
 
 export const ASSISTANT_AGENT_INSTRUCTIONS = [
@@ -503,9 +596,12 @@ export const ASSISTANT_AGENT_INSTRUCTIONS = [
   '12. 删除分类调用 delete_category:它会让该分类下的账单变成“未分类”、子分类被提升为一级分类。命中这两种影响时,必须先把这个影响告诉用户并等确认,再带 confirmImpact=true 调一次;删错了用 restore_category 找回(先 list_categories(includeTrashed=true))。',
   '13. 用户要找回已删除的账单时,先 query_transactions(includeTrashed=true) 拿到 id,再 restore_transaction。退款/冲正会随原账单一起回来,如实说明恢复了几笔、有没有转成未分类。',
   '14. 订阅只能查:用户问“每月订阅要扣多少钱”“有哪些订阅要续费/快到期”“XX 会员多少钱”时调用 list_subscriptions。订阅费用**不在账单流水里**,不要用 summarize_transactions 或 query_transactions 去凑;没查到就直接说这个账本里没有匹配的订阅。',
-  '15. 说订阅金额时按工具结果的 monthlyAmount(已按月折算)讲,并说明这是「折算到每月」的口径;不同币种各自合计,**不做汇率折算**,不要把 USD/HKD 的数字和人民币加在一起。整个账本的月成本看 monthlyByCurrency(全部未暂停订阅),带筛选的一次提问看 matchedMonthlyByCurrency;已暂停(paused)的订阅不计入月成本,但要如实说出被排除在外。订阅的新增、修改、删除在订阅页完成,你不改动它们。',
+  '15. 说订阅金额时按工具结果的 monthlyAmount(已按月折算)讲,并说明这是「折算到每月」的口径;不同币种各自合计,**不做汇率折算**,不要把 USD/HKD 的数字和人民币加在一起。整个账本的月成本看 monthlyByCurrency(全部未暂停订阅),带筛选的一次提问看 matchedMonthlyByCurrency;已暂停(paused)的订阅不计入月成本,但要如实说出被排除在外。订阅的修改和删除仍在订阅页完成,你不改不删。',
+  '16. 只有用户明确要把某个服务「记成订阅/加到订阅管理」时才调用 create_subscription:名称和金额必填,周期、币种、扣费账户、下次扣费日有就带上,不确定就不要编。用户只是在说一笔已经花掉的钱时,那是账单,用 create_transactions —— 不要把同一件事同时记成订阅和流水。若返回「已存在同名同币种同金额的订阅」,如实说明并让用户去订阅页改金额或改名,不要换个写法硬塞第二条。',
   '【常见用户词汇】',
-  ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(([intent, words]) => `${intent}:${words.join('、')}`)
+  ...Object.entries(ASSISTANT_COMMAND_VOCABULARY).map(
+    ([intent, words]) => `${intent}:${words.join('、')}`
+  )
 ].join('\n');
 
 function parseArgs(raw: string): Record<string, unknown> {
@@ -551,8 +647,7 @@ function accountBalance(account: Account): number {
 function accountTransactionDelta(accountId: string, ctx: AgentToolContext): number {
   return ctx.transactions
     .filter(
-      (row) =>
-        row.accountId === accountId && !row.trashedAt && isBalanceAffectingStatus(row.status)
+      (row) => row.accountId === accountId && !row.trashedAt && isBalanceAffectingStatus(row.status)
     )
     .reduce((sum, row) => sum + getSignedAmount(row), 0);
 }
@@ -1162,7 +1257,7 @@ function executeCreate(args: Record<string, unknown>, ctx: AgentToolContext): Ag
         ctx.removeTransaction(id);
         const index = ctx.transactions.findIndex((row) => row.id === id);
         if (index >= 0) ctx.transactions.splice(index, 1);
-          recalculateContextAccountBalances(ctx);
+        recalculateContextAccountBalances(ctx);
       }
     });
   });
@@ -1310,7 +1405,9 @@ function executeQuery(args: Record<string, unknown>, ctx: AgentToolContext): Age
   const includeTrashed = args.includeTrashed === true;
 
   // 回收站里的账单不进 summarize(那是「花了多少」的口径);这里只用于「找回删错的那笔」。
-  const source = includeTrashed ? [...ctx.transactions, ...ctx.trashedTransactions] : ctx.transactions;
+  const source = includeTrashed
+    ? [...ctx.transactions, ...ctx.trashedTransactions]
+    : ctx.transactions;
 
   const rows = source
     .filter((row) => (typeFilter ? row.type === typeFilter : true))
@@ -1372,7 +1469,9 @@ function executeSummary(args: Record<string, unknown>, ctx: AgentToolContext): A
           : findCategoryName(ctx.categories, row.categoryId);
     const current = groups.get(label) || { label, income: 0, expense: 0, count: 0 };
     // 退款/冲正与原始方向相反:收入退款抵减收入,支出退款抵减支出。
-    const signed = isTransactionRefundLike(row) ? -Number(row.amount || 0) : Number(row.amount || 0);
+    const signed = isTransactionRefundLike(row)
+      ? -Number(row.amount || 0)
+      : Number(row.amount || 0);
     if (row.type === 'income') current.income += signed;
     else current.expense += signed;
     current.count += 1;
@@ -1410,7 +1509,7 @@ function executeSummary(args: Record<string, unknown>, ctx: AgentToolContext): A
   };
 }
 
-/* ---------- 订阅:只读查询(增删改仍在订阅页) ---------- */
+/* ---------- 订阅:查询(改/删仍交给订阅页) ---------- */
 
 const MAX_SUBSCRIPTION_ROWS = 50;
 
@@ -1493,7 +1592,9 @@ function executeListSubscriptions(
     .filter((item) => matchesSubscriptionKeyword(item, keyword))
     .sort((a, b) => dailyRenewalTime(a) - dailyRenewalTime(b));
 
-  const rows = filtered.slice(0, MAX_SUBSCRIPTION_ROWS).map((item) => serializeSubscription(item, ctx));
+  const rows = filtered
+    .slice(0, MAX_SUBSCRIPTION_ROWS)
+    .map((item) => serializeSubscription(item, ctx));
   const hasFilter = Boolean(keyword || statusFilter || cycleFilter);
 
   const payload: Record<string, unknown> = {
@@ -1530,6 +1631,185 @@ function executeListSubscriptions(
   };
 }
 
+/* ---------- 订阅:新建(改动仍留给订阅页) ---------- */
+
+const SUBSCRIPTION_CYCLE_VALUES: readonly string[] = [
+  'monthly',
+  'quarterly',
+  'semiannual',
+  'yearly',
+  'custom'
+];
+const SUBSCRIPTION_KIND_VALUES: readonly string[] = ['digital', 'mobile', 'membership', 'other'];
+
+function subscriptionFailure(error: string): AgentToolExecution {
+  return {
+    content: JSON.stringify({ ok: false, error, candidates: [] }),
+    views: [],
+    undo: []
+  };
+}
+
+/** 可选日期:没给就是 undefined,给了就必须是合法的 YYYY-MM-DD —— 不猜、不兜底到今天。 */
+function toOptionalDateKey(value: unknown): { key?: string; error?: string } {
+  const text = toText(value).trim();
+  if (!text) return {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return { error: `日期请用 YYYY-MM-DD 格式,收到的是:${text}` };
+  }
+  const parsed = new Date(`${text}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) {
+    return { error: `日期不存在:${text}` };
+  }
+  /*
+   * 必须按本地日历日回写比对一次:JS 的 Date 会把 2026-02-31 滚成 3 月 3 日而不是报错,
+   * 只看 getTime() 是否 NaN 就会把一个不存在的日期放进货架上的到期日。
+   */
+  const normalized = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(parsed.getDate()).padStart(2, '0')}`;
+  if (normalized !== text) {
+    return { error: `日期不存在:${text}` };
+  }
+  return { key: text };
+}
+
+/**
+ * 新建订阅。
+ *
+ * 校验口径照订阅页的表单抄(名称必填、金额 > 0、自定义周期必须给天数):「自定义周期但没天数」
+ * 的历史数据会让折算退化成「整笔金额当成每月」,把月合计放大好几倍 —— 界面已经不允许再存
+ * 这种数据,助手也不该造出来。
+ *
+ * 重复保护也是页面的口径:名称 + 币种 + 金额三者都相同才拒绝。少比一个条件都不拒绝,
+ * 因为「同一个 Netflix 涨价了」是合法的新记录。
+ */
+function executeCreateSubscription(
+  args: Record<string, unknown>,
+  ctx: AgentToolContext
+): AgentToolExecution {
+  const name = toText(args.name).trim();
+  if (!name) return subscriptionFailure('订阅名称不能为空。');
+  if (name.length > 40) return subscriptionFailure('订阅名称不要超过 40 个字符。');
+  if (/[<>]/.test(name)) return subscriptionFailure('订阅名称不能包含 < 或 >。');
+
+  const rawAmount = toNumber(args.amount);
+  if (rawAmount === null || !Number.isFinite(rawAmount) || rawAmount <= 0) {
+    return subscriptionFailure('订阅金额必须是大于 0 的数字。');
+  }
+  const amount = normalizeMoney(rawAmount);
+
+  const currency = (toText(args.currency).trim() || 'CNY').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    return subscriptionFailure(`币种请用三位字母代码(如 CNY、USD),收到的是:${currency}`);
+  }
+
+  const billingCycle = toText(args.billingCycle).trim() || 'monthly';
+  if (!SUBSCRIPTION_CYCLE_VALUES.includes(billingCycle)) {
+    return subscriptionFailure('计费周期必须是 monthly、quarterly、semiannual、yearly 或 custom。');
+  }
+  const customCycleDays = toNumber(args.customCycleDays);
+  if (billingCycle === 'custom' && !(customCycleDays && customCycleDays > 0)) {
+    return subscriptionFailure('选择自定义周期时必须同时给出大于 0 的天数(customCycleDays)。');
+  }
+
+  const kindInput = toText(args.kind).trim();
+  const kind = SUBSCRIPTION_KIND_VALUES.includes(kindInput)
+    ? (kindInput as SubscriptionItem['kind'])
+    : 'other';
+
+  const renewal = toOptionalDateKey(args.renewalDate);
+  if (renewal.error) return subscriptionFailure(renewal.error);
+  const expire = toOptionalDateKey(args.expireDate);
+  if (expire.error) return subscriptionFailure(expire.error);
+
+  /*
+   * 扣费账户:给了就必须能在账本里找到。挂到一个不存在的账户上,用户在订阅页
+   * 看到的是一个查无此账户的订阅 —— 所以这里失败并让他先确认账户名,而不是静默丢掉。
+   */
+  const accountName = toText(args.account).trim();
+  let accountId: string | undefined;
+  if (accountName) {
+    const matched = ctx.accounts.find(
+      (item) => item.name.trim().toLowerCase() === accountName.toLowerCase()
+    );
+    if (!matched) {
+      return subscriptionFailure(
+        `未找到账户:${accountName}。请先调用 list_accounts 确认账户名称,或省略账户。`
+      );
+    }
+    accountId = matched.id;
+  }
+
+  const duplicate = ctx.subscriptions.find(
+    (item) =>
+      item.name.trim().toLowerCase() === name.toLowerCase() &&
+      (item.currency || 'CNY').toUpperCase() === currency &&
+      normalizeMoney(Number(item.amount || 0)) === amount
+  );
+  if (duplicate) {
+    return subscriptionFailure(
+      `已存在同名同币种同金额的订阅「${duplicate.name}」,没有重复创建。要改金额或周期请去订阅页编辑。`
+    );
+  }
+
+  const payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'> = {
+    name,
+    kind,
+    amount,
+    currency,
+    billingCycle: billingCycle as SubscriptionItem['billingCycle'],
+    customCycleDays: billingCycle === 'custom' ? (customCycleDays as number) : undefined,
+    accountId,
+    provider: toText(args.provider).trim() || undefined,
+    note: toText(args.note).trim() || undefined,
+    renewalDate: renewal.key,
+    expireDate: expire.key,
+    autoRenew: args.autoRenew !== false
+  };
+
+  const id = ctx.addSubscription(payload);
+  const now = new Date().toISOString();
+  // 状态按 store 的同一套推导算一次,好让同一轮对话里的 list_subscriptions 立刻看到它。
+  const row: SubscriptionItem = {
+    ...payload,
+    id,
+    status: resolveSubscriptionStatus({ ...payload, status: 'active' }),
+    createdAt: now,
+    updatedAt: now
+  };
+  ctx.subscriptions.push(row);
+
+  const monthly = normalizeMoney(toMonthlyAmount(row));
+  const viewId = toViewId('agent-subscription-create', 0);
+  return {
+    content: JSON.stringify({
+      ok: true,
+      createdId: id,
+      subscription: serializeSubscription(row, ctx)
+    }),
+    views: [
+      {
+        id: viewId,
+        kind: 'create',
+        label: `已新建订阅:${name} ${currency} ${amount.toFixed(2)} / ${BILLING_CYCLE_LABELS[billingCycle]}(折合 ${currency} ${monthly.toFixed(2)}/月)`,
+        undoable: true
+      }
+    ],
+    undo: [
+      {
+        id: viewId,
+        run: () => {
+          ctx.removeSubscription(id);
+          const index = ctx.subscriptions.findIndex((item) => item.id === id);
+          if (index >= 0) ctx.subscriptions.splice(index, 1);
+        }
+      }
+    ]
+  };
+}
+
 /* ---------- 分类:定位、影响面、增删改与找回 ---------- */
 
 interface CategoryTargetResolution {
@@ -1539,10 +1819,7 @@ interface CategoryTargetResolution {
 }
 
 function normalizeCategoryNameInput(value: unknown): string {
-  return toText(value)
-    .replace(/[<>]/g, '')
-    .replace(/\s+/g, ' ')
-    .slice(0, 24);
+  return toText(value).replace(/[<>]/g, '').replace(/\s+/g, ' ').slice(0, 24);
 }
 
 function categoryKindLabel(kind?: Category['kind']): string {
@@ -1613,7 +1890,10 @@ function resolveCategoryTarget(
     : pool.filter((item) => item.name.toLowerCase().includes(normalized));
   if (matches.length === 1) return { category: matches[0] };
   if (!matches.length) {
-    return { error: `未找到${label}:${name}`, candidates: [] as Array<{ id: string; name: string }> };
+    return {
+      error: `未找到${label}:${name}`,
+      candidates: [] as Array<{ id: string; name: string }>
+    };
   }
   return {
     error: `找到多个匹配的${label},请先确认要操作哪一个:${matches.map((item) => item.name).join('、')}`,
@@ -1634,7 +1914,12 @@ function categoryFailure(
 
 type ParentResolution =
   | { changed: false }
-  | { changed: true; parentId?: string; error?: string; candidates?: Array<{ id: string; name: string }> };
+  | {
+      changed: true;
+      parentId?: string;
+      error?: string;
+      candidates?: Array<{ id: string; name: string }>;
+    };
 
 /**
  * 解析「上级分类」参数:空字符串 = 移回一级分类;未传 = 不改归属。
@@ -1725,7 +2010,11 @@ function executeCreateCategory(
   ctx.categories.push(category);
   const viewId = toViewId('agent-category-create', ctx.categories.length);
   return {
-    content: JSON.stringify({ ok: true, createdId: id, category: serializeCategory(category, ctx) }),
+    content: JSON.stringify({
+      ok: true,
+      createdId: id,
+      category: serializeCategory(category, ctx)
+    }),
     views: [
       {
         id: viewId,
@@ -1798,7 +2087,11 @@ function executeUpdateCategory(
 
   const viewId = toViewId('agent-category-update', 0);
   return {
-    content: JSON.stringify({ ok: true, updatedId: target.id, category: serializeCategory(after, ctx) }),
+    content: JSON.stringify({
+      ok: true,
+      updatedId: target.id,
+      category: serializeCategory(after, ctx)
+    }),
     views: [
       {
         id: viewId,
@@ -1911,7 +2204,11 @@ function executeRestoreCategory(
   ctx.restoreCategory(target.id);
   if (parentMissing) ctx.updateCategory(target.id, { parentId: undefined });
   ctx.trashedCategories = ctx.trashedCategories.filter((item) => item.id !== target.id);
-  const restored: Category = { ...target, trashedAt: undefined, parentId: parentMissing ? undefined : target.parentId };
+  const restored: Category = {
+    ...target,
+    trashedAt: undefined,
+    parentId: parentMissing ? undefined : target.parentId
+  };
   if (!ctx.categories.some((item) => item.id === target.id)) ctx.categories.push(restored);
 
   const viewId = toViewId('agent-category-restore', 0);
@@ -2002,7 +2299,9 @@ function executeRestoreTransaction(
         id: viewId,
         kind: 'update',
         label: `已从回收站恢复${result.restoredCount > 1 ? ` ${result.restoredCount} 笔账单` : `:${target.note || findCategoryName(ctx.categories, target.categoryId)} ¥${Number(target.amount).toFixed(2)}`}${
-          result.uncategorizedCount ? `(${result.uncategorizedCount} 笔分类已不在,按未分类恢复)` : ''
+          result.uncategorizedCount
+            ? `(${result.uncategorizedCount} 笔分类已不在,按未分类恢复)`
+            : ''
         }`,
         undoable: true
       }
@@ -2095,6 +2394,8 @@ export function executeAssistantToolCall(
       return executeSummary(args, ctx);
     case 'list_subscriptions':
       return executeListSubscriptions(args, ctx);
+    case 'create_subscription':
+      return executeCreateSubscription(args, ctx);
     case 'create_transactions':
       return executeCreate(args, ctx);
     case 'update_transaction':

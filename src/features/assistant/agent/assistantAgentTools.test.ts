@@ -126,6 +126,22 @@ function createContext() {
     transactions: [...transactions],
     trashedTransactions: [...trashed],
     subscriptions: [...subscriptions],
+    // 新建订阅的 mock:store 只回 id,行由工具自己组装(与真实 store 的契约一致)
+    addSubscription: vi.fn((payload) => {
+      const id = `sub-new-${subscriptions.length + 1}`;
+      subscriptions.push({
+        ...payload,
+        id,
+        status: 'active',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+      return id;
+    }),
+    removeSubscription: vi.fn((id: string) => {
+      const index = subscriptions.findIndex((item) => item.id === id);
+      if (index >= 0) subscriptions.splice(index, 1);
+    }),
     addCategory: vi.fn((name: string, options?: { parentId?: string; kind?: Category['kind'] }) => {
       const existing = categories.find(
         (item) => item.name === name && (item.parentId || '') === (options?.parentId || '')
@@ -623,25 +639,25 @@ describe('assistantAgentTools', () => {
 
     const afterCreate = executeAssistantToolCall(createCall('list_accounts', {}), ctx);
     expect(
-      (JSON.parse(afterCreate.content) as { accounts: Array<{ id: string; balance: number }> })
-        .accounts.find((item) => item.id === 'acc-wechat')?.balance
+      (
+        JSON.parse(afterCreate.content) as { accounts: Array<{ id: string; balance: number }> }
+      ).accounts.find((item) => item.id === 'acc-wechat')?.balance
     ).toBe(175);
 
-    executeAssistantToolCall(
-      createCall('update_transaction', { id: createdId, amount: 40 }),
-      ctx
-    );
+    executeAssistantToolCall(createCall('update_transaction', { id: createdId, amount: 40 }), ctx);
     const afterUpdate = executeAssistantToolCall(createCall('list_accounts', {}), ctx);
     expect(
-      (JSON.parse(afterUpdate.content) as { accounts: Array<{ id: string; balance: number }> })
-        .accounts.find((item) => item.id === 'acc-wechat')?.balance
+      (
+        JSON.parse(afterUpdate.content) as { accounts: Array<{ id: string; balance: number }> }
+      ).accounts.find((item) => item.id === 'acc-wechat')?.balance
     ).toBe(160);
 
     executeAssistantToolCall(createCall('delete_transaction', { id: createdId }), ctx);
     const afterDelete = executeAssistantToolCall(createCall('list_accounts', {}), ctx);
     expect(
-      (JSON.parse(afterDelete.content) as { accounts: Array<{ id: string; balance: number }> })
-        .accounts.find((item) => item.id === 'acc-wechat')?.balance
+      (
+        JSON.parse(afterDelete.content) as { accounts: Array<{ id: string; balance: number }> }
+      ).accounts.find((item) => item.id === 'acc-wechat')?.balance
     ).toBe(200);
   });
 });
@@ -789,14 +805,19 @@ describe('assistantAgentTools:分类与找回', () => {
   it('restore_category 把分类找回;上级还在回收站时按一级分类恢复', () => {
     const { ctx, categories } = createContext();
 
-    executeAssistantToolCall(createCall('delete_category', { name: '餐饮', confirmImpact: true }), ctx);
+    executeAssistantToolCall(
+      createCall('delete_category', { name: '餐饮', confirmImpact: true }),
+      ctx
+    );
     const listed = executeAssistantToolCall(
       createCall('list_categories', { includeTrashed: true }),
       ctx
     );
-    const trashedList = (JSON.parse(listed.content) as {
-      trashedCategories: Array<{ id: string; name: string }>;
-    }).trashedCategories;
+    const trashedList = (
+      JSON.parse(listed.content) as {
+        trashedCategories: Array<{ id: string; name: string }>;
+      }
+    ).trashedCategories;
     expect(trashedList.map((item) => item.name)).toContain('餐饮');
 
     const restored = executeAssistantToolCall(
@@ -815,9 +836,11 @@ describe('assistantAgentTools:分类与找回', () => {
       createCall('query_transactions', { includeTrashed: true }),
       ctx
     );
-    const rows = (JSON.parse(listed.content) as {
-      transactions: Array<{ id: string; trashed: boolean }>;
-    }).transactions;
+    const rows = (
+      JSON.parse(listed.content) as {
+        transactions: Array<{ id: string; trashed: boolean }>;
+      }
+    ).transactions;
     expect(rows.find((item) => item.id === 'tx-lunch')?.trashed).toBe(true);
 
     const restored = executeAssistantToolCall(
@@ -852,7 +875,9 @@ describe('assistantAgentTools:分类与找回', () => {
 describe('助手查订阅', () => {
   function run(args: Record<string, unknown>) {
     const { ctx } = createContext();
-    return JSON.parse(executeAssistantToolCall(createCall('list_subscriptions', args), ctx).content);
+    return JSON.parse(
+      executeAssistantToolCall(createCall('list_subscriptions', args), ctx).content
+    );
   }
 
   it('工具与提示词都暴露了订阅能力', () => {
@@ -906,7 +931,9 @@ describe('助手查订阅', () => {
     expect(payload.count).toBe(1);
     expect(payload.subscriptions[0]).toMatchObject({ id: 'sub-wps', monthlyAmount: 25 });
     // 合计始终是全部未暂停订阅,不跟着筛选走
-    expect(payload.monthlyByCurrency.find((e: { currency: string }) => e.currency === 'CNY')).toEqual({
+    expect(
+      payload.monthlyByCurrency.find((e: { currency: string }) => e.currency === 'CNY')
+    ).toEqual({
       currency: 'CNY',
       amount: 113
     });
@@ -938,5 +965,120 @@ describe('助手查订阅', () => {
     expect(result.views[0].kind).toBe('read');
     expect(result.views[0].undoable).toBe(false);
     expect(JSON.stringify(ctx.subscriptions)).toBe(before);
+  });
+});
+
+/*
+ * 新建订阅(create_subscription)。
+ *
+ * 校验口径照订阅页的表单抄:名称必填、金额 > 0、自定义周期必须给天数、
+ * 「同名 + 同币种 + 同金额」才判重复。这几条都是页面已经在守的线,助手不能比界面更松。
+ */
+describe('助手新建订阅', () => {
+  function create(args: Record<string, unknown>) {
+    const { ctx } = createContext();
+    const result = executeAssistantToolCall(createCall('create_subscription', args), ctx);
+    return { ctx, result, payload: JSON.parse(result.content) };
+  }
+
+  it('工具与提示词都暴露了新建订阅,并提醒「已经花掉的钱是账单」', () => {
+    expect(ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name)).toContain(
+      'create_subscription'
+    );
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('create_subscription');
+    // 否则模型会把「这个月 Netflix 花了 68」也记成订阅,同一个月两处口径
+    expect(ASSISTANT_AGENT_INSTRUCTIONS).toContain('create_transactions');
+  });
+
+  it('建出来的订阅字段齐全,同一轮里立刻查得到', () => {
+    const { ctx, result, payload } = create({
+      name: '腾讯视频超级影视VIP',
+      amount: 258,
+      currency: 'cny',
+      billingCycle: 'yearly',
+      kind: 'membership',
+      account: '招商银行卡',
+      // 用远期日期是为了让状态稳定落在「正常」,不随跑测试的日期漂移
+      renewalDate: '2099-12-31'
+    });
+
+    expect(payload.ok).toBe(true);
+    expect(payload.subscription).toMatchObject({
+      name: '腾讯视频超级影视VIP',
+      currency: 'CNY',
+      kind: '会员卡',
+      billingCycle: '每年',
+      monthlyAmount: 21.5,
+      accountName: '招商银行卡',
+      statusLabel: '正常',
+      autoRenew: true
+    });
+    expect(result.views[0]).toMatchObject({ kind: 'create', undoable: true });
+
+    // 同一轮对话内再查:新订阅必须已经在列表和月成本里(113 + 258/12 = 134.5)
+    const listed = JSON.parse(
+      executeAssistantToolCall(createCall('list_subscriptions', {}), ctx).content
+    );
+    expect(listed.count).toBe(6);
+    expect(listed.monthlyByCurrency).toEqual([
+      { currency: 'CNY', amount: 134.5 },
+      { currency: 'USD', amount: 15 }
+    ]);
+    expect(listed.subscriptions.map((item: { id: string }) => item.id)).toContain(
+      payload.createdId
+    );
+  });
+
+  it('撤销会把这条订阅移走,并调用 store 的删除', () => {
+    const { ctx, result, payload } = create({
+      name: '得到会员',
+      amount: 148,
+      billingCycle: 'yearly'
+    });
+
+    expect(ctx.subscriptions.some((item) => item.id === payload.createdId)).toBe(true);
+    result.undo[0].run();
+    expect(ctx.removeSubscription).toHaveBeenCalledWith(payload.createdId);
+    expect(ctx.subscriptions.some((item) => item.id === payload.createdId)).toBe(false);
+  });
+
+  it('校验不通过时什么也不写:名称、金额、自定义周期天数、日期、币种', () => {
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ amount: 30 }, '订阅名称不能为空'],
+      [{ name: '某会员', amount: 0 }, '订阅金额必须是大于 0 的数字'],
+      [{ name: '某会员', amount: -1 }, '订阅金额必须是大于 0 的数字'],
+      [{ name: '某会员', amount: 30, billingCycle: 'custom' }, '必须同时给出大于 0 的天数'],
+      [{ name: '某会员', amount: 30, renewalDate: '12/20/2026' }, 'YYYY-MM-DD'],
+      [{ name: '某会员', amount: 30, expireDate: '2026-02-31' }, '日期不存在'],
+      [{ name: '某会员', amount: 30, currency: '人民币' }, '三位字母代码']
+    ];
+
+    cases.forEach(([args, expected]) => {
+      const { ctx, payload } = create(args);
+      expect(payload.ok).toBe(false);
+      expect(payload.error).toContain(expected);
+      // 失败必须是「什么都没发生」:订阅数量还是夹具那 5 条
+      expect(ctx.subscriptions).toHaveLength(5);
+    });
+  });
+
+  it('同名 + 同币种 + 同金额的订阅会被拒绝,不重复建两条', () => {
+    const { ctx, payload } = create({ name: 'Netflix 高级会员', amount: 68, currency: 'CNY' });
+
+    expect(payload.ok).toBe(false);
+    expect(payload.error).toContain('已存在同名同币种同金额的订阅');
+    expect(ctx.subscriptions).toHaveLength(5);
+
+    // 涨价了就是合法的新记录(同名同币种但金额不同)
+    const raised = create({ name: 'Netflix 高级会员', amount: 78, currency: 'CNY' });
+    expect(raised.payload.ok).toBe(true);
+  });
+
+  it('扣费账户写错时先失败,别把订阅挂到查无此账户上', () => {
+    const { ctx, payload } = create({ name: '某会员', amount: 30, account: '不存在的银行卡' });
+
+    expect(payload.ok).toBe(false);
+    expect(payload.error).toContain('list_accounts');
+    expect(ctx.subscriptions).toHaveLength(5);
   });
 });

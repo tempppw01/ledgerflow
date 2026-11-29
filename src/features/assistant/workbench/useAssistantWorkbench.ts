@@ -121,8 +121,12 @@ interface UseAssistantWorkbenchInput {
   trashedAccounts?: Account[];
   transactions: TransactionItem[];
   trashedTransactions?: TransactionItem[];
-  /** 订阅只读快照:助手据此回答「每月订阅要扣多少」,订阅的增删改仍在订阅页。 */
+  /** 订阅只读快照:助手据此回答「每月订阅要扣多少」;新建走下面两个回调,改/删仍在订阅页。 */
   subscriptions?: SubscriptionItem[];
+  addSubscription?: (
+    payload: Omit<SubscriptionItem, 'id' | 'createdAt' | 'updatedAt' | 'status'>
+  ) => string;
+  removeSubscription?: (id: string) => void;
   addCategory: (name: string, options?: { kind?: Category['kind']; parentId?: string }) => string;
   updateCategory?: (id: string, payload: Partial<Omit<Category, 'id'>>) => void;
   removeCategory?: (id: string) => void;
@@ -616,6 +620,16 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     transactions: [...input.transactions],
     trashedTransactions: [...(input.trashedTransactions || [])],
     subscriptions: [...(input.subscriptions || [])],
+    addSubscription:
+      input.addSubscription ||
+      (() => {
+        throw new Error('订阅新增能力尚未连接,请刷新页面后重试。');
+      }),
+    removeSubscription:
+      input.removeSubscription ||
+      (() => {
+        throw new Error('订阅删除能力尚未连接,请刷新页面后重试。');
+      }),
     addCategory: input.addCategory,
     updateCategory:
       input.updateCategory ||
@@ -662,9 +676,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
   /**
    * 信贷管家工具上下文工作副本:与 store 数组分离,同一轮内多次工具调用互相可见。
    */
-  const buildCreditToolContext = (
-    creditDrafts = input.creditDrafts || []
-  ): CreditAgentContext => ({
+  const buildCreditToolContext = (creditDrafts = input.creditDrafts || []): CreditAgentContext => ({
     debts: [...(input.debts || [])],
     repaymentRecords: [...(input.repaymentRecords || [])],
     creditDrafts: [...creditDrafts],
@@ -826,8 +838,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
           } catch {
             throw error;
           }
-        } else
-        if (toolsAvailable && /HTTP_(400|404|422)/.test(message)) {
+        } else if (toolsAvailable && /HTTP_(400|404|422)/.test(message)) {
           try {
             // 先尝试非流式 + tools:部分服务商只支持非流式函数调用。
             const fallback = await sendAiChat({
@@ -1034,9 +1045,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
       const agentEnabled = options?.agent === true;
       let activeCreditDrafts = input.creditDrafts || [];
       const currentCreditFragment =
-        agentEnabled && input.sceneMode === 'credit'
-          ? parseCreditDraftFragment(cleanPrompt)
-          : null;
+        agentEnabled && input.sceneMode === 'credit' ? parseCreditDraftFragment(cleanPrompt) : null;
       if (agentEnabled && input.sceneMode === 'credit') {
         if (currentCreditFragment) {
           const merged = mergeCreditDraftList(activeCreditDrafts, currentCreditFragment);
@@ -1060,7 +1069,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
       const now = Date.now();
       const embeddingCooldownActive = now > 0 && now < embeddingCooldownUntilRef.current;
       const effectiveEnableEmbeddingModel =
-    enableEmbeddingModel && !embeddingCooldownActive && Boolean(effectiveEmbeddingModel.trim());
+        enableEmbeddingModel && !embeddingCooldownActive && Boolean(effectiveEmbeddingModel.trim());
 
       setEmbeddingDebug(
         createIdleEmbeddingDebug(

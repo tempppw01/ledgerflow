@@ -170,7 +170,9 @@ function CreditCardSkeleton({ count = 2 }: { count?: number }) {
               <strong className="chat-skeleton-line chat-skeleton-line-lg">&nbsp;</strong>
               <span className="chat-skeleton-line chat-skeleton-line-sm">&nbsp;</span>
             </div>
-            <em className="chat-credit-confidence is-medium chat-skeleton-pill">{tf('assistant.ledger.recognizing', '识别中')}</em>
+            <em className="chat-credit-confidence is-medium chat-skeleton-pill">
+              {tf('assistant.ledger.recognizing', '识别中')}
+            </em>
           </div>
           <div className="chat-credit-grid">
             {Array.from({ length: 6 }, (_, gridIndex) => (
@@ -265,8 +267,7 @@ const LEGACY_BOOKKEEPING_HISTORY_KEY = 'ledgerflow.assistant.chatHistory.bookkee
 
 const ASSISTANT_MODE_ORDER: AssistantMode[] = ['assistant', 'credit', 'investment'];
 
-const ASSISTANT_INTRO_ILLUSTRATION_URL =
-  '/cdn/Illustrations/importing.svg';
+const ASSISTANT_INTRO_ILLUSTRATION_URL = '/cdn/Illustrations/importing.svg';
 
 function renderChatAvatar(kind: 'assistant' | 'user' | 'success') {
   if (kind === 'success') {
@@ -899,6 +900,7 @@ export function AssistantPage() {
   const removeTransaction = useFinanceStore((s) => s.removeTransaction);
   const restoreTransaction = useFinanceStore((s) => s.restoreTransaction);
   const addSubscription = useFinanceStore((s) => s.addSubscription);
+  const removeSubscription = useFinanceStore((s) => s.removeSubscription);
   const addDebt = useAppPreferences((s) => s.addDebt);
 
   const wb = useAssistantWorkbench({
@@ -912,6 +914,8 @@ export function AssistantPage() {
     transactions,
     trashedTransactions,
     subscriptions,
+    addSubscription,
+    removeSubscription,
     addCategory,
     updateCategory,
     removeCategory,
@@ -1164,7 +1168,11 @@ export function AssistantPage() {
   };
 
   // 重复账单对比确认也是 aria-modal 弹层。
-  useDialogFocus(duplicateReviewOpen && Boolean(currentDuplicateReview), duplicateDialogRef, handleCancelDuplicateReview);
+  useDialogFocus(
+    duplicateReviewOpen && Boolean(currentDuplicateReview),
+    duplicateDialogRef,
+    handleCancelDuplicateReview
+  );
 
   const handleCreateSubscriptionFromEntry = (entryId: string) => {
     const entry = wb.entries.find((item) => item.id === entryId);
@@ -1307,10 +1315,12 @@ export function AssistantPage() {
           uncategorizedCount === 1
             ? 'assistant.todos.uncategorizedDetailOne'
             : 'assistant.todos.uncategorizedDetail',
-          '还有 {{count}} 笔交易未分类，建议今天先补齐。').replace('{{count}}', String(uncategorizedCount)),
+          '还有 {{count}} 笔交易未分类，建议今天先补齐。'
+        ).replace('{{count}}', String(uncategorizedCount)),
         level: uncategorizedCount > 0 ? 'warning' : 'default',
         count: uncategorizedCount,
-        statusLabel: uncategorizedCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
+        statusLabel:
+          uncategorizedCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
         href: `/transactions?categoryId=${EMPTY_CATEGORY_FILTER_VALUE}`
       },
       {
@@ -1320,20 +1330,21 @@ export function AssistantPage() {
           pendingRefundCount === 1
             ? 'assistant.todos.refundLinkDetailOne'
             : 'assistant.todos.refundLinkDetail',
-          '检测到 {{count}} 笔退款/冲正相关记录，可核对原单关联。').replace('{{count}}', String(pendingRefundCount)),
+          '检测到 {{count}} 笔退款/冲正相关记录，可核对原单关联。'
+        ).replace('{{count}}', String(pendingRefundCount)),
         level: pendingRefundCount > 0 ? 'warning' : 'default',
         count: pendingRefundCount,
-        statusLabel: pendingRefundCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
+        statusLabel:
+          pendingRefundCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
         href: '/transactions?status=refunded'
       },
       {
         id: 'todo-pending',
         label: tf('assistant.todos.pending', '待处理流水'),
         detail: tf(
-          pendingCount === 1
-            ? 'assistant.todos.pendingDetailOne'
-            : 'assistant.todos.pendingDetail',
-          '当前有 {{count}} 笔待处理交易，建议优先确认状态。').replace('{{count}}', String(pendingCount)),
+          pendingCount === 1 ? 'assistant.todos.pendingDetailOne' : 'assistant.todos.pendingDetail',
+          '当前有 {{count}} 笔待处理交易，建议优先确认状态。'
+        ).replace('{{count}}', String(pendingCount)),
         level: pendingCount > 0 ? 'warning' : 'default',
         count: pendingCount,
         statusLabel: pendingCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
@@ -1346,10 +1357,12 @@ export function AssistantPage() {
           repaymentTodoCount === 1
             ? 'assistant.todos.repaymentDetailOne'
             : 'assistant.todos.repaymentDetail',
-          '当前有 {{count}} 笔还款记录待确认，请核对到期日。').replace('{{count}}', String(repaymentTodoCount)),
+          '当前有 {{count}} 笔还款记录待确认，请核对到期日。'
+        ).replace('{{count}}', String(repaymentTodoCount)),
         level: repaymentTodoCount > 0 ? 'warning' : 'default',
         count: repaymentTodoCount,
-        statusLabel: repaymentTodoCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
+        statusLabel:
+          repaymentTodoCount > 0 ? tf('assistant.todos.dueToday', '今日 / 需处理') : undefined,
         href: '/repayment-management'
       }
     ];
@@ -2355,7 +2368,11 @@ export function AssistantPage() {
     >
       <header className="chat-topbar chat-topbar-no-title">
         <div className="chat-mode-switch" aria-label={tf('assistant.modeSwitch', '模式切换')}>
-          <div className="chat-mode-switch-options" role="tablist" aria-label={tf('assistant.modeAria', 'AI 助手模式')}>
+          <div
+            className="chat-mode-switch-options"
+            role="tablist"
+            aria-label={tf('assistant.modeAria', 'AI 助手模式')}
+          >
             <button
               ref={(node) => {
                 modeTabRefs.current.assistant = node;
@@ -2613,7 +2630,9 @@ export function AssistantPage() {
                         <div className="chat-credit-overview-extra">
                           <span>
                             {t('assistant.ui.creditTotalDueThisMonth')}{' '}
-                            <strong>{formatCurrencyFixed2(creditOverview.totalDueThisMonth)}</strong>
+                            <strong>
+                              {formatCurrencyFixed2(creditOverview.totalDueThisMonth)}
+                            </strong>
                           </span>
                           <span>
                             {t('assistant.ui.creditDebtCount')}{' '}
@@ -2625,7 +2644,9 @@ export function AssistantPage() {
                           </span>
                           <span>
                             {t('assistant.ui.creditRemainingInterest')}{' '}
-                            <strong>{formatCurrencyFixed2(creditOverview.totalRemainingInterest)}</strong>
+                            <strong>
+                              {formatCurrencyFixed2(creditOverview.totalRemainingInterest)}
+                            </strong>
                           </span>
                         </div>
                       </details>
@@ -2658,7 +2679,9 @@ export function AssistantPage() {
                 <article className="chat-msg chat-credit-draft-msg">
                   {renderChatAvatar('assistant')}
                   <div className="chat-msg-body">
-                    <div className="chat-msg-header">待{tf('assistant.actions.continueFilling', '继续补充')}</div>
+                    <div className="chat-msg-header">
+                      待{tf('assistant.actions.continueFilling', '继续补充')}
+                    </div>
                     <div className="chat-credit-drafts">
                       {creditDrafts.map((draft) => {
                         const pendingFields = getCreditDraftPendingFields(draft);
@@ -2683,27 +2706,32 @@ export function AssistantPage() {
                             <div className="chat-credit-draft-fields">
                               {draft.balance !== undefined ? (
                                 <span>
-                                  {tf('assistant.ledger.totalOutstanding', '总待还')} <strong>{formatCurrencyFixed2(draft.balance)}</strong>
+                                  {tf('assistant.ledger.totalOutstanding', '总待还')}{' '}
+                                  <strong>{formatCurrencyFixed2(draft.balance)}</strong>
                                 </span>
                               ) : null}
                               {draft.remainingMonths !== undefined ? (
                                 <span>
-                                  {tf('assistant.ledger.remaining', '剩余')} <strong>{draft.remainingMonths} 期</strong>
+                                  {tf('assistant.ledger.remaining', '剩余')}{' '}
+                                  <strong>{draft.remainingMonths} 期</strong>
                                 </span>
                               ) : null}
                               {draft.repaymentDay !== undefined ? (
                                 <span>
-                                  {tf('assistant.ledger.dueDay', '还款日')} <strong>{draft.repaymentDay} 号</strong>
+                                  {tf('assistant.ledger.dueDay', '还款日')}{' '}
+                                  <strong>{draft.repaymentDay} 号</strong>
                                 </span>
                               ) : null}
                               {draft.monthlyAmount !== undefined ? (
                                 <span>
-                                  {tf('assistant.ledger.perPeriod', '每期')} <strong>{formatCurrencyFixed2(draft.monthlyAmount)}</strong>
+                                  {tf('assistant.ledger.perPeriod', '每期')}{' '}
+                                  <strong>{formatCurrencyFixed2(draft.monthlyAmount)}</strong>
                                 </span>
                               ) : null}
                               {draft.dueAmount !== undefined ? (
                                 <span>
-                                  {tf('assistant.ledger.currentDue', '本期应还')} <strong>{formatCurrencyFixed2(draft.dueAmount)}</strong>
+                                  {tf('assistant.ledger.currentDue', '本期应还')}{' '}
+                                  <strong>{formatCurrencyFixed2(draft.dueAmount)}</strong>
                                 </span>
                               ) : null}
                             </div>
@@ -2854,7 +2882,9 @@ export function AssistantPage() {
                               </span>
                             </div>
                             {creditItem.mergedFromHistory ? (
-                              <span className="chat-credit-history-note">{tf('assistant.duplicate.carriedOver', '已承接上轮补充')}</span>
+                              <span className="chat-credit-history-note">
+                                {tf('assistant.duplicate.carriedOver', '已承接上轮补充')}
+                              </span>
                             ) : null}
                             {creditItem.pendingFields.length > 0 ? (
                               <p className="chat-credit-card-next">
@@ -2899,8 +2929,13 @@ export function AssistantPage() {
                               </button>
                             </div>
                             <details className="chat-credit-card-details">
-                              <summary>{tf('assistant.actions.viewRecognitionDetail', '查看识别明细')}</summary>
-                              <div className="chat-credit-progress" aria-label={tf('assistant.fieldFillProgress', '字段补全进度')}>
+                              <summary>
+                                {tf('assistant.actions.viewRecognitionDetail', '查看识别明细')}
+                              </summary>
+                              <div
+                                className="chat-credit-progress"
+                                aria-label={tf('assistant.fieldFillProgress', '字段补全进度')}
+                              >
                                 <div className="chat-credit-progress-head">
                                   <span>{creditItem.completionLabel || '0/7 项字段已补齐'}</span>
                                   <strong>{creditItem.completionRatio || 0}%</strong>
@@ -2990,7 +3025,12 @@ export function AssistantPage() {
                                 <div className="chat-credit-lookup-card">
                                   <div className="chat-credit-lookup-head">
                                     <div className="chat-credit-lookup-title-block">
-                                      <strong>{tf('assistant.stream.repaymentSearchTitle', '还款检索结果')}</strong>
+                                      <strong>
+                                        {tf(
+                                          'assistant.stream.repaymentSearchTitle',
+                                          '还款检索结果'
+                                        )}
+                                      </strong>
                                       <span>
                                         {creditItem.repaymentLookupSummary.matchedDebtName ||
                                           '未稳定命中已保存负债'}
@@ -3003,14 +3043,18 @@ export function AssistantPage() {
                                   </div>
                                   <div className="chat-credit-lookup-grid">
                                     <div>
-                                      <span>{tf('assistant.stream.plannedDue', '计划中的应还')}</span>
+                                      <span>
+                                        {tf('assistant.stream.plannedDue', '计划中的应还')}
+                                      </span>
                                       <strong>
                                         {creditItem.repaymentLookupSummary.plannedRepaymentText ||
                                           '待确认'}
                                       </strong>
                                     </div>
                                     <div>
-                                      <span>计划 / 实际{tf('transactions.table.col.account', '账户')}</span>
+                                      <span>
+                                        计划 / 实际{tf('transactions.table.col.account', '账户')}
+                                      </span>
                                       <strong>
                                         {formatCreditAccountReference(
                                           creditItem.repaymentLookupSummary.paymentAccountText,
@@ -3019,7 +3063,9 @@ export function AssistantPage() {
                                       </strong>
                                     </div>
                                     <div>
-                                      <span>{tf('assistant.stream.recentPaid', '最近已还')}流水</span>
+                                      <span>
+                                        {tf('assistant.stream.recentPaid', '最近已还')}流水
+                                      </span>
                                       <strong>
                                         {creditItem.repaymentLookupSummary.actualRepaymentText ||
                                           '暂无命中'}
@@ -3043,7 +3089,9 @@ export function AssistantPage() {
                               {creditItem.repaymentGapSummary ? (
                                 <div className="chat-credit-gap-card">
                                   <div className="chat-credit-gap-head">
-                                    <strong>{tf('assistant.stream.planVsActual', '计划 vs 实际')}</strong>
+                                    <strong>
+                                      {tf('assistant.stream.planVsActual', '计划 vs 实际')}
+                                    </strong>
                                     <span>
                                       {creditItem.repaymentGapSummary.statusText ||
                                         '先看有没有缺口'}
@@ -3051,7 +3099,9 @@ export function AssistantPage() {
                                   </div>
                                   <div className="chat-credit-gap-grid">
                                     <div>
-                                      <span>{tf('assistant.stream.plannedAmountDue', '计划应还')}</span>
+                                      <span>
+                                        {tf('assistant.stream.plannedAmountDue', '计划应还')}
+                                      </span>
                                       <strong>
                                         {creditItem.repaymentGapSummary.plannedDueAmount ||
                                           '待确认'}
@@ -3071,7 +3121,9 @@ export function AssistantPage() {
                                       </strong>
                                     </div>
                                     <div>
-                                      <span>扣款/还款{tf('transactions.table.col.account', '账户')}</span>
+                                      <span>
+                                        扣款/还款{tf('transactions.table.col.account', '账户')}
+                                      </span>
                                       <strong>
                                         {formatCreditAccountReference(
                                           creditItem.repaymentGapSummary.paymentAccountSummary,
@@ -3112,7 +3164,9 @@ export function AssistantPage() {
                             {confirmingCreditId === creditItem.id ? (
                               <div className="chat-credit-confirmation">
                                 <div className="chat-credit-confirmation-head">
-                                  <strong>{tf('assistant.actions.confirmBeforeSave', '保存前确认')}</strong>
+                                  <strong>
+                                    {tf('assistant.actions.confirmBeforeSave', '保存前确认')}
+                                  </strong>
                                   <span>
                                     {creditItem.pendingFields.length === 0
                                       ? '字段基本齐全'
@@ -3138,7 +3192,9 @@ export function AssistantPage() {
                                 creditItem.conflictFields.length > 0 ? (
                                   <div className="chat-credit-diff-card">
                                     <div className="chat-credit-diff-head">
-                                      <strong>{tf('assistant.duplicate.diffTitle', '与已保存负债的差异')}</strong>
+                                      <strong>
+                                        {tf('assistant.duplicate.diffTitle', '与已保存负债的差异')}
+                                      </strong>
                                       <span>{creditItem.matchedDebtName || '已有负债'}</span>
                                     </div>
                                     <div className="chat-credit-diff-list">
@@ -3186,7 +3242,8 @@ export function AssistantPage() {
                                       className="chat-secondary-action-btn"
                                       onClick={() => handleSaveCreditItem(creditItem)}
                                     >
-                                      确认{tf('assistant.actions.saveToRepayment', '保存到还款管理')}
+                                      确认
+                                      {tf('assistant.actions.saveToRepayment', '保存到还款管理')}
                                     </button>
                                   )}
                                   <button
@@ -3324,7 +3381,9 @@ export function AssistantPage() {
                     ) : null}
                     {item.role === 'assistant' && item.reasoningText ? (
                       <details className="chat-reasoning-collapse">
-                        <summary>{tf('assistant.stream.thinkingExpand', '模型思考过程（点击展开）')}</summary>
+                        <summary>
+                          {tf('assistant.stream.thinkingExpand', '模型思考过程（点击展开）')}
+                        </summary>
                         <pre>{item.reasoningText}</pre>
                       </details>
                     ) : null}
@@ -3339,7 +3398,9 @@ export function AssistantPage() {
                     item.followUpPrompts &&
                     item.followUpPrompts.length > 0 ? (
                       <div className="chat-follow-up-block">
-                        <span className="chat-follow-up-title">{tf('assistant.followUpHint', '你可以顺手继续问：')}</span>
+                        <span className="chat-follow-up-title">
+                          {tf('assistant.followUpHint', '你可以顺手继续问：')}
+                        </span>
                         <div className="chat-follow-up-list">
                           {item.followUpPrompts.map((prompt) => (
                             <button
@@ -3430,7 +3491,9 @@ export function AssistantPage() {
                 <article className="chat-msg">
                   {renderChatAvatar('success')}
                   <div className="chat-msg-body">
-                    <div className="chat-msg-header">{tf('assistant.stream.recognitionResult', '识别结果')}</div>
+                    <div className="chat-msg-header">
+                      {tf('assistant.stream.recognitionResult', '识别结果')}
+                    </div>
                     <BillPreviewCard
                       entries={wb.entries}
                       duplicateCount={duplicateEntriesCount}
@@ -3450,10 +3513,14 @@ export function AssistantPage() {
                 <article className="chat-msg">
                   {renderChatAvatar('assistant')}
                   <div className="chat-msg-body">
-                    <div className="chat-msg-header">{tf('assistant.stream.roleAssistant', '助手')}（正在生成）</div>
+                    <div className="chat-msg-header">
+                      {tf('assistant.stream.roleAssistant', '助手')}（正在生成）
+                    </div>
                     {streamingPreviewReasoning ? (
                       <details className="chat-reasoning-collapse chat-reasoning-collapse-stream">
-                        <summary>{tf('assistant.stream.thinkingStreaming', '模型思考过程（流式输出中）')}</summary>
+                        <summary>
+                          {tf('assistant.stream.thinkingStreaming', '模型思考过程（流式输出中）')}
+                        </summary>
                         <pre>{streamingPreviewReasoning}</pre>
                       </details>
                     ) : null}
@@ -3481,7 +3548,9 @@ export function AssistantPage() {
                                   </div>
                                   <div className="chat-credit-grid">
                                     <div>
-                                      <span>{tf('assistant.ledger.currentDueNow', '当前应还')}</span>
+                                      <span>
+                                        {tf('assistant.ledger.currentDueNow', '当前应还')}
+                                      </span>
                                       <strong>{creditItem.dueAmount || '识别中'}</strong>
                                     </div>
                                     <div>
@@ -3501,7 +3570,9 @@ export function AssistantPage() {
                                       <strong>{creditItem.monthlyAmount || '识别中'}</strong>
                                     </div>
                                     <div>
-                                      <span>{tf('assistant.ledger.interestRate', '利息/费率')}</span>
+                                      <span>
+                                        {tf('assistant.ledger.interestRate', '利息/费率')}
+                                      </span>
                                       <strong>{creditItem.interest || '识别中'}</strong>
                                     </div>
                                   </div>
@@ -3511,7 +3582,9 @@ export function AssistantPage() {
                                     <div className="chat-credit-pending">
                                       {creditItem.riskHint ? (
                                         <div>
-                                          <span>{tf('assistant.ledger.riskNote', '风险提示：')}</span>
+                                          <span>
+                                            {tf('assistant.ledger.riskNote', '风险提示：')}
+                                          </span>
                                           <strong>{creditItem.riskHint}</strong>
                                         </div>
                                       ) : null}
@@ -3533,58 +3606,106 @@ export function AssistantPage() {
                                   <div className="chat-credit-lookup-card chat-credit-preview-block">
                                     <div className="chat-credit-lookup-head">
                                       <div className="chat-credit-lookup-title-block">
-                                        <strong>{tf('assistant.stream.repaymentSearchTitle', '还款检索结果')}</strong>
-                                        <span>计划 / {tf('transactions.table.col.account', '账户')} / 流水检索中</span>
+                                        <strong>
+                                          {tf(
+                                            'assistant.stream.repaymentSearchTitle',
+                                            '还款检索结果'
+                                          )}
+                                        </strong>
+                                        <span>
+                                          计划 / {tf('transactions.table.col.account', '账户')} /
+                                          流水检索中
+                                        </span>
                                       </div>
-                                      <em className="chat-credit-lookup-status">{tf('assistant.stream.preloading', '预加载中')}</em>
+                                      <em className="chat-credit-lookup-status">
+                                        {tf('assistant.stream.preloading', '预加载中')}
+                                      </em>
                                     </div>
                                     <div className="chat-credit-lookup-grid">
                                       <div>
-                                        <span>{tf('assistant.stream.plannedDue', '计划中的应还')}</span>
-                                        <strong>{tf('assistant.stream.searching', '检索中')}</strong>
+                                        <span>
+                                          {tf('assistant.stream.plannedDue', '计划中的应还')}
+                                        </span>
+                                        <strong>
+                                          {tf('assistant.stream.searching', '检索中')}
+                                        </strong>
                                       </div>
                                       <div>
-                                        <span>计划 / 实际{tf('transactions.table.col.account', '账户')}</span>
-                                        <strong>{tf('assistant.stream.searching', '检索中')}</strong>
+                                        <span>
+                                          计划 / 实际{tf('transactions.table.col.account', '账户')}
+                                        </span>
+                                        <strong>
+                                          {tf('assistant.stream.searching', '检索中')}
+                                        </strong>
                                       </div>
                                       <div>
-                                        <span>{tf('assistant.stream.recentPaid', '最近已还')}流水</span>
-                                        <strong>{tf('assistant.stream.searching', '检索中')}</strong>
+                                        <span>
+                                          {tf('assistant.stream.recentPaid', '最近已还')}流水
+                                        </span>
+                                        <strong>
+                                          {tf('assistant.stream.searching', '检索中')}
+                                        </strong>
                                       </div>
                                       <div>
-                                        <span>{tf('assistant.stream.recordStatus', '流水状态')}</span>
-                                        <strong>等{tf('assistant.stream.pendingLink', '待串联')}</strong>
+                                        <span>
+                                          {tf('assistant.stream.recordStatus', '流水状态')}
+                                        </span>
+                                        <strong>
+                                          等{tf('assistant.stream.pendingLink', '待串联')}
+                                        </strong>
                                       </div>
                                     </div>
                                     <div className="chat-credit-lookup-hint">
-                                      {tf('assistant.stream.skeletonFirst', '先把台账骨架亮出来，正文和检索结果会继续补齐。')}
+                                      {tf(
+                                        'assistant.stream.skeletonFirst',
+                                        '先把台账骨架亮出来，正文和检索结果会继续补齐。'
+                                      )}
                                     </div>
                                   </div>
                                   <div className="chat-credit-gap-card chat-credit-preview-block">
                                     <div className="chat-credit-gap-head">
-                                      <strong>{tf('assistant.stream.planVsActual', '计划 vs 实际')}</strong>
-                                      <span>差异分析{tf('assistant.stream.preloading', '预加载中')}</span>
+                                      <strong>
+                                        {tf('assistant.stream.planVsActual', '计划 vs 实际')}
+                                      </strong>
+                                      <span>
+                                        差异分析{tf('assistant.stream.preloading', '预加载中')}
+                                      </span>
                                     </div>
                                     <div className="chat-credit-gap-grid">
                                       <div>
-                                        <span>{tf('assistant.stream.plannedAmountDue', '计划应还')}</span>
-                                        <strong>{tf('assistant.stream.searching', '检索中')}</strong>
+                                        <span>
+                                          {tf('assistant.stream.plannedAmountDue', '计划应还')}
+                                        </span>
+                                        <strong>
+                                          {tf('assistant.stream.searching', '检索中')}
+                                        </strong>
                                       </div>
                                       <div>
                                         <span>{tf('assistant.stream.recentPaid', '最近已还')}</span>
-                                        <strong>{tf('assistant.stream.searching', '检索中')}</strong>
+                                        <strong>
+                                          {tf('assistant.stream.searching', '检索中')}
+                                        </strong>
                                       </div>
                                       <div>
                                         <span>{tf('assistant.ledger.stillShort', '当前还差')}</span>
-                                        <strong>{tf('assistant.stream.pendingCalc', '待计算')}</strong>
+                                        <strong>
+                                          {tf('assistant.stream.pendingCalc', '待计算')}
+                                        </strong>
                                       </div>
                                       <div>
-                                        <span>扣款/还款{tf('transactions.table.col.account', '账户')}</span>
-                                        <strong>{tf('assistant.stream.pendingLink', '待串联')}</strong>
+                                        <span>
+                                          扣款/还款{tf('transactions.table.col.account', '账户')}
+                                        </span>
+                                        <strong>
+                                          {tf('assistant.stream.pendingLink', '待串联')}
+                                        </strong>
                                       </div>
                                     </div>
                                     <div className="chat-credit-gap-reason">
-                                      {tf('assistant.stream.skeletonDiffNote', '流式阶段先展示台账卡片骨架，等模型继续输出后再补全差额原因。')}
+                                      {tf(
+                                        'assistant.stream.skeletonDiffNote',
+                                        '流式阶段先展示台账卡片骨架，等模型继续输出后再补全差额原因。'
+                                      )}
                                     </div>
                                   </div>
                                 </section>
@@ -3628,7 +3749,9 @@ export function AssistantPage() {
                 <article className="chat-msg">
                   {renderChatAvatar('assistant')}
                   <div className="chat-msg-body">
-                    <div className="chat-msg-header">{tf('assistant.stream.roleAssistant', '助手')}</div>
+                    <div className="chat-msg-header">
+                      {tf('assistant.stream.roleAssistant', '助手')}
+                    </div>
                     <div className="chat-typing">
                       {tf('assistant.stream.thinking', '模型思考中')}
                       <span className="chat-typing-dots" aria-hidden="true">
@@ -3645,7 +3768,9 @@ export function AssistantPage() {
                 <article className="chat-msg">
                   {renderChatAvatar('success')}
                   <div className="chat-msg-body">
-                    <div className="chat-msg-header">{tf('assistant.stream.roleSystem', '系统')}</div>
+                    <div className="chat-msg-header">
+                      {tf('assistant.stream.roleSystem', '系统')}
+                    </div>
                     <div className="chat-auto-card">
                       <strong>{tf('assistant.ledger.billSaved', '账单已保存到账本。')}</strong>
                     </div>
@@ -3666,9 +3791,13 @@ export function AssistantPage() {
               <div className="chat-error-strip" role="alert">
                 <details className={`chat-error-details${hasErrorDetail ? '' : ' is-plain'}`}>
                   <summary>
-                    <span className="chat-error-summary-label">{tf('assistant.error.requestFailed', '请求失败')}</span>
+                    <span className="chat-error-summary-label">
+                      {tf('assistant.error.requestFailed', '请求失败')}
+                    </span>
                     <span className="chat-error-summary-text">{wb.error}</span>
-                    <span className="chat-error-expand">{tf('assistant.actions.details', '详情')}</span>
+                    <span className="chat-error-expand">
+                      {tf('assistant.actions.details', '详情')}
+                    </span>
                   </summary>
                   <pre className="chat-error-detail-text">{wb.error}</pre>
                 </details>
@@ -3728,10 +3857,15 @@ export function AssistantPage() {
               </div>
             ) : null}
 
-            <p className="chat-disclaimer">{tf('assistant.aiDisclaimer', 'AI 生成内容仅供参考，请结合原始账单核对后再保存。')}</p>
+            <p className="chat-disclaimer">
+              {tf('assistant.aiDisclaimer', 'AI 生成内容仅供参考，请结合原始账单核对后再保存。')}
+            </p>
 
             {mode === 'credit' && wb.hasApiKey && !wb.textInput.trim() ? (
-              <div className="chat-credit-quick-commands" aria-label={tf('assistant.creditQuickCommands', '信贷管家快捷指令')}>
+              <div
+                className="chat-credit-quick-commands"
+                aria-label={tf('assistant.creditQuickCommands', '信贷管家快捷指令')}
+              >
                 {CREDIT_QUICK_COMMANDS.map((command) => (
                   <button
                     key={command}
@@ -3903,7 +4037,9 @@ export function AssistantPage() {
                         disabled={chatHistory.length === 0}
                       >
                         <ChatClearIcon className="chat-svg-icon" />
-                        <span className="chat-input-toolbar-btn-label">{tf('assistant.actions.clearContext', '清空上下文')}</span>
+                        <span className="chat-input-toolbar-btn-label">
+                          {tf('assistant.actions.clearContext', '清空上下文')}
+                        </span>
                       </button>
                     </div>
 
@@ -4056,7 +4192,8 @@ export function AssistantPage() {
                 </header>
                 <div className="dialog-body chat-dup-compare-body">
                   <p className="chat-dup-compare-tip">
-                    请核对左侧新识别数据与右侧已有账单，确认是否{tf('assistant.duplicate.overwrite', '覆盖旧账单')}。
+                    请核对左侧新识别数据与右侧已有账单，确认是否
+                    {tf('assistant.duplicate.overwrite', '覆盖旧账单')}。
                   </p>
                   <div className="chat-dup-compare-grid">
                     <article className="chat-dup-compare-card is-new">
@@ -4098,7 +4235,9 @@ export function AssistantPage() {
                       <dl>
                         <div>
                           <dt>{tf('transactions.table.col.date', '日期')}</dt>
-                          <dd>{resolveTransactionLocalDay(currentDuplicateReview.existing.date)}</dd>
+                          <dd>
+                            {resolveTransactionLocalDay(currentDuplicateReview.existing.date)}
+                          </dd>
                         </div>
                         <div>
                           <dt>{tf('transactions.table.col.type', '类型')}</dt>
