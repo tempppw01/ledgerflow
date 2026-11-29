@@ -80,6 +80,16 @@ describe('credit Agent confirmation guard', () => {
     expect(vi.mocked(sendAiChat).mock.calls).toHaveLength(1);
   });
 
+  it('does not treat a question as a confirmation, even when it names the debt', async () => {
+    const ctx = createContext();
+    vi.mocked(sendAiChat).mockResolvedValueOnce(toolReply(deleteCall(true)));
+
+    const result = await runCommand('确认删除卡A的还款流水吗？', ctx);
+
+    expect(ctx.removeRepaymentRecord).not.toHaveBeenCalled();
+    expect(result.actions).toHaveLength(0);
+  });
+
   it('does not accept a confirmation for a different debt as authorization', async () => {
     const ctx = createContext();
     vi.mocked(sendAiChat).mockResolvedValueOnce(toolReply(deleteCall(true)));
@@ -90,7 +100,20 @@ describe('credit Agent confirmation guard', () => {
     expect(result.actions).toHaveLength(0);
   });
 
-  it('allows a standalone, explicit confirmation naming the affected debt', async () => {
+  it('does not continue a tool-confirmation exchange after the user supplied a question', async () => {
+    const ctx = createContext();
+    vi.mocked(sendAiChat)
+      .mockResolvedValueOnce({ content: '', reasoning: '', toolCalls: [] })
+      .mockResolvedValueOnce(toolReply(deleteCall(true)));
+
+    const result = await runCommand('确认删除卡A的还款流水吗？', ctx);
+
+    expect(vi.mocked(sendAiChat)).toHaveBeenCalledTimes(1);
+    expect(ctx.removeRepaymentRecord).not.toHaveBeenCalled();
+    expect(result.actions).toHaveLength(0);
+  });
+
+  it('allows an explicit confirmation that names the affected debt and impact', async () => {
     const ctx = createContext();
     vi.mocked(sendAiChat).mockResolvedValueOnce(toolReply(deleteCall(true)));
 

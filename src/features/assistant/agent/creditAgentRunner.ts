@@ -26,18 +26,14 @@ const CONFIRMATION_ARGS: Record<string, string> = {
 };
 
 function hasExplicitCreditConfirmation(text: string, target: string): boolean {
-  let normalized = text.trim().replace(/[，。！!？?\s]/g, '');
+  if (!target || /[？?]|吗[。！!]?$/u.test(text.trim())) return false;
+  let normalized = text.trim().replace(/[，。！!\s]/g, '');
   if (!normalized || /不|别|不要|暂时|先不|取消|等等|为什么|怎么|能不能|是否/.test(normalized)) {
     return false;
   }
-  if (!target) {
-    return /^(确认|确定|同意|可以|好的|好|继续|执行|删吧|删除吧|没问题)(删除|删掉|移除|转正|登记|执行)?$/i.test(
-      normalized
-    );
-  }
   if (!normalized.toLowerCase().includes(target.toLowerCase())) return false;
   normalized = normalized.replace(new RegExp(target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '');
-  return /^(是的|对|好|好的|可以|同意|确认|确定|继续|执行|删吧|删除吧|没问题)(删除|删掉|移除|转正|登记|执行)?[\u4e00-\u9fffA-Za-z0-9_-]*(负债|还款|流水|草稿|账户|分类)?(吧|呀|啊)?$/i.test(
+  return /^(我)?(是的|对|好|好的|可以|同意|确认|确定|继续|执行|没问题).*(删除|删掉|删去|移除|转正|登记|执行)|(我)?(删吧|删除吧)$/i.test(
     normalized
   );
 }
