@@ -277,4 +277,28 @@ describe('订阅表单的日期提醒', () => {
       expect(screen.getByText(/没有找到像订阅/)).toBeInTheDocument();
     });
   });
+
+  it('候选面板可以关掉,关掉后不再占位', () => {
+    financeStoreMock.state.transactions = [
+      {
+        id: 'tx-4',
+        type: 'expense' as const,
+        categoryId: 'cat-1',
+        accountId: 'acc-1',
+        amount: 68,
+        date: '2026-11-15',
+        note: '某某视频会员',
+        tags: [],
+        status: 'completed' as const
+      }
+    ];
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: '从账单里找没登记的订阅' }));
+    expect(screen.getByText(/某某视频会员/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
+
+    expect(screen.queryByText(/某某视频会员/)).not.toBeInTheDocument();
+  });
 });
