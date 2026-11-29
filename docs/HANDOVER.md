@@ -696,3 +696,23 @@ v0.50.50 的说明里我写过"这个流程没有在浏览器里重新验过"。
 
 一个附带代价:`vendor-pdf` 进了 PWA 预缓存列表,离线包大约多 320 kB ——
 换来的是离线状态下也能导出 PDF,属可接受。
+
+### 补充:CSS 那条「为什么不能直接拆」查得更细了(2026-11-30)
+
+上一条只说了「`form-controls.css` 必须最后」。这轮把它读透了,结论更具体、也更有用:
+
+- 它其实**已经**用特异性赢:`:is(input, select, textarea):not([type=checkbox]):not([type=radio])`
+  = **0-2-1**,文件里写明这是刻意为之(只写 `select` 是 0-0-1,会被页面里
+  `.balance-change-field select` 这种 0-1-1 压住,实测那样还剩 19 个控件不达标);
+  它守的是 **WCAG 1.4.11 非文本对比度 AA** —— 改之前 11 条路由里 **55 个表单控件**
+  的边框对比度都低于 3:1;
+- 但「靠顺序兜底」仍然必要:扫了一遍 21 个样式文件,**131 条页面规则**作用在
+  input/select/textarea 上且特异性 ≥ 0-2-1,其中还有**正好相等**的
+  (如 `.balance-change-field input:focus-visible` 也是 0-2-1)—— 相等的那些**由顺序决定胜负**,
+  页面 CSS 一旦改成懒加载(晚于 form-controls 注入),这批就会翻面。
+
+**还缺一件事:这个环境里验不了。** 该跑的检查是 `npm run audit:contrast`
+(浅色+深色 × 全部路由,自动扫 1.4.3),但它需要 playwright —— 本 checkout 的
+`node_modules` 里**没装**(`node_modules/playwright/index.mjs` 不存在),
+只装了 chromium 二进制。要拆 CSS 就得先在那台机器上装 playwright 并把对比度审计跑通,
+否则「拆完还是 AA 达标」这句话没有依据。
