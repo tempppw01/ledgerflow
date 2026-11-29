@@ -559,7 +559,6 @@
       "settings": "AI Settings",
       "status": {
         "idle": "Awaiting input",
-        "ready": "Ready to recognize",
         "recognizing": "Recognizing",
         "preview": "Preview ready",
         "saving": "Saving",
@@ -935,25 +934,16 @@
     "financeRadarBasis": "What the daily radar is based on",
     "historyCard": {
       "title": "Spending journal",
-      "subtitle": "What you spent before, plus this month’s persona",
-      "timeline": "Spending timeline",
-      "lastMonth": "Spent last month",
-      "thisQuarter": "Spent this quarter",
-      "thisYear": "Spent this year",
-      "persona": "This month’s spending persona"
+      "subtitle": "What you spent before, plus this month’s persona"
     },
     "radar": {
       "title": "Daily financial radar",
       "subtitle": "Only the points worth your attention",
-      "attention": "Needs attention",
-      "wins": "Going well",
-      "openTransactions": "Open transactions",
-      "tuneBudget": "Adjust budget"
+      "attention": "Needs attention"
     },
     "monthlySummary": {
       "title": "This month at a glance",
       "balance": "Balance",
-      "focus": "AI looks at this month’s category mix and unusual moves",
       "categoryMix": "Category mix",
       "sortedByAmount": "Sorted by amount"
     },
@@ -1716,14 +1706,12 @@
     },
     "direction": {
       "increase": "Balance increased",
-      "decrease": "Balance decreased",
-      "same": "No balance change"
+      "decrease": "Balance decreased"
     },
     "related": {
       "refund": "Refund restored; original: {{summary}}",
       "expense": "Expense entry: {{summary}}",
-      "income": "Income entry: {{summary}}",
-      "manual": "Manual adjustment: {{summary}}"
+      "income": "Income entry: {{summary}}"
     },
     "pagination": {
       "pageSize": "Per page",

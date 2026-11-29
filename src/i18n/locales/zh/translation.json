@@ -559,7 +559,6 @@
       "settings": "AI 设置",
       "status": {
         "idle": "待输入",
-        "ready": "可识别",
         "recognizing": "识别中",
         "preview": "可预览",
         "saving": "保存中",
@@ -935,25 +934,16 @@
     "financeRadarBasis": "今日财务雷达依据",
     "historyCard": {
       "title": "消费手账",
-      "subtitle": "过去花了多少 + 本月人设",
-      "timeline": "花钱时间线",
-      "lastMonth": "上月花了",
-      "thisQuarter": "本季花了",
-      "thisYear": "今年花了",
-      "persona": "本月消费人设"
+      "subtitle": "过去花了多少 + 本月人设"
     },
     "radar": {
       "title": "今日财务雷达",
       "subtitle": "只捞最值得看的点",
-      "attention": "需要留意",
-      "wins": "做得不错",
-      "openTransactions": "看账单明细",
-      "tuneBudget": "调一下预算"
+      "attention": "需要留意"
     },
     "monthlySummary": {
       "title": "本月收支概览",
       "balance": "结余",
-      "focus": "AI 分析聚焦于本月分类结构与异常波动",
       "categoryMix": "分类结构",
       "sortedByAmount": "按金额排序"
     },
@@ -1716,14 +1706,12 @@
     },
     "direction": {
       "increase": "余额增加",
-      "decrease": "余额减少",
-      "same": "余额无变化"
+      "decrease": "余额减少"
     },
     "related": {
       "refund": "退款回补，原单：{{summary}}",
       "expense": "支出记录：{{summary}}",
-      "income": "收入记录：{{summary}}",
-      "manual": "手动调整：{{summary}}"
+      "income": "收入记录：{{summary}}"
     },
     "pagination": {
       "pageSize": "每页",
