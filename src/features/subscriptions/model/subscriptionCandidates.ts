@@ -20,6 +20,8 @@ import { SUBSCRIPTION_KIND_LABELS } from './subscriptionCost';
  * 所以预览卡上出现「可加入订阅管理」的账单,这里也应该出现。
  */
 export interface SubscriptionCandidate {
+  /** 订阅类型枚举值(界面写回订阅用);`kind` 是中文标签,给界面与模型看。 */
+  kindValue: string;
   name: string;
   occurrences: number;
   averageAmount: number;
@@ -62,7 +64,7 @@ export function findSubscriptionCandidates(input: {
 
   const groups = new Map<
     string,
-    { name: string; items: TransactionItem[]; kind: string; reason: string }
+    { name: string; items: TransactionItem[]; kind: string; kindValue: string; reason: string }
   >();
 
   filterCountableTransactions([...input.transactions])
@@ -90,6 +92,7 @@ export function findSubscriptionCandidates(input: {
         name,
         items: [item],
         kind: SUBSCRIPTION_KIND_LABELS[suggestion.kind] || suggestion.kind,
+        kindValue: suggestion.kind,
         reason: suggestion.reason
       });
     });
@@ -116,6 +119,7 @@ export function findSubscriptionCandidates(input: {
         firstDate: dates[0] || '',
         lastDate: dates[dates.length - 1] || '',
         kind: group.kind,
+        kindValue: group.kindValue,
         reason: group.reason,
         alreadyTracked: Boolean(tracked),
         existingSubscriptionId: tracked?.id ?? null
