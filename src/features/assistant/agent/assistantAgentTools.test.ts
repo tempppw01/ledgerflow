@@ -2000,4 +2000,48 @@ describe('助手找没登记的订阅', () => {
       expect(payload.truncated).toBe(true);
     });
   });
+
+  /*
+   * 全工具冒烟:26 个工具在**不传参数**时都不能崩。
+   *
+   * 为什么值得一条:工具面已经长到 26 个,而每个工具都会读上下文里的一堆字段 ——
+   * 少判一个空值就是「助手用着用着报错」。这条测试用一份真实形状的夹具把所有工具
+   * 各调一次,只要求:不抛异常、返回合法 JSON、带 boolean 的 ok。
+   *
+   * 另外把**只读工具**挑出来要求 ok: true:不开源数据、不该缺参数,所以它们必须能直接用。
+   * 写入类工具（create_/update_/delete_/restore_…）缺参数时返回 ok:false 是**预期**行为
+   * —— 它们要的是「先问一句」,不是崩掉。
+   */
+  describe('全工具冒烟', () => {
+    const READ_TOOL_PREFIXES = ['list_', 'query_', 'summarize_', 'find_', 'get_'];
+
+    it('每个工具都不抛异常,并返回带 ok 的 JSON', () => {
+      const { ctx } = createContext();
+
+      ASSISTANT_AGENT_TOOLS.forEach((tool) => {
+        const name = tool.function.name;
+        let content = '';
+        expect(() => {
+          content = executeAssistantToolCall(createCall(name, {}), ctx).content;
+        }, `${name} 不该抛异常`).not.toThrow();
+        expect(() => JSON.parse(content), `${name} 的返回必须是合法 JSON`).not.toThrow();
+        expect(typeof JSON.parse(content).ok, `${name} 必须回 ok`).toBe('boolean');
+      });
+    });
+
+    it('只读工具在真实形状的账本上必须成功(不缺参数、不该失败)', () => {
+      const { ctx } = createContext();
+      const readTools = ASSISTANT_AGENT_TOOLS.map((tool) => tool.function.name).filter((name) =>
+        READ_TOOL_PREFIXES.some((prefix) => name.startsWith(prefix))
+      );
+      expect(readTools.length).toBeGreaterThan(8);
+
+      const failures = readTools.filter((name) => {
+        const payload = JSON.parse(executeAssistantToolCall(createCall(name, {}), ctx).content);
+        return payload.ok !== true;
+      });
+
+      expect(failures).toEqual([]);
+    });
+  });
 });
