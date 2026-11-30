@@ -93,7 +93,8 @@
     "fromSetupHint": "还没初始化数据库也可以先看看这个账本:演示模式不会写入任何数据库。",
     "enterFromSetup": "进入演示模式",
     "databaseTitle": "演示模式没有数据库",
-    "databaseBody": "导出、导入、备份与恢复都要读写数据库,演示模式下不可用。登录后就能用。"
+    "databaseBody": "导出、导入、备份与恢复都要读写数据库,演示模式下不可用。登录后就能用。",
+    "sampleFailed": "示例账本加载失败,请检查网络后重试。"
   },
   "databaseSetup": {
     "initializationTitle": "初始化数据存储",

@@ -93,7 +93,8 @@
     "fromSetupHint": "You can explore the ledger before initializing a database. Demo mode never writes to any database.",
     "enterFromSetup": "Enter demo mode",
     "databaseTitle": "No database in demo mode",
-    "databaseBody": "Export, import, backup, and restore all require a database and are unavailable in demo mode. Sign in to use them."
+    "databaseBody": "Export, import, backup, and restore all require a database and are unavailable in demo mode. Sign in to use them.",
+    "sampleFailed": "Could not load the sample ledger. Check your connection and try again."
   },
   "databaseSetup": {
     "initializationTitle": "Initialize data storage",

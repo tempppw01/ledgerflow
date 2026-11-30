@@ -32,9 +32,10 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
    * 没理由让它进首屏(实测它在入口 chunk 里)。
    */
   const loadSampleLedger = () => {
-    void import('../model/demoSampleLedger').then(({ applyDemoSampleLedger }) =>
-      applyDemoSampleLedger()
-    );
+    setSampleLoadFailed(false);
+    void import('../model/demoSampleLedger')
+      .then(({ applyDemoSampleLedger }) => applyDemoSampleLedger())
+      .catch(() => setSampleLoadFailed(true));
   };
 
   /*
@@ -43,6 +44,8 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
    * (点「7」命中的是「载入示例账本」)。桌面端两个按钮并排、只占 26px 高,不需要折叠。
    */
   const [actionsOpen, setActionsOpen] = useState(false);
+  /* 按需 chunk 加载失败时说一句,而不是点了没反应。 */
+  const [sampleLoadFailed, setSampleLoadFailed] = useState(false);
 
   return (
     <div
@@ -78,6 +81,10 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
       <button type="button" onClick={onExit}>
         {tf('demo.signIn', '登录以使用你的账本')}
       </button>
+      {/* 外层角标本身就是 role="status",这里不再套一层(嵌套 live region 会重复播报)。 */}
+      {sampleLoadFailed ? (
+        <span>{tf('demo.sampleFailed', '示例账本加载失败,请检查网络后重试。')}</span>
+      ) : null}
     </div>
   );
 }
