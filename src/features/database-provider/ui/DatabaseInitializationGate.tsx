@@ -9,6 +9,7 @@ import { AuthGate } from '../../auth/ui/AuthGate';
 import { useDemoMode } from '../../auth/ui/demoMode';
 import { ensureDeploymentScope } from '../model/deploymentScope';
 import { useTFallback } from '../../../shared/lib/useTFallback';
+import { APP_LOGO_URL } from '../../../shared/config/app';
 
 interface DatabaseInitializationGateProps {
   children: ReactNode;
@@ -163,12 +164,23 @@ export function DatabaseInitializationGate({ children }: DatabaseInitializationG
     );
   }
 
+  /*
+   * 「连不上初始化服务」与底层那句原文(例如 HTTP 500)原本挤在同一行里:
+   * 一句是给用户看的,一句是给排查看的。拆成标题 + 诊断详情之后,报错块才有主次。
+   */
+  const connectionFailedText = tf('databaseSetup.statusFailed', '无法连接数据库初始化服务。');
+  const connectionDetail = error && error !== connectionFailedText ? error : '';
+
   return (
     <main className="database-initialization-gate">
       <div className="database-initialization-gate-inner">
         <header className="database-initialization-gate-head">
+          <img className="database-initialization-logo" src={APP_LOGO_URL} alt="" />
+          <p className="database-initialization-kicker">
+            {tf('databaseSetup.kicker', 'LEDGERFLOW DATABASE')}
+          </p>
           <h1>{tf('databaseSetup.initializationTitle', '初始化数据存储')}</h1>
-          <p>
+          <p className="database-initialization-lede">
             {tf(
               'dataBackup.sync.initDescription',
               '完成数据库类型初始化后，才能使用 LedgerFlow 的记账、分析和备份功能。'
@@ -182,8 +194,13 @@ export function DatabaseInitializationGate({ children }: DatabaseInitializationG
           </p>
         ) : null}
         {error ? (
-          <section className="panel database-initialization-error">
-            <p>{error}</p>
+          <section className="panel database-initialization-error" role="alert">
+            <div className="database-initialization-error-body">
+              <p className="database-initialization-error-title">{connectionFailedText}</p>
+              {connectionDetail ? (
+                <p className="database-initialization-error-detail">{connectionDetail}</p>
+              ) : null}
+            </div>
             <button type="button" onClick={() => void loadStatus()}>
               {tf('databaseSetup.retryCheck', '重新检查')}
             </button>

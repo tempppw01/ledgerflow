@@ -1419,6 +1419,58 @@
   }
 }
 
+/*
+ * 「记一笔」在窄容器里会退化成一列一个字(实测:侧栏展开 + 窗口变窄)。
+ * 文本态一律不换行;窄到这一格放不下时,换成 40×40 的「+」图标按钮 ——
+ * 可访问名仍是「记一笔」(按钮上的 aria-label),只是视觉上收成图标。
+ *
+ * 阈值 620px:四列栅格(≤1180 那套)的最小宽度约 220+120+120 + 3×16 间距 + 按钮本身 ≈ 588,
+ * 620 留一点余量,文本态永远不会走到被挤坏的那一段。
+ *
+ * 外面那层 @media (min-width: 761px) 是必须的:≤760 时栅格换成两列、「记一笔」独占一整行,
+ * 同样宽的容器下它并不会变形,那时不该收成图标。
+ *
+ * 一个顺带发现的坑:本文件里那条 @media (max-width: 900px) 的 `.transaction-filters-primary-row`
+ * 是**死规则** —— 后面 1329 / 2373 / 2399 行用同样的选择器把它盖掉了。所以 761~1180 这一档
+ * 一直是四列(而不是当初想的两列),这也是这一格会被挤坏的原因。哪天有人把那条救活,
+ * 下面这个 620px 阈值要跟着重算。
+ */
+.transaction-filters-quick-add-label {
+  display: inline;
+}
+
+.transaction-filters-quick-add-plus {
+  display: none;
+}
+
+.transaction-filters-primary-cta button.primary {
+  white-space: nowrap;
+}
+
+@media (min-width: 761px) {
+  @container transaction-filters (max-width: 620px) {
+    .transaction-filters-quick-add-label {
+      display: none;
+    }
+
+    .transaction-filters-quick-add-plus {
+      display: inline;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .transaction-filters-primary-cta {
+      justify-items: end;
+    }
+
+    .transaction-filters-primary-cta button.primary {
+      width: 40px;
+      min-width: 40px;
+      padding-inline: 0;
+    }
+  }
+}
+
 .transaction-filter-trigger {
   min-height: 32px;
   padding: 5px 9px;

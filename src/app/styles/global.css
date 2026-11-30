@@ -693,44 +693,6 @@ body {
   transform: scale(0.97);
 }
 
-/*
- * 侧栏宽度的点击式入口(WCAG 2.5.7)。
- * 放在头部而不是那条 8px 的手柄上 —— 手柄浮在正文之上,塞按钮会盖住正文。
- * 两个按钮各 24×24(2.5.8 的底线),并且 `margin-left: auto` 让它们靠右、不挤品牌名。
- */
-.sidebar-width-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-}
-
-.sidebar-width-btn {
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .sidebar-width-btn:hover:not(:disabled) {
-    color: var(--color-text);
-    border-color: var(--color-text-secondary);
-  }
-}
-
-.sidebar-width-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
 .sidebar-resize-handle {
   position: absolute;
   top: 0;
@@ -12227,12 +12189,28 @@ body.categories-accounts-resizing {
   line-height: 1.45;
 }
 
+/*
+ * 初始化数据存储:后端还没初始化、或初始化服务连不上时才会看到的整屏状态。
+ * 出现频率低,但出现时它就是用户对产品的第一印象 —— 所以和登录页 (.auth-gate) 用同一套语言:
+ * 顶部一层很淡的主色辉光 + 自上而下的极浅明暗渐变,内容压在居中的一栏里。
+ * 颜色一律取 --color-primary / --color-bg 这些 token,跟随深浅色与强调色主题,不写死色值。
+ */
 .database-initialization-gate {
   display: grid;
   min-height: 100dvh;
-  padding: 32px 20px;
+  padding: 40px 20px;
   place-items: center;
-  background: var(--color-bg);
+  background:
+    radial-gradient(
+      circle at 50% -6%,
+      color-mix(in srgb, var(--color-primary) 15%, transparent),
+      transparent 46%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-bg-elevated) 60%, var(--color-bg)),
+      var(--color-bg)
+    );
 }
 
 .database-initialization-gate-inner {
@@ -12241,14 +12219,42 @@ body.categories-accounts-resizing {
   width: min(100%, 720px);
 }
 
+/*
+ * 头部:logo 占第一列、跨三行,右边依次是 eyebrow / 标题 / 说明。
+ * 不额外包一层 div,标题的层级就不会被埋在容器里。
+ */
 .database-initialization-gate-head {
   display: grid;
-  gap: 8px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: start;
+  margin-bottom: 6px;
+}
+
+.database-initialization-logo {
+  grid-row: 1 / span 3;
+  grid-column: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.database-initialization-gate-head > *:not(.database-initialization-logo) {
+  grid-column: 2;
 }
 
 .database-initialization-gate-head h1,
-.database-initialization-gate-head p {
+.database-initialization-kicker,
+.database-initialization-lede {
   margin: 0;
+}
+
+.database-initialization-kicker {
+  color: var(--color-primary-text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
 }
 
 .database-initialization-gate-head h1 {
@@ -12257,23 +12263,52 @@ body.categories-accounts-resizing {
   line-height: 1.2;
 }
 
-.database-initialization-gate-head p {
+.database-initialization-lede {
   color: var(--color-text-secondary);
   line-height: 1.6;
 }
 
+/*
+ * 报错块:标题说人话(「无法连接数据库初始化服务。」),底层原文(HTTP 500 之类)退成副行;
+ * 整块染一层危险色,扫一眼就知道这不是正常态。
+ */
 .database-initialization-error {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  border-color: color-mix(in srgb, var(--color-danger) 32%, var(--color-border-light));
+  gap: 16px;
+  border-color: color-mix(in srgb, var(--color-danger) 34%, var(--color-border-light));
+  background: color-mix(in srgb, var(--color-danger) 7%, var(--color-surface));
+  color: var(--color-text-secondary);
 }
 
+.database-initialization-error-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* 这个类有两种用法:连接失败那条有 body 容器,配置不一致那条直接把 <p> 放进来。 */
 .database-initialization-error p {
   margin: 0;
-  color: var(--color-text-secondary);
   line-height: 1.5;
+}
+
+.database-initialization-error-title {
+  color: var(--color-text-primary);
+  font-weight: 620;
+}
+
+.database-initialization-error-detail {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-sm);
+  overflow-wrap: anywhere;
+}
+
+/* 「进入演示模式」是这个页面的出口,给它一点主色,和报错块拉开区分度。 */
+.database-initialization-demo {
+  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border-light));
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
 }
 
 .sql-sync-notice {
@@ -12386,6 +12421,20 @@ body.categories-accounts-resizing {
 }
 
 /*
+ * 助手页的输入条固定在底部(收起态 ≈89px 高),角标同样在右下角,于是横跨它的右半边:
+ * 实测「发送」按钮的中心点上 elementFromPoint 返回的是角标里的「登录以使用你的账本」——
+ * 用户点发送,结果是退出演示模式。这里按输入条收起时的高度把角标抬到它上面;
+ * 输入条展开时整体向上长(不再贴底),两者自然不会重叠。
+ *
+ * 只写在 641px 以上:窄屏那套位置另有规则(左 10 / 右 10,96px + 安全区),不去覆盖它。
+ */
+@media (min-width: 641px) {
+  body:has(.chat-input-bar) .sql-sync-notice {
+    bottom: 112px;
+  }
+}
+
+/*
  * 给演示角标**留出底部空间**,这样它不会永久盖住页面末尾的控件。
  *
  * 实测(1024 / 1440,演示模式):内容滚到底时,角标那两颗按钮正压在这些控件上 ——
@@ -12403,6 +12452,22 @@ body.categories-accounts-resizing {
  */
 body:has(.demo-mode-notice) .workspace {
   padding-bottom: 220px;
+}
+
+/*
+ * 弹层打开时,把演示角标压到弹层之下。
+ *
+ * 实测(851×685,演示模式 + 快速记账抽屉):角标 z-index 340 高于抽屉弹层(320),
+ * 而角标里那两颗按钮带着 pointer-events: auto —— 于是抽屉页脚那颗「完成记账」被盖住,
+ * 点它命中 elementFromPoint 返回的是角标里的「登录以使用你的账本」:
+ * 用户以为在记账,实际却退出了演示模式,刚填的金额随内存账本一起清空。
+ *
+ * 不把角标藏掉:它仍要常驻提醒「现在不写库」。只是让带全屏遮罩的弹层盖在它上面,
+ * 遮罩会把它压暗,关闭弹层后又恢复。60 是因为凡是弹层都远高于它(最低的抽屉是 250),
+ * 而它平时只要压住普通页面内容即可。
+ */
+body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
+  z-index: 60;
 }
 
 @media (max-width: 640px) {

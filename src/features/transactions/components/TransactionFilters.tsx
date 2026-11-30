@@ -235,8 +235,24 @@ export function TransactionFilters({
           <label className="transaction-filters-mobile-only-label">
             {tf('transactions.filters.actions', '操作')}
           </label>
-          <button type="button" className="primary" onClick={onQuickAdd}>
-            {tf('transactions.filters.quickAdd', '记一笔')}
+          {/*
+           * 这一格在窄容器里会被挤成一列一个字(侧栏展开 + 窗口变窄时实测到的),
+           * 所以窄容器下只留一个 40×40 的「+」图标按钮:可访问名仍是「记一笔」
+           * (aria-label),只有视觉上收成图标。判定走容器查询而不是视口断点 ——
+           * 侧栏宽度可调,同一个视口宽度下这一格的可用宽度并不一样。
+           */}
+          <button
+            type="button"
+            className="primary transaction-filters-quick-add"
+            aria-label={tf('transactions.filters.quickAdd', '记一笔')}
+            onClick={onQuickAdd}
+          >
+            <span className="transaction-filters-quick-add-label">
+              {tf('transactions.filters.quickAdd', '记一笔')}
+            </span>
+            <span className="transaction-filters-quick-add-plus" aria-hidden="true">
+              +
+            </span>
           </button>
         </div>
       </div>

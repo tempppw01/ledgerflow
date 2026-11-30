@@ -823,43 +823,14 @@ export function AppLayout() {
             </Link>
           ) : null}
           {/*
-           * WCAG 2.5.7(拖拽移动,AA):侧栏宽度原来只有拖拽和方向键改得了。
-           * 方向键解决的是 2.1.1,2.5.7 要的是**单指、非拖拽**的入口。
+           * 侧栏头部原先还有一对 −/+ 按钮(收窄 / 加宽侧栏),2026-11-30 按用户反馈删掉了
+           * —— 那两个按钮没有存在的必要,头部只留品牌名与「折叠侧边栏」。
            *
-           * 放在侧栏头部而不是那条 8px 的手柄上:手柄贴在侧栏右缘、浮在正文之上,
-           * 往它上面塞 24×24 的按钮会盖住正文;头部本来就有品牌名和折叠按钮,
-           * 是天然的落脚处。
+           * 宽度仍然可调:右缘那条手柄支持拖拽,也能 Tab 聚焦后用 ←/→(Shift 加大步长)、
+           * Home/End 调到最窄/最宽。
+           * ⚠ 代价:WCAG 2.5.7(拖拽移动,AA)要的是**单指、非拖拽**的入口,删掉按钮后
+           * 这里只剩拖拽与键盘,重新落回「仍缺」。详见 docs/a11y-focus-and-contrast.md。
            */}
-          {!collapsed ? (
-            <span
-              className="sidebar-width-actions"
-              role="group"
-              aria-label={tFallback('layout.sidebarWidthGroup', '侧栏宽度')}
-            >
-              <button
-                type="button"
-                className="sidebar-width-btn"
-                aria-label={tFallback('layout.sidebarNarrow', '收窄侧栏')}
-                disabled={sidebarWidth <= SIDEBAR_MIN_WIDTH}
-                onClick={() =>
-                  setSidebarWidth(Math.max(SIDEBAR_MIN_WIDTH, sidebarWidth - SIDEBAR_KEYBOARD_STEP))
-                }
-              >
-                −
-              </button>
-              <button
-                type="button"
-                className="sidebar-width-btn"
-                aria-label={tFallback('layout.sidebarWiden', '加宽侧栏')}
-                disabled={sidebarWidth >= SIDEBAR_MAX_WIDTH}
-                onClick={() =>
-                  setSidebarWidth(Math.min(SIDEBAR_MAX_WIDTH, sidebarWidth + SIDEBAR_KEYBOARD_STEP))
-                }
-              >
-                ＋
-              </button>
-            </span>
-          ) : null}
           <button
             type="button"
             className="icon-btn sidebar-collapse-btn"
