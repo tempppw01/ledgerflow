@@ -315,6 +315,11 @@ export async function getAuthStatus(provider, token = '', env = process.env, cli
   return {
     authenticated: Boolean(session),
     registrationOpen: mode === 'open' || (mode === 'first-user' && accountCount === 0),
+    /*
+     * 「注册还开着」不等于「这台实例还没人用」:REGISTRATION_MODE=open 时 registrationOpen 恒为真。
+     * 前端要靠这个字段区分「首次运行(该引导注册)」与「已有账号(该引导登录)」。
+     */
+    hasAccounts: accountCount > 0,
     user: session?.user || null
   };
 }

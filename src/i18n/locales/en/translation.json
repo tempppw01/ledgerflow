@@ -56,6 +56,7 @@
     "login": "Sign in",
     "switchToLogin": "Already have an account? Sign in",
     "createFirstAccount": "Create the first account",
+    "switchToRegister": "No account? Register",
     "registrationClosed": "Self-service registration is not open on this instance. Sign in with an existing account.",
     "retry": "Check account service again",
     "forgotButton": "Forgot password?",

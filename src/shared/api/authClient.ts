@@ -14,6 +14,11 @@ export interface AuthStatusResponse {
   ok: boolean;
   authenticated: boolean;
   registrationOpen: boolean;
+  /**
+   * 这台实例上是否已经有账号。用来区分「首次运行」与「已有人用、只是注册还开着」——
+   * 只有前者才该把「创建第一个账号」摆在第一屏。后端没这个字段(旧版本)时按 false 处理。
+   */
+  hasAccounts?: boolean;
   user: AuthUser | null;
 }
 

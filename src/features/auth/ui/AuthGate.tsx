@@ -51,6 +51,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const { isDemo, autoEnterDemo, enterDemo, exitDemo } = useDemoMode();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [registrationOpen, setRegistrationOpen] = useState(false);
+  const [hasAccounts, setHasAccounts] = useState(false);
   const [resetToken, setResetToken] = useState(readPasswordResetToken);
   const [mode, setMode] = useState<AuthMode>(resetToken ? 'reset' : 'login');
   const [email, setEmail] = useState('');
@@ -72,9 +73,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
       const status = await getAuthStatus();
       setUser(status.user);
       setRegistrationOpen(status.registrationOpen);
+      setHasAccounts(status.hasAccounts === true);
       /*
-       * 未登录,而且这台实例**已经有账号**(registrationOpen 为假 =
-       * 服务端口径的 mode open,或 first-user 但账号数已不为 0)→ 自动进演示模式。
+       * 自动进演示的条件:未登录、而且连注册也关了(closed,或 first-user 但账号数已不为 0)。
+       * 这时登录卡上没有别的事可做,演示是更有用的默认。
        *
        * 首次运行(一个账号都还没有)刻意**不**自动进演示:那时卡片上的
        * 「创建第一个账号」才是这台实例唯一该做的事,把它藏到演示后面是错的。
@@ -82,10 +84,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
       if (!status.user && !status.registrationOpen && !resetToken) {
         autoEnterDemo();
       }
+      /*
+       * 首屏摆哪张卡片看的是「有没有账号」,不是「注册开不开」。
+       * REGISTRATION_MODE=open 时 registrationOpen 恒为真 —— 老代码拿它当「还没有账号」用,
+       * 于是已有账号的实例也被摆成「创建第一个账号」(本地库实测:18 个账号照样这么显示)。
+       * 旧后端不发 hasAccounts 时按「还没有账号」处理,保持原来的行为。
+       */
       setMode((current) =>
         current === 'forgot' || current === 'reset'
           ? current
-          : status.registrationOpen
+          : status.registrationOpen && status.hasAccounts !== true
             ? 'register'
             : 'login'
       );
@@ -418,7 +426,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
           >
             {mode === 'register'
               ? tf('auth.switchToLogin', '已有账号？去登录')
-              : tf('auth.createFirstAccount', '创建第一个账号')}
+              : hasAccounts
+                ? tf('auth.switchToRegister', '没有账号？去注册')
+                : tf('auth.createFirstAccount', '创建第一个账号')}
           </button>
         ) : (
           <p className="auth-registration-note">

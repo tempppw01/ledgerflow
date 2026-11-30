@@ -385,4 +385,27 @@ describe('AuthGate 的演示模式', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mocks.getAuthStatus).toHaveBeenCalledTimes(1);
   });
+
+  it('已有账号、但注册仍开放时,首屏是登录卡而不是「创建第一个账号」', async () => {
+    mocks.getAuthStatus.mockResolvedValue({
+      ok: true,
+      authenticated: false,
+      registrationOpen: true,
+      hasAccounts: true,
+      user: null
+    });
+
+    render(
+      <DemoModeProvider>
+        <AuthGate>
+          <div>账本内容</div>
+        </AuthGate>
+      </DemoModeProvider>
+    );
+
+    expect(await screen.findByRole('heading', { name: '登录 LedgerFlow' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '创建第一个账号' })).not.toBeInTheDocument();
+    // 注册还开着:登录卡上必须留一条去注册的路
+    expect(screen.getByRole('button', { name: /去注册/ })).toBeInTheDocument();
+  });
 });

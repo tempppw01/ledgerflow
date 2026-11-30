@@ -48,6 +48,7 @@ test('first account claims legacy default data and creates an authenticated sess
   await withDatabase(async (env) => {
     const before = await getAuthStatus('sqlite', '', env);
     assert.equal(before.registrationOpen, true);
+    assert.equal(before.hasAccounts, false);
     assert.equal(before.authenticated, false);
 
     const registered = await registerUser(
@@ -70,6 +71,7 @@ test('first account claims legacy default data and creates an authenticated sess
     const after = await getAuthStatus('sqlite', registered.session.token, env);
     assert.equal(after.authenticated, true);
     assert.equal(after.registrationOpen, false);
+    assert.equal(after.hasAccounts, true);
 
     await assert.rejects(
       registerUser(
