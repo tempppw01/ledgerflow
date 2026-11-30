@@ -237,7 +237,19 @@ const SCAN = `(() => {
         clientW: el.clientWidth,
         lost: el.scrollWidth - el.clientWidth,
         ellipsis: cs.textOverflow === 'ellipsis',
-        hasTitle: !!(el.getAttribute('title') || el.querySelector('[title]'))
+        /*
+         * title 要连**祖先**一起找:整行可点的那种列表,title 挂在父级 button 上才对
+         * (悬停任意位置都命中,且命中区域与可点区域一致)。只查自身与后代的话,
+         * 这类「已经有兜底」的元素会被报成没兜底 —— 实测财经快讯那 16 行就是这样。
+         */
+        hasTitle: (() => {
+          if (el.getAttribute('title') || el.querySelector('[title]')) return true;
+          let up = el.parentElement;
+          for (let hop = 0; up && hop < 4; hop++, up = up.parentElement) {
+            if (up.getAttribute && up.getAttribute('title')) return true;
+          }
+          return false;
+        })()
       });
     }
   });

@@ -587,6 +587,15 @@ export function SubscriptionsPage() {
     }
   };
 
+  /*
+   * 「待处理提醒」那行名字是单行省略:提醒卡片只有 314px 宽,三条名字拼起来要 398px。
+   * 这里先拼成一份完整文本,正文用它、同时挂到 title 上 —— 不给 title 的话,
+   * 被省略掉的那部分在界面上没有任何出口(下方列表里有,但要用户自己找)。
+   */
+  const attentionNamesText = attentionItems
+    .map((item) => `${item.name}(${labelOf(STATUS_LABEL_ENTRIES, tf, item.status)})`)
+    .join('、');
+
   return (
     <div
       className={`subscriptions-page vi-page${formOpen || editingId ? '' : ' is-form-collapsed'}`}
@@ -670,13 +679,8 @@ export function SubscriptionsPage() {
                           {attentionItems.length}
                         </span>
                       </strong>
-                      <span className="subscriptions-attention-names">
-                        {attentionItems
-                          .map(
-                            (item) =>
-                              `${item.name}(${labelOf(STATUS_LABEL_ENTRIES, tf, item.status)})`
-                          )
-                          .join('、')}
+                      <span className="subscriptions-attention-names" title={attentionNamesText}>
+                        {attentionNamesText}
                       </span>
                     </div>
                     <button

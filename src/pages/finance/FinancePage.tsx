@@ -233,11 +233,17 @@ export function FinancePage() {
               </article>
             ) : null}
             <div className="finance-news-compact-list">
+              {/*
+                标题在窄栏里会单行省略(实测 1440px 下省 14px,390px 下省到 622px)。
+                title 挂在**整行按钮**上而不是里面那个 strong 上:悬停任意位置都能看到全标题,
+                命中区域与可点区域一致。
+              */}
               {news.map((item, index) => (
                 <button
                   key={item.id}
                   type="button"
                   className={`finance-news-compact-item ${activeNews?.id === item.id ? 'is-active' : ''}`}
+                  title={item.title}
                   onClick={() => setActiveNewsId(item.id)}
                 >
                   <span className="finance-news-index">{String(index + 1).padStart(2, '0')}</span>
