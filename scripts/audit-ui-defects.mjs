@@ -48,9 +48,21 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/*
+ * 同时接受 `--out=x` 与 `--out x` 两种写法。
+ *
+ * 只认等号那种写法是会出事的:我按 `--out .audit/dark-390.json`(空格)跑,
+ * 参数被静默忽略、退回默认的 `.audit/ui-defects.json`,于是连跑两次时后一次把
+ * 前一次的报**悄悄覆盖**掉了 —— 表面上看每一条输出都很正常。
+ * 这类「参数没生效但流程照常走完」的失败,比报错难查得多。
+ */
 const argOf = (name, dflt) => {
-  const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
-  return hit ? hit.slice(name.length + 3) : dflt;
+  const withEq = process.argv.find((a) => a.startsWith(`--${name}=`));
+  if (withEq) return withEq.slice(name.length + 3);
+  const idx = process.argv.indexOf(`--${name}`);
+  if (idx === -1) return dflt;
+  const next = process.argv[idx + 1];
+  return next && !next.startsWith('--') ? next : dflt;
 };
 
 const base = argOf('base', 'http://localhost:5173');
@@ -141,6 +153,10 @@ function installedChromium() {
 }
 
 // 注入浏览器执行的扫描。写成字符串是因为要 page.evaluate 到页面上下文里跑。
+//
+// ⚠ 这段注释里**不要用反引号**:SCAN 整体是一个模板字符串,注释里写一个反引号
+// 就会把字符串提前结束掉。我在这上面栽过两次(先是 SyntaxError,再是
+// "Unexpected identifier"),两次都是靠跑起来才发现的。这里一律用「」或直接写名字。
 const SCAN = `(() => {
   const MIN_TARGET = ${minTarget};
   const R = { offscreen: [], clipped: [], tiny: [], tinySpacingOkSamples: [], contrast: [], overlap: [] };
@@ -392,7 +408,17 @@ const SCAN = `(() => {
     const kids = Array.from(parent.children).filter((c) => {
       if (isSvg(c) || isHidden(c) || isTableStructure(c)) return false;
       const cs = getComputedStyle(c);
-      if (cs.position === 'absolute' || cs.position === 'fixed') return false;
+      /*
+       * 脱离常规流的三种定位都放过:absolute / fixed,以及 **sticky**。
+       *
+       * sticky 是最后补上的,原因是踩过一次误报:顶栏 .workspace-topbar 是 sticky,
+       * 页面一旦滚动过,它就贴在视口顶部(y=0..56),而它下面那个静态的 main 的
+       * getBoundingClientRect().top 已经变成 56 - scrollY < 0 —— 几何上就"重叠"了。
+       * 实测未滚动时 topbar 是 0..56、main 从 56 开始,并不重叠。
+       * 窄屏页面长、更容易带上滚动位置,所以这条只在 390px 下冒出来。
+       * sticky 头部压在内容之上本来就是它的设计意图,不该算缺陷。
+       */
+      if (['absolute', 'fixed', 'sticky'].includes(cs.position)) return false;
       const r = c.getBoundingClientRect();
       return r.width > 12 && r.height > 12;
     });
@@ -513,6 +539,16 @@ for (const route of routes) {
   try {
     await page.goto(base + route, { waitUntil: 'networkidle', timeout: 30000 });
     await page.waitForTimeout(1300);
+    /*
+     * 归零滚动再量。
+     *
+     * getBoundingClientRect 是相对视口的:页面一旦带着滚动位置,所有 y 都会平移,
+     * sticky 头部与内容的相对关系也会变 —— 上一版就是因此在 390px 报了一处
+     * 「顶栏与 main 重叠」的假阳性。量之前把滚动位置固定到同一个起点,
+     * 不同路由、不同视口之间的数字才有可比性。
+     */
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(150);
     const res = await page.evaluate(SCAN);
     report.push(res);
     const c = res.counts;
@@ -544,8 +580,9 @@ if (failed > 0) {
   );
 }
 
+const reportPath = path.resolve(ROOT, outFile);
 writeFileSync(
-  path.join(ROOT, outFile),
+  reportPath,
   JSON.stringify(
     {
       base,
@@ -560,8 +597,9 @@ writeFileSync(
     2
   )
 );
+// 打印**绝对**路径:参数写错时(`--out` 被忽略退回默认值)一眼就能看出来写去了哪
 console.log(
-  `\n共 ${total} 处发现,${routes.length - failed}/${routes.length} 条路由扫到;明细见 ${outFile}`
+  `\n共 ${total} 处发现,${routes.length - failed}/${routes.length} 条路由扫到;明细见 ${reportPath}`
 );
 console.log('提示:小目标/对比度的报告里有一部分是刻意设计,先按文件头的「误报」清单筛一遍再动手。');
 
