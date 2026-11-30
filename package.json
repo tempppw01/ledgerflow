@@ -35,6 +35,7 @@
     "audit:ui": "node scripts/audit-ui-browser.mjs",
     "audit:ui:local": "node scripts/audit-ui-local.mjs",
     "audit:contrast": "node scripts/audit-contrast.mjs",
+    "audit:ui:defects": "node scripts/audit-ui-defects.mjs",
     "check:audit-routes": "node scripts/check-audit-routes.mjs",
     "audit:ledger-math": "node scripts/audit-ledger-math.mjs",
     "check:shared-predicates": "node scripts/check-shared-predicates.mjs",

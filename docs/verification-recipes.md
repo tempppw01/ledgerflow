@@ -21,19 +21,19 @@ npm run audit:demo-baseline                           # 清完核对演示库基
 
 ### 记一笔(快速记账抽屉)—— 这个抽屉的坑最多
 
-| 想做的事 | 怎么做 |
-| --- | --- |
-| 打开抽屉 | 页面上有**两个「记一笔」**,要的是**最后那个**:`getByRole('button', { name: '记一笔' }).last()` |
-| 填金额 | 金额框是 `<textarea id="quick-add-expression">` —— **不是 input**。用 `input[placeholder="0"]` 永远找不到 |
-| 保存(会关抽屉) | `.quick-add-footer button.primary` |
-| **再记一笔**(保留表单) | footer 里**文本为「再记一笔」**的那个按钮 —— 它**不是** `.primary` |
+| 想做的事               | 怎么做                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| 打开抽屉               | 页面上有**两个「记一笔」**,要的是**最后那个**:`getByRole('button', { name: '记一笔' }).last()`            |
+| 填金额                 | 金额框是 `<textarea id="quick-add-expression">` —— **不是 input**。用 `input[placeholder="0"]` 永远找不到 |
+| 保存(会关抽屉)         | `.quick-add-footer button.primary`                                                                        |
+| **再记一笔**(保留表单) | footer 里**文本为「再记一笔」**的那个按钮 —— 它**不是** `.primary`                                        |
 
 ### 导入账单
 
-| 想做的事 | 怎么做 |
-| --- | --- |
-| 打开导入 | 空交易列表里的「导入微信账单」/「导入支付宝账单」(v0.50.52 起);有交易时在「当期账单」那一排 |
-| 递文件 | 它会点一个**隐藏的 file input**;Playwright 侧监听 filechooser 事件再 `setFiles` |
+| 想做的事         | 怎么做                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 打开导入         | 空交易列表里的「导入微信账单」/「导入支付宝账单」(v0.50.52 起);有交易时在「当期账单」那一排                              |
+| 递文件           | 它会点一个**隐藏的 file input**;Playwright 侧监听 filechooser 事件再 `setFiles`                                          |
 | **文件必须放哪** | MCP 浏览器的上传**只允许** `C:\Users\<你>\.dsh\profiles\desktop` 下的文件 —— 放别处会报 “outside allowed roots”,先拷进去 |
 
 ### 改设置类的东西(比点 UI 稳)
@@ -44,11 +44,33 @@ npm run audit:demo-baseline                           # 清完核对演示库基
 ## 全站回归扫描
 
 项目自带的 `npm run audit:ui:local` **在这台机器上跑不起来**:它要 `chromium_headless_shell-1255`,
-而机器上装的是 1169 / 1248。两条路:
+而机器上装的是 1169 / 1248。三条路:
 
 1. `npx playwright install` 补上它要的版本,再 `PLAYWRIGHT_MODULE=… npm run audit:ui:local`;
 2. **用 MCP 浏览器按 `scripts/audit-ui-browser.mjs` 里的 ROUTES 清单逐条走**(实测可用):
    每条查**控制台错误 + 横向溢出 + 4xx/5xx 请求**。清单里最后一条是故意不存在的路径(验 404 页)。
+3. `npm run audit:ui:defects` / `audit:contrast` —— 这两个**自己会退回机器上已装的 chromium**,
+   不受上面那个版本问题影响(2026-12-01 实测用 1248 跑通)。
+
+```bash
+node scripts/audit-ui-defects.mjs --base=http://localhost:5173         # 桌面 1440
+node scripts/audit-ui-defects.mjs --base=... --dark                    # 暗色主题
+node scripts/audit-ui-defects.mjs --base=... --width=390 --height=844  # 手机
+node scripts/audit-ui-defects.mjs --base=... --routes=/,/investments   # 只跑几条
+```
+
+`audit:ui:defects` 查的是另外两个都答不了的那类问题:**有没有东西被裁掉 / 被挤没了 / 压在一起**
+(横向溢出、文字被裁、元素重叠、可点区域过小、对比度)。它存在的原因很具体:2026-12-01 找出
+窄屏持仓金额被压成 `¥9...`、还款图例账户名只剩一个字这两处真缺陷时,**它们既不报控制台错误、
+也不报请求失败** —— 只靠上面两个审计一条都发现不了。
+
+两个用法上的注意:
+
+- **它有大量刻意设计造成的误报**,完整清单写在文件头(刻意的横向轮播、被 `overflow:hidden`
+  正确包裹的滑动操作层、渐变底上的白字、`aria-hidden` 的装饰字标……)。先按那份清单筛,再动手。
+- **可点区域的门槛是 24×24**(WCAG 2.5.8 AA 的线),想连 24~44 的建议区间一起看加 `--all`。
+  当前报出 41 处低于 24px 的可点元素(最典型是 18px 高的 `balance-change-summary-toggle`、
+  20px 高的 `about-release-link`),**尚未修** —— 动它们要改多处布局,不属于"顺手改"。
 
 ## 只跑某一类测试
 
@@ -93,16 +115,16 @@ npm run audit:unused-i18n     # i18n 死键:分成可安全删除与需人工确
 **别再靠印象判断"这个闸门在不在 CI"** —— 我因为只读了 `ci.yml` 的一段,误判过两次。
 下面是完整清单(共 12 类):
 
-| 步骤 | 跑什么 |
-| --- | --- |
-| 类型 | `npx tsc --noEmit` |
-| 代码风格 | `npm run lint`(`--max-warnings=0`) |
-| 前端测试 | `npm test` |
-| 服务端测试 | `npm run test:server`(`node --test server/*.test.js`)|
-| 全部测试 | `npm run test:all` = 上面两条 |
-| i18n | `npm run i18n:check` + `npm run i18n:check-jsx` |
-| 日期用法 | `npm run check:dates`(独立一步) |
-| 金额格式 | `npm run check:money`(独立一步) |
+| 步骤              | 跑什么                                                                                                                                                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 类型              | `npx tsc --noEmit`                                                                                                                                                                                                                                  |
+| 代码风格          | `npm run lint`(`--max-warnings=0`)                                                                                                                                                                                                                  |
+| 前端测试          | `npm test`                                                                                                                                                                                                                                          |
+| 服务端测试        | `npm run test:server`(`node --test server/*.test.js`)                                                                                                                                                                                               |
+| 全部测试          | `npm run test:all` = 上面两条                                                                                                                                                                                                                       |
+| i18n              | `npm run i18n:check` + `npm run i18n:check-jsx`                                                                                                                                                                                                     |
+| 日期用法          | `npm run check:dates`(独立一步)                                                                                                                                                                                                                     |
+| 金额格式          | `npm run check:money`(独立一步)                                                                                                                                                                                                                     |
 | 静态一致性(11 个) | `check:shared-predicates` · `check:docs` · `check:audit-routes` · `audit:sums` · `check:dynamic-i18n` · `check:orphan-methods` · `check:dead-exports` · `check:r2-fetch` · `check:gate-exceptions` · `check:version-sync` · `check:release-history` |
 
 > **⚠ 坑:`npm test` 只跑前端。** 服务端有 12+ 个测试文件在 `src/` 之外(`server/*.test.js`),
@@ -114,8 +136,8 @@ npm run audit:unused-i18n     # i18n 死键:分成可安全删除与需人工确
 > 是 2026-11-25 把文档体检扩到全部 docs 之后才发现的。
 
 **不在 CI 的**(要本地资源,只能手动跑):`audit:ledger-math`(要库)· `audit:ui` / `audit:ui:local`
-(要 playwright + chromium)· `audit:demo-baseline`(要库)· `format:check`(全仓 349 文件不过,
-**别跑** —— 见不变量清单)。
+(要 playwright + chromium)· `audit:contrast` / `audit:ui:defects`(同)· `audit:demo-baseline`(要库)
+· `format:check`(全仓 349 文件不过,**别跑** —— 见不变量清单)。
 
 ## 改完必须跑的
 

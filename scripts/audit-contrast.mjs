@@ -262,7 +262,13 @@ for (const scheme of ['light', 'dark']) {
   await pw.waitFor({ state: 'visible', timeout: 20000 });
   await page.getByLabel('邮箱').first().fill(EMAIL);
   await pw.fill(PASSWORD);
-  await page.getByRole('button', { name: '登录' }).click();
+  /*
+   * 必须 exact —— 登录页上「先不登录,进入演示模式」这个按钮的名字里也含「登录」,
+   * 不加 exact 会同时匹配到两个元素,playwright 的 strict mode 直接抛错,
+   * 于是这个脚本在加了演示模式按钮之后就再也跑不起来了(实测报错原文:
+   * strict mode violation: getByRole('button', { name: '登录' }) resolved to 2 elements)。
+   */
+  await page.getByRole('button', { name: '登录', exact: true }).click();
   await pw.waitFor({ state: 'detached', timeout: 25000 });
   await page.waitForFunction(() => document.querySelectorAll('nav').length > 0, undefined, {
     timeout: 30000
