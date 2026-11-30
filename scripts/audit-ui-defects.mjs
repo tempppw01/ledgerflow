@@ -23,8 +23,10 @@
  *   · 被 1px 技法藏起来的文字(clientWidth ≤ 2)—— 读屏用,不是被裁的可见内容。
  *
  * 判定门槛只认硬标准,避免噪音淹没真信号:
- *   · 可点区域 —— WCAG 2.5.8(Target Size, AA)的 24×24。想连 24~44 的建议区间一起看,
- *     加 `--all`(它只是建议,不是失败项);
+ *   · 可点区域 —— WCAG 2.5.8(Target Size, AA)。注意它有**两条**通过路径:尺寸到 24×24,
+ *     或者**间距达标**(以目标外接矩形中心画 24px 直径的圆,不与任何其他目标相交)。
+ *     只量尺寸会把大量"合格"判成不合格 —— 本仓库实测 41 处尺寸不足的目标全部靠间距通过。
+ *     想连 24~44 的建议区间一起看,加 `--all`(它只是建议,不是失败项);
  *   · 对比度 —— WCAG 1.4.3 AA:正文 4.5:1、大号文字(≥24px,或 ≥18.66px 且 bold)3:1;
  *   · 裁切/溢出/重叠 —— 没有对外标准,按"肉眼可辨"取阈值(裁切 lost>2、重叠面积 >35%)。
  *
@@ -141,7 +143,7 @@ function installedChromium() {
 // 注入浏览器执行的扫描。写成字符串是因为要 page.evaluate 到页面上下文里跑。
 const SCAN = `(() => {
   const MIN_TARGET = ${minTarget};
-  const R = { offscreen: [], clipped: [], tiny: [], contrast: [], overlap: [] };
+  const R = { offscreen: [], clipped: [], tiny: [], tinySpacingOkSamples: [], contrast: [], overlap: [] };
   const skipped = { gradientBg: 0, ariaHidden: 0, visuallyHidden: 0, scrollContainer: 0 };
   const seen = new Set();
   const push = (kind, arr, el, extra) => {
@@ -226,7 +228,7 @@ const SCAN = `(() => {
 
   // 3) 可点区域过小
   /*
-   * 门槛取 24×24 —— 这是 WCAG 2.5.8(Target Size,AA)的**最低**线,也是这里唯一的硬标准。
+   * 门槛取 24×24 —— 这是 WCAG 2.5.8(Target Size,AA)的**最低**线。
    *
    * 一开始我按 32 报,结果 22 条路由一共报出 200 处,其中绝大多数是 30px 高的整宽按钮
    * (侧栏分组开关 235×30、主题按钮 30×30)—— 它们本来就过 AA,只是没到 44px 的舒适值。
@@ -235,24 +237,75 @@ const SCAN = `(() => {
    * MIN_TARGET 由 Node 侧算好后注入(浏览器里没有 process)。
    */
   const minTarget = MIN_TARGET;
-  document
-    .querySelectorAll(
-      'button, a, [role="button"], input[type="checkbox"], input[type="radio"], select, summary'
+  const tinyVerdict = { fail: 0, spacingOk: 0 };
+  /*
+   * 2.5.8 有**两条**通过路径,只量尺寸会把一半的"合格"判成不合格:
+   *
+   *   尺寸:目标至少 24×24;
+   *   间距:以目标外接矩形中心画一个 24px 直径的圆,只要这个圆与**任何其他目标**的
+   *         外接矩形、以及其他未达标目标的圆都不相交,尺寸不达标也算通过。
+   *
+   * 所以先收集全部目标,再对每个未达标的做圆-矩形相交判定。
+   * (圆与矩形相交 = 圆心到矩形的最近距离 < 半径。)
+   */
+  const clickable = Array.from(
+    document.querySelectorAll(
+      'button, a[href], [role="button"], input[type="checkbox"], input[type="radio"], select, summary'
     )
-    .forEach((el) => {
-      if (isHidden(el)) return;
-      const cs = getComputedStyle(el);
-      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return;
-      const r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1) return;
-      if (r.width < minTarget || r.height < minTarget) {
-        push('tiny', R.tiny, el, {
-          w: Math.round(r.width),
-          h: Math.round(r.height),
-          rule: minTarget === 44 ? '建议 44px' : '低于 AA(24px)'
-        });
+  ).filter((el) => {
+    if (isHidden(el)) return false;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= 1 && r.height >= 1;
+  });
+
+  // 圆心到矩形的最近距离
+  const circleRectGap = (cx, cy, r, rect) => {
+    const nx = Math.max(rect.left, Math.min(cx, rect.right));
+    const ny = Math.max(rect.top, Math.min(cy, rect.bottom));
+    return Math.hypot(cx - nx, cy - ny) - r;
+  };
+
+  clickable.forEach((el) => {
+    const r = el.getBoundingClientRect();
+    const under = r.width < minTarget || r.height < minTarget;
+    if (!under) return;
+
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const radius = minTarget / 2;
+    let minGap = Infinity;
+    let nearest = null;
+    for (const other of clickable) {
+      if (other === el) continue;
+      // 只在同一"可视层级"里比较:完全不相交的容器不构成干扰,但这里一律按几何算,
+      // closest 关系交给下面的读数判断,宁可多报一点也不要漏
+      const gap = circleRectGap(cx, cy, radius, other.getBoundingClientRect());
+      if (gap < minGap) {
+        minGap = gap;
+        nearest = other;
       }
-    });
+    }
+    const passesSpacing = minGap >= 0;
+    if (passesSpacing) tinyVerdict.spacingOk++;
+    else tinyVerdict.fail++;
+
+    /*
+     * 明细里只放**不合格**的(靠间距通过的进 samples)—— 混在一起的话,
+     * push() 每个类别只留 12 条,前 12 条若都是「靠间距通过」,真正要修的那几条就看不见了。
+     */
+    const detail = {
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+      spacingGap: Number.isFinite(minGap) ? Math.round(minGap) : null,
+      nearest: nearest
+        ? nearest.tagName.toLowerCase() + '.' + String(nearest.className || '').split(' ')[0]
+        : null
+    };
+    if (passesSpacing) push('tiny', R.tinySpacingOkSamples, el, detail);
+    else push('tiny', R.tiny, el, Object.assign({ verdict: '不合格' }, detail));
+  });
 
   // 4) 文字对比度
   const lum = ([r, g, b]) => {
@@ -370,7 +423,9 @@ const SCAN = `(() => {
     counts: {
       offscreen: R.offscreen.length,
       clipped: R.clipped.length,
-      tiny: R.tiny.length,
+      // 只有「尺寸与间距都不达标」才算不合格;靠间距通过的另计,不计入失败数
+      tiny: tinyVerdict.fail,
+      tinySpacingOk: tinyVerdict.spacingOk,
       contrast: R.contrast.length,
       overlap: R.overlap.length
     },
@@ -465,8 +520,9 @@ for (const route of routes) {
     total += bad;
     console.log(
       `${route.padEnd(24)} 溢出 ${String(c.offscreen).padStart(2)}  裁切 ${String(c.clipped).padStart(2)}  ` +
-        `小目标 ${String(c.tiny).padStart(2)}  对比度 ${String(c.contrast).padStart(2)}  ` +
-        `重叠 ${String(c.overlap).padStart(2)}${res.docOverflow ? '  横向滚动条!' : ''}`
+        `小目标(不合格)${String(c.tiny).padStart(2)}  对比度 ${String(c.contrast).padStart(2)}  ` +
+        `重叠 ${String(c.overlap).padStart(2)}${res.docOverflow ? '  横向滚动条!' : ''}` +
+        `${c.tinySpacingOk ? `  [另有 ${c.tinySpacingOk} 处尺寸不足但靠间距通过]` : ''}`
     );
   } catch (error) {
     failed++;

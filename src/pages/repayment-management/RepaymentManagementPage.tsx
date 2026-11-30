@@ -3038,7 +3038,16 @@ export function RepaymentManagementPage() {
               <p className="finance-overview-label">{tf('repayment.card.income', '💼 月收入')}</p>
               <p className="finance-overview-value">
                 <span className="finance-overview-number">
-                  {monthlyIncome > 0 ? formatCurrencyFixed2(monthlyIncome) : '--'}
+                  {/*
+                   * 这里必须用 formatNumberFixed2,不能用 formatCurrencyFixed2。
+                   *
+                   * 这是「大号数字 + 小号单位」的布局:货币符号由下面那个 finance-overview-unit
+                   * 单独渲染。用 formatCurrencyFixed2 会自带一个 ¥,渲染成「¥26,000.00 ¥」——
+                   * 符号重复了一次,而且多出的那个 ¥ 让数字宽了 8px,在 6 格并排的窄列里
+                   * 被 text-overflow: ellipsis 截成「¥26,000...」(实测 clientWidth 136 / scrollWidth 144)。
+                   * 同一排的「总负债 / 每月应还」用的就是 formatNumberFixed2。
+                   */}
+                  {monthlyIncome > 0 ? formatNumberFixed2(monthlyIncome) : '--'}
                 </span>
                 <span className="finance-overview-unit">¥</span>
               </p>
