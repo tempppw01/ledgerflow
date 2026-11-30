@@ -19881,13 +19881,25 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 120px;
+  /*
+   * 这里的下限决定图例是「贴着甜甜圈」还是「换行到下一行」。
+   *
+   * 原来是 120px:343px 的容器里甜甜圈占 180px + 16px 间距,图例只剩 147px,
+   * 而条目里 圆点10 + 名字 + 金额(约 65)+ 占比 32 + 三个 6px 间距 已经固定占掉约 137px,
+   * 于是名字那一列在 390px 下只剩 10px ——「招商银行信用卡」只显示得出一个字。
+   *
+   * 条目要能读出名字,名字列至少需要 ~64px,故图例整体下限取 230px:
+   * 容器宽度不够时 flex-wrap 会让它整块落到甜甜圈下面、拿到满宽,
+   * 宽度够时(flex:1)这条下限不起作用,桌面端观感不变。
+   */
+  min-width: min(100%, 230px);
   flex: 1;
 }
 
 .repayment-donut-legend li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  /* 名字列给 64px 下限:低于这个宽度中文账户名会被压成一个字(见上条注释)。 */
+  grid-template-columns: auto minmax(64px, 1fr) auto auto;
   align-items: center;
   gap: 6px;
   padding: 3px 6px;

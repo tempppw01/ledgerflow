@@ -1751,8 +1751,21 @@
   box-shadow: inset 3px 0 0 var(--market-color);
 }
 
+/*
+ * 「交易中」这几个字是 9px 的小字,原来直接用 --market-color(填充色)。
+ * 对 is-open 那张 10% 同色底实测只有 2.57~3.88:1,达不到 WCAG 1.4.3 的 4.5:1。
+ *
+ * 试过「按比例往黑里压同一个市场色」,结论是不行:明度高的色(琥珀 #f59e0b、绿 #22c55e)
+ * 压到能达标时,色相已经基本变成深褐/深墨绿 —— 既不再像那个市场,也和低明度的
+ * 紫、蓝压出来的观感完全不统一。单一比例满足不了六种明度差异这么大的颜色。
+ *
+ * 所以改成「颜色身份」和「文字可读」分开:
+ *   · 颜色身份 —— 左侧 inset 色条 + 卡片边框继续用 --market-color(不动);
+ *   · 文字可读 —— 状态字与「未开盘 / 已收盘」用同一套中性色。
+ * 实测(1440px,七张卡片逐张量):浅色 5.05~5.68:1、暗色 4.68~5.22:1,两种主题都过 4.5:1,
+ * 且这三种状态现在看起来是同一族。 */
 .investments-global-market-status.is-open b {
-  color: var(--market-color);
+  color: var(--color-text-tertiary);
   font-weight: 900;
 }
 
@@ -7830,19 +7843,48 @@
     gap: 10px;
   }
 
+  /*
+   * 持仓卡片在窄屏的列:emoji 一列 + 三个数值组各一列。
+   *
+   * 原来是 `22px minmax(0,1fr) minmax(0,1fr)` —— 两条等宽列装三个数值组,
+   * 「当前市值」那组被自动排进 22px 的 emoji 列,金额压成 22px 宽:
+   * 390px 下 `¥9.86千` 实际渲染成 `¥9...`,整数位都读不到。
+   * 桌面端那条规则用的是 minmax(76px, .75fr),有下限所以不裁 —— 这里把下限补齐。
+   * 76px 照抄桌面端;实测金额需要 49px,所以 320px(每个数值组分配到 77px)也不裁。
+   */
   .investments-position-glance-row {
-    grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 22px repeat(3, minmax(76px, 1fr));
     gap: 7px 10px;
   }
 
-  .investments-position-glance-row > div:nth-of-type(2),
-  .investments-position-glance-row > div:nth-of-type(3),
-  .investments-position-glance-row > div:nth-of-type(4) {
-    grid-column: span 1;
+  /* emoji 与名称同行(名称跨后三列),三个数值组落到第二行、一列一个。 */
+  .investments-position-glance-emoji {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   .investments-position-glance-name {
-    grid-column: span 2;
+    grid-column: 2 / -1;
+    grid-row: 1;
+  }
+
+  /*
+   * 三个数值组逐列显式落位。不能只写 `grid-column: auto` 让它自动排:
+   * 第一组会被塞进剩下的第 1 列(22px 的 emoji 列),金额又被压回 22px —— 与要修的问题一样。
+   */
+  .investments-position-glance-row > div:nth-of-type(2) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .investments-position-glance-row > div:nth-of-type(3) {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .investments-position-glance-row > div:nth-of-type(4) {
+    grid-column: 4;
+    grid-row: 2;
   }
 
   .investments-summary-strip {
