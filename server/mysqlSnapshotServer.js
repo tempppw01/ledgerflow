@@ -2085,6 +2085,43 @@ export async function handleRequest(req, res) {
       return;
     }
 
+    if (req.method === 'GET' && pathname === '/github/releases') {
+      const upstreamUrl = new URL('https://api.github.com/repos/tempppw01/ledgerflow/releases');
+      const requestedLimit = Number(url.searchParams.get('per_page') || 20);
+      upstreamUrl.searchParams.set('per_page', String(Math.min(100, Math.max(1, requestedLimit))));
+      const response = await fetch(upstreamUrl, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'LedgerFlow'
+        }
+      });
+      if (!response.ok) {
+        jsonResponse(res, response.status, {
+          ok: false,
+          message: `GitHub releases request failed (HTTP ${response.status}).`
+        });
+        return;
+      }
+      jsonResponse(res, 200, await response.json(), { 'Cache-Control': 'public, max-age=300' });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/github/releases/latest') {
+      const response = await fetch(
+        'https://api.github.com/repos/tempppw01/ledgerflow/releases/latest',
+        { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'LedgerFlow' } }
+      );
+      if (!response.ok) {
+        jsonResponse(res, response.status, {
+          ok: false,
+          message: `GitHub latest release request failed (HTTP ${response.status}).`
+        });
+        return;
+      }
+      jsonResponse(res, 200, await response.json(), { 'Cache-Control': 'public, max-age=300' });
+      return;
+    }
+
     if (req.method === 'GET' && pathname === '/market/fund-realtime') {
       const code = normalizeFundCode(url.searchParams.get('code'));
       jsonResponse(res, 200, { ok: true, data: await getEastmoneyFundRealtime(code) });

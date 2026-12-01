@@ -1,94 +1,95 @@
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { APP_GITHUB_URL, APP_VERSION } from '../../shared/config/app';
-import { RELEASE_HISTORY } from './recentReleases.generated';
 import { AboutPage } from './AboutPage';
 
-/**
- * 这里**故意用真的 i18n 实例**(`src/test/setup.ts` 把语言固定成 zh),
- * 而不是把 `useTranslation` mock 掉:
- *   · 断言的是"用户真的会看到什么",包括文案本身;
- *   · key 写错或漏了 zh 时这里会直接露出 key(它的名字是代码里的字面量)。
- *
- * 版本号在页面上出现两次(页头统计块 + 最近更新列表),所以列表内的断言一律先
- * 拿区块元素再 `within()` —— 否则 `getByText('v0.51.0')` 会因为多个匹配直接失败。
- */
-function releaseSection() {
-  const section = document.getElementById('about-releases-heading')?.closest('section');
-  if (!section) throw new Error('没有找到「最近更新」区块');
-  return section as HTMLElement;
-}
+const releases = [
+  {
+    tag_name: `v${APP_VERSION}`,
+    name: 'Current release',
+    body: '## Current changes\n\n**Current release summary.** See [the full notes](https://example.com).',
+    html_url: `${APP_GITHUB_URL}/releases/tag/v${APP_VERSION}`,
+    published_at: '2026-11-29T10:00:00Z',
+    draft: false,
+    prerelease: false
+  },
+  {
+    tag_name: 'v0.52.4',
+    name: 'Previous release',
+    body: '## Previous changes\n\n**Previous release summary.**',
+    html_url: `${APP_GITHUB_URL}/releases/tag/v0.52.4`,
+    published_at: '2026-11-28T10:00:00Z',
+    draft: false,
+    prerelease: false
+  },
+  {
+    tag_name: 'v0.52.3',
+    name: 'Older release',
+    body: '## Older changes\n\nOlder release summary.',
+    html_url: `${APP_GITHUB_URL}/releases/tag/v0.52.3`,
+    published_at: '2026-11-27T10:00:00Z',
+    draft: false,
+    prerelease: false
+  }
+];
 
-describe('AboutPage 最近更新', () => {
-  it('把每个版本都渲染出来,并只给当前版本打标', () => {
-    render(<AboutPage />);
-
-    const items = screen
-      .getAllByRole('listitem')
-      .filter((item) => item.classList.contains('about-release-item'));
-    expect(items).toHaveLength(RELEASE_HISTORY.length);
-
-    const list = within(releaseSection());
-    for (const release of RELEASE_HISTORY) {
-      expect(list.getByText(`v${release.version}`)).toBeInTheDocument();
-    }
-
-    const badges = list.getAllByText('当前版本');
-    expect(badges).toHaveLength(1);
-    const current = badges[0].closest('li') as HTMLElement;
-    expect(within(current).getByText(`v${APP_VERSION}`)).toBeInTheDocument();
+describe('AboutPage GitHub releases', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it('标题与摘要来自数据', () => {
+  it('从 GitHub 加载版本并默认只展示前两条,其余可展开', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(releases), { status: 200 }));
     render(<AboutPage />);
-    const first = RELEASE_HISTORY[0];
-    const list = within(releaseSection());
-    expect(list.getByText(first.title)).toBeInTheDocument();
-    expect(list.getByText(first.summary)).toBeInTheDocument();
+
+    expect(screen.getByRole('status')).toHaveTextContent('正在从 GitHub 加载版本记录');
+    await screen.findByText('Current release summary. See the full notes.');
+
+    const list = screen.getByRole('list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).queryByText('Older release summary.')).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/github/releases?per_page=20',
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '展开其余 1 个版本' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(list).getByText('Older release summary.')).toBeInTheDocument();
   });
 
-  it('每条都有通往对应 tag 的、可区分的链接', () => {
+  it('请求失败时显示错误并可重试', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(new Response(JSON.stringify(releases), { status: 200 }));
     render(<AboutPage />);
-    const list = within(releaseSection());
 
-    for (const release of RELEASE_HISTORY) {
-      const link = list.getByRole('link', {
-        name: `查看 v${release.version} 的完整说明`
-      });
-      expect(link).toHaveAttribute('href', `${APP_GITHUB_URL}/releases/tag/v${release.version}`);
-    }
+    expect(await screen.findByRole('alert')).toHaveTextContent('暂时无法加载 GitHub 版本记录');
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(screen.getByRole('list')).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('发布日期渲染成 <time datetime>,文本按本地日算(不走 UTC)', () => {
+  it('保留既有版本信息与检查更新入口,不渲染来源说明', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(releases)))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ tag_name: `v${APP_VERSION}`, html_url: APP_GITHUB_URL }))
+      );
     render(<AboutPage />);
 
-    const dated = RELEASE_HISTORY.filter((entry) => entry.publishedOn);
-    expect(dated.length).toBeGreaterThan(0);
-
-    for (const release of dated) {
-      const node = releaseSection().querySelector(`time[datetime="${release.publishedOn}"]`);
-      expect(node).not.toBeNull();
-      const [year, month, day] = String(release.publishedOn).split('-').map(Number);
-      const expected = new Intl.DateTimeFormat('zh-CN', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-      }).format(new Date(year, month - 1, day));
-      expect(node?.textContent).toBe(expected);
-    }
-  });
-
-  it('是静态内容:没有 aria-live / role=status,不该被读屏反复播报', () => {
-    render(<AboutPage />);
-    const section = releaseSection();
-    expect(section.querySelector('[aria-live]')).toBeNull();
-    expect(section.querySelector('[role="status"]')).toBeNull();
-  });
-
-  it('保留既有的版本信息与检查更新入口', () => {
-    render(<AboutPage />);
-    expect(screen.getAllByText(`v${APP_VERSION}`).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: '检查更新' }).length).toBeGreaterThan(0);
+    expect(screen.getByText(`v${APP_VERSION}`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '检查更新' })).toBeInTheDocument();
+    expect(screen.queryByText(/说明文字为发布说明/)).not.toBeInTheDocument();
+    expect(screen.queryByText('我们为什么做这件事')).not.toBeInTheDocument();
+    expect(screen.queryByText('产品设计原则')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '检查更新' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('已是最新版本'));
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/github/releases/latest');
   });
 });

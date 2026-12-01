@@ -3177,13 +3177,24 @@
   }
 }
 
-.about-releases-footnote {
-  margin: 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-divider);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1.55;
+.about-releases-toggle,
+.about-releases-error button {
+  justify-self: start;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  color: var(--color-primary-text);
+  background: transparent;
+  font-weight: 600;
+}
+
+.about-releases-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-danger-text);
 }
 
 @media (max-width: 680px) {

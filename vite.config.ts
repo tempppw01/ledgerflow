@@ -39,6 +39,18 @@ function devServiceWorkerCleanup(): Plugin {
 }
 
 const apiProxy = {
+  '/api/github/releases/latest': {
+    target: 'https://api.github.com/repos/tempppw01/ledgerflow/releases/latest',
+    changeOrigin: true,
+    rewrite: () => '',
+    headers: { 'User-Agent': 'LedgerFlow', Accept: 'application/vnd.github+json' }
+  },
+  '/api/github/releases': {
+    target: 'https://api.github.com/repos/tempppw01/ledgerflow/releases',
+    changeOrigin: true,
+    rewrite: (requestPath: string) => requestPath.replace(/^\/api\/github\/releases/, ''),
+    headers: { 'User-Agent': 'LedgerFlow', Accept: 'application/vnd.github+json' }
+  },
   '/api': {
     target: apiProxyTarget,
     changeOrigin: true

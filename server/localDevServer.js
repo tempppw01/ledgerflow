@@ -38,6 +38,18 @@ const server = await createServer({
       ignored: ['**/.*.tmpdir/**', '**/*.tmpdir/**']
     },
     proxy: {
+      '/api/github/releases/latest': {
+        target: 'https://api.github.com/repos/tempppw01/ledgerflow/releases/latest',
+        changeOrigin: true,
+        rewrite: () => '',
+        headers: { 'User-Agent': 'LedgerFlow', Accept: 'application/vnd.github+json' }
+      },
+      '/api/github/releases': {
+        target: 'https://api.github.com/repos/tempppw01/ledgerflow/releases',
+        changeOrigin: true,
+        rewrite: (requestPath) => requestPath.replace(/^\/api\/github\/releases/, ''),
+        headers: { 'User-Agent': 'LedgerFlow', Accept: 'application/vnd.github+json' }
+      },
       '/api': {
         target: proxyTarget,
         changeOrigin: true

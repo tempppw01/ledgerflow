@@ -59,6 +59,39 @@ test('fund realtime endpoint falls back to Tonghuashun when Eastmoney is unavail
   }
 });
 
+test('GitHub releases endpoint proxies the public release list and clamps page size', async () => {
+  const originalFetch = global.fetch;
+  let upstreamUrl;
+  global.fetch = async (input, options) => {
+    upstreamUrl = String(input);
+    assert.equal(options.headers.Accept, 'application/vnd.github+json');
+    assert.equal(options.headers['User-Agent'], 'LedgerFlow');
+    return new Response(JSON.stringify([{ tag_name: 'v1.2.3' }]), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  };
+
+  const server = createLedgerFlowServer();
+  try {
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const response = await originalFetch(
+      `http://127.0.0.1:${address.port}/api/github/releases?per_page=999`
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
+    assert.deepEqual(await response.json(), [{ tag_name: 'v1.2.3' }]);
+    assert.equal(
+      upstreamUrl,
+      'https://api.github.com/repos/tempppw01/ledgerflow/releases?per_page=100'
+    );
+  } finally {
+    global.fetch = originalFetch;
+    await closeServer(server);
+  }
+});
+
 test('global market endpoint aggregates US, Japan and Korea indexes through Yahoo Finance', async () => {
   const originalFetch = global.fetch;
   // 指数与 ETF 都会被请求(美股指数没有盘前/盘后,改用对应 ETF),所以两种 URL 都要接受

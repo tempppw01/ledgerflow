@@ -1,8 +1,72 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { APP_GITHUB_URL, APP_LOGO_URL, APP_VERSION } from '../../shared/config/app';
-import { formatIsoDay } from '../../shared/lib/i18nDate';
-import { RELEASE_HISTORY } from './recentReleases.generated';
+
+interface GitHubRelease {
+  tag_name: string;
+  name: string | null;
+  body: string | null;
+  html_url: string;
+  published_at: string | null;
+  draft: boolean;
+  prerelease: boolean;
+}
+
+interface ReleaseEntry {
+  version: string;
+  title: string;
+  summary: string;
+  url: string;
+  publishedOn: string | null;
+}
+
+function parseReleases(data: GitHubRelease[]): ReleaseEntry[] {
+  return data
+    .filter(
+      (release) =>
+        !release.draft && !release.prerelease && /^v?\d+\.\d+\.\d+/.test(release.tag_name)
+    )
+    .map((release) => {
+      const version = release.tag_name.replace(/^v/i, '');
+      const lines = (release.body ?? '')
+        .replace(/\r/g, '')
+        .replace(/```[\s\S]*?```/g, '')
+        .split('\n');
+      const markdownTitle = lines
+        .find((line) => /^##?\s+/.test(line))
+        ?.replace(/^##?\s+/, '')
+        .trim();
+      const title = release.name?.trim() || markdownTitle || `v${version}`;
+      const summary = lines
+        .filter((line) => !/^##?\s+/.test(line) && !/^```/.test(line) && !/^\s*[-*]\s*$/.test(line))
+        .join('\n')
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/[`*_~>#|]/g, '')
+        .trim()
+        .split(/\n\s*\n/)[0]
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 180);
+      return {
+        version,
+        title,
+        summary,
+        url: release.html_url,
+        publishedOn: release.published_at?.slice(0, 10) ?? null
+      };
+    });
+}
+
+function formatReleaseDay(date: string, language: string) {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Intl.DateTimeFormat(language === 'zh' ? 'zh-CN' : 'en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  }).format(new Date(year, month - 1, day));
+}
 
 interface UpdateCheckResult {
   status: 'idle' | 'checking' | 'error' | 'up-to-date' | 'update-available';
@@ -39,14 +103,34 @@ export function AboutPage() {
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult>({
     status: 'idle'
   });
+  const [releases, setReleases] = useState<ReleaseEntry[]>([]);
+  const [releaseStatus, setReleaseStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [showAllReleases, setShowAllReleases] = useState(false);
+
+  const loadReleases = async (signal?: AbortSignal) => {
+    setReleaseStatus('loading');
+    try {
+      const response = await fetch('/api/github/releases?per_page=20', { signal });
+      if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
+      const data = (await response.json()) as GitHubRelease[];
+      setReleases(parseReleases(data));
+      setReleaseStatus('ready');
+    } catch {
+      if (signal?.aborted) return;
+      setReleaseStatus('error');
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadReleases(controller.signal);
+    return () => controller.abort();
+  }, []);
 
   const handleCheckUpdate = async () => {
     setUpdateResult({ status: 'checking', messageKey: 'about.update.checking' });
     try {
-      const response = await fetch(
-        'https://api.github.com/repos/tempppw01/ledgerflow/releases/latest',
-        { headers: { Accept: 'application/vnd.github+json' } }
-      );
+      const response = await fetch('/api/github/releases/latest');
 
       if (!response.ok) {
         setUpdateResult({
@@ -150,7 +234,6 @@ export function AboutPage() {
         <div className="about-releases-head">
           <p className="about-section-label">{t('about.releases.label')}</p>
           <h2 id="about-releases-heading">{t('about.releases.title')}</h2>
-          <p>{t('about.releases.intro', { total: RELEASE_HISTORY.length })}</p>
           <a
             className="about-releases-all"
             href={`${APP_GITHUB_URL}/releases`}
@@ -161,88 +244,61 @@ export function AboutPage() {
           </a>
         </div>
 
-        <ol className="about-release-list">
-          {RELEASE_HISTORY.map((release) => (
-            <li key={release.version} className="about-release-item">
-              <div className="about-release-meta">
-                <span className="about-release-version">v{release.version}</span>
-                {release.version === APP_VERSION ? (
-                  <span className="about-release-badge">{t('about.releases.current')}</span>
-                ) : null}
-                {release.publishedOn ? (
-                  <time className="about-release-date" dateTime={release.publishedOn}>
-                    {formatIsoDay(release.publishedOn, i18n.language)}
-                  </time>
-                ) : null}
-              </div>
-              <div className="about-release-body">
-                <h3 className="about-release-title">{release.title}</h3>
-                {release.summary ? <p>{release.summary}</p> : null}
-                <a
-                  className="about-release-link"
-                  href={`${APP_GITHUB_URL}/releases/tag/v${release.version}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t('about.releases.openRelease', { version: release.version })}
-                </a>
-              </div>
-            </li>
-          ))}
-        </ol>
-
-        <p className="about-releases-footnote">{t('about.releases.source')}</p>
-      </section>
-
-      <section className="about-content-section about-foundation-grid">
-        <section className="about-subsection">
-          <p className="about-section-label">{t('about.why.title')}</p>
-          <h2>{t('about.why.p2')}</h2>
-          <p>{t('about.why.p1')}</p>
-        </section>
-
-        <section className="about-subsection about-open-source">
-          <p className="about-section-label">{t('about.home.title')}</p>
-          <h2>{t('about.openSource.title')}</h2>
-          <p>{t('about.openSource.description')}</p>
-          <div className="about-link-row">
-            <a href={APP_GITHUB_URL} target="_blank" rel="noreferrer">
-              {t('about.home.title')}
-            </a>
-            <a href={`${APP_GITHUB_URL}/releases`} target="_blank" rel="noreferrer">
-              {t('about.version.viewReleases')}
-            </a>
+        {releaseStatus === 'loading' ? <p role="status">{t('about.releases.loading')}</p> : null}
+        {releaseStatus === 'error' ? (
+          <div className="about-releases-error" role="alert">
+            <span>{t('about.releases.failed')}</span>
+            <button type="button" onClick={() => void loadReleases()}>
+              {t('about.releases.retry')}
+            </button>
           </div>
-        </section>
-      </section>
-
-      <section className="about-content-section about-principles-grid">
-        <section className="about-subsection">
-          <p className="about-section-label">{t('about.principles.title')}</p>
-          <ul className="about-bullet-list">
-            <li>{t('about.principles.l1')}</li>
-            <li>{t('about.principles.l2')}</li>
-            <li>{t('about.principles.l3')}</li>
-          </ul>
-        </section>
-
-        <section className="about-subsection">
-          <p className="about-section-label">{t('about.value.title')}</p>
-          <ul className="about-bullet-list">
-            <li>{t('about.value.l1')}</li>
-            <li>{t('about.value.l2')}</li>
-            <li>{t('about.value.l3')}</li>
-          </ul>
-        </section>
-
-        <section className="about-subsection">
-          <p className="about-section-label">{t('about.privacy.title')}</p>
-          <ul className="about-bullet-list">
-            <li>{t('about.privacy.l1')}</li>
-            <li>{t('about.privacy.l2')}</li>
-            <li>{t('about.privacy.l3')}</li>
-          </ul>
-        </section>
+        ) : null}
+        {releaseStatus === 'ready' && releases.length === 0 ? (
+          <p>{t('about.releases.empty')}</p>
+        ) : null}
+        {releaseStatus === 'ready' && releases.length > 0 ? (
+          <ol className="about-release-list">
+            {releases.slice(0, showAllReleases ? releases.length : 2).map((release) => (
+              <li key={release.version} className="about-release-item">
+                <div className="about-release-meta">
+                  <span className="about-release-version">v{release.version}</span>
+                  {release.version === APP_VERSION ? (
+                    <span className="about-release-badge">{t('about.releases.current')}</span>
+                  ) : null}
+                  {release.publishedOn ? (
+                    <time className="about-release-date" dateTime={release.publishedOn}>
+                      {formatReleaseDay(release.publishedOn, i18n.language)}
+                    </time>
+                  ) : null}
+                </div>
+                <div className="about-release-body">
+                  <h3 className="about-release-title">{release.title}</h3>
+                  {release.summary ? <p>{release.summary}</p> : null}
+                  <a
+                    className="about-release-link"
+                    href={release.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t('about.releases.openRelease', { version: release.version })}
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {releaseStatus === 'ready' && releases.length > 2 ? (
+          <button
+            type="button"
+            className="about-releases-toggle"
+            aria-expanded={showAllReleases}
+            onClick={() => setShowAllReleases((current) => !current)}
+          >
+            {showAllReleases
+              ? t('about.releases.showLess')
+              : t('about.releases.showMore', { count: releases.length - 2 })}
+          </button>
+        ) : null}
       </section>
     </section>
   );

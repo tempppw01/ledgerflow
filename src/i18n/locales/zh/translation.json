@@ -727,11 +727,15 @@
     "releases": {
       "label": "版本记录",
       "title": "最近更新",
-      "intro": "下面是最近 {{total}} 个版本的中文说明，取自各版本的发布说明原文。",
       "current": "当前版本",
       "viewAll": "在 GitHub 查看全部版本",
       "openRelease": "查看 v{{version}} 的完整说明",
-      "source": "说明文字为发布说明的原文摘要；日期取对应的 git tag。本列表随应用一起打包，不联网获取。"
+      "loading": "正在从 GitHub 加载版本记录…",
+      "failed": "暂时无法加载 GitHub 版本记录。",
+      "retry": "重试",
+      "empty": "GitHub 上还没有正式版本记录。",
+      "showMore": "展开其余 {{count}} 个版本",
+      "showLess": "收起其他版本"
     },
     "openSource": {
       "title": "开放协作，持续改进",
