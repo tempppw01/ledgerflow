@@ -29,4 +29,24 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/本月的收支、结余和去向/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '核心资产仪表盘' })).toBeInTheDocument();
   });
+
+  it('将首页显示密度控件放在欢迎区之后、仪表盘内容之前', () => {
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
+    );
+
+    const welcome = document.querySelector('.welcome-banner');
+    const densityControl = screen.getByRole('group', { name: '首页信息密度' });
+    const overview = document.querySelector('.dashboard-overview-workspace');
+    expect(welcome?.compareDocumentPosition(densityControl) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(densityControl.compareDocumentPosition(overview as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    expect(screen.getByRole('button', { name: '核心信息' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
 });

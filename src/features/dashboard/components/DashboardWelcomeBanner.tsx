@@ -125,7 +125,7 @@ export function DashboardWelcomeBanner({
           isExpanded ? t('dashboard.ui.collapseWelcome') : t('dashboard.ui.expandWelcome')
         }
       >
-        {isExpanded ? '▴' : '▾'}
+        <span aria-hidden="true">{isExpanded ? '⌃' : '⌄'}</span>
       </button>
     </section>
   );

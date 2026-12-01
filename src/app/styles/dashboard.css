@@ -339,7 +339,7 @@
 .dashboard-simulation-insights span { color: var(--color-text-tertiary); font-size: var(--font-xs); }
 .dashboard-simulation-insights strong { color: var(--color-text); font-size: var(--font-sm); }
 .dashboard-simulation-insights small { grid-column: 2; color: var(--color-text-secondary); font-size: var(--font-xs); font-family: var(--font-number); }
-.dashboard-density-control { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--color-text-tertiary); font-size: var(--font-xs); }
+.dashboard-density-control { display: flex; align-items: center; gap: 6px; margin: 0 0 16px; color: var(--color-text-tertiary); font-size: var(--font-xs); }
 .dashboard-density-control button { border: 1px solid var(--color-border-light); border-radius: var(--radius-full); padding: 5px 10px; background: transparent; color: var(--color-text-secondary); font-size: var(--font-xs); cursor: pointer; }
 .dashboard-density-control button.is-active { border-color: var(--color-primary-border); background: var(--color-primary); color: var(--color-on-primary); }
 .dashboard-density-hint { margin: 8px 0 0; color: var(--color-text-tertiary); font-size: var(--font-xs); }

@@ -517,6 +517,30 @@ export function DashboardPage() {
         onNavigateToAssistant={() => navigate('/assistant')}
       />
 
+      <div
+        className="dashboard-density-control"
+        role="group"
+        aria-label={tFallback('dashboard.ui.densityLabel', '首页信息密度')}
+      >
+        <span>{tFallback('dashboard.ui.densityTitle', '首页显示')}</span>
+        <button
+          type="button"
+          className={dashboardDensity === 'core' ? 'is-active' : ''}
+          aria-pressed={dashboardDensity === 'core'}
+          onClick={() => setDashboardDensity('core')}
+        >
+          {tFallback('dashboard.ui.densityCore', '核心信息')}
+        </button>
+        <button
+          type="button"
+          className={dashboardDensity === 'full' ? 'is-active' : ''}
+          aria-pressed={dashboardDensity === 'full'}
+          onClick={() => setDashboardDensity('full')}
+        >
+          {tFallback('dashboard.ui.densityFull', '完整分析')}
+        </button>
+      </div>
+
       {/*
        * 引导卡放在 hero 之后、所有数据面板之前。
        *
@@ -621,27 +645,6 @@ export function DashboardPage() {
             onRemoveForecastBill={removeForecastBill}
           />
         )}
-        <div
-          className="dashboard-density-control"
-          role="group"
-          aria-label={tFallback('dashboard.ui.densityLabel', '首页信息密度')}
-        >
-          <span>{tFallback('dashboard.ui.densityTitle', '首页显示')}</span>
-          <button
-            type="button"
-            className={dashboardDensity === 'core' ? 'is-active' : ''}
-            onClick={() => setDashboardDensity('core')}
-          >
-            {tFallback('dashboard.ui.densityCore', '核心信息')}
-          </button>
-          <button
-            type="button"
-            className={dashboardDensity === 'full' ? 'is-active' : ''}
-            onClick={() => setDashboardDensity('full')}
-          >
-            {tFallback('dashboard.ui.densityFull', '完整分析')}
-          </button>
-        </div>
         {dashboardDensity === 'full' ? (
           trendSeries.some((item) => Math.abs(item.value) > 0.005) ||
           cashflowCategoryRows.some((item) => Math.abs(item.amount) > 0.005) ? (
