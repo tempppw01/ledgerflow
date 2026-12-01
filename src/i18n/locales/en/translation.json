@@ -2408,15 +2408,13 @@
         "newsPending": "News is syncing"
       },
       "regenerate": "Regenerate",
-      "riskLabel": "risk",
       "status": {
         "live": "Prices, news and sectors combined · updates every 15 min",
         "localOnly": "Local signals · refreshes every 15 min after AI setup",
         "needModel": "Local signals ready · pick an AI model to generate briefings",
         "collecting": "Collecting prices and news",
         "unavailable": "Local signals ready, AI unavailable"
-      },
-      "scoreLabel": "score"
+      }
     },
     "clock": {
       "eyebrow": "Global market relay",
@@ -2512,6 +2510,9 @@
       "globalQuotesAria": "Major global indices",
       "globalQuotesTitle": "Major global indices",
       "globalQuotesSource": "Yahoo Finance · same-origin proxy",
+      "quoteTimeHint": "Quote time shown below each index",
+      "quoteTimePrefix": "Quote",
+      "quoteTimeUnavailable": "Time unavailable",
       "updating": "Updating…",
       "updateFailed": "Cannot update right now",
       "aShares": "A-shares",

@@ -425,6 +425,9 @@ describe('InvestmentsPage', () => {
     expect(
       (marketPanel as HTMLElement).querySelectorAll('.investments-global-quote-card')
     ).toHaveLength(11);
+    expect(
+      within(marketPanel as HTMLElement).getAllByText(/^行情\s+\d{2}\/\d{2},?\s+\d{2}:\d{2}$/)
+    ).toHaveLength(7);
     await userEvent.click(
       within(marketPanel as HTMLElement).getByRole('button', { name: /美股 道琼斯/ })
     );
@@ -438,6 +441,10 @@ describe('InvestmentsPage', () => {
     );
     expect(marketPanel?.querySelector('.investments-global-trend-panel')).not.toBeInTheDocument();
     expect(marketPanel?.querySelector('.investments-market-body')).toBeInTheDocument();
+    expect(marketPanel?.querySelector('.investments-market-mini-stats time')).toHaveAttribute(
+      'datetime',
+      '2026-07-10T15:10:00.000Z'
+    );
     const shanghaiIndexTab = within(marketPanel as HTMLElement).getByRole('button', {
       name: /A 股 上证指数/
     });

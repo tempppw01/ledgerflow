@@ -4,7 +4,11 @@ import type {
   EastmoneyMarketBoard,
   EastmoneyMarketNewsItem
 } from '../../features/investments/api/eastmoneyMarketClient';
-import { readBoardExtremes, readMarketLead, selectBriefingNews } from '../../features/investments/model/plainBriefing';
+import {
+  readBoardExtremes,
+  readMarketLead,
+  selectBriefingNews
+} from '../../features/investments/model/plainBriefing';
 import { buildInvestmentMarketAskPrompt } from './investmentAi';
 import type { InvestmentMarketInsight } from './investmentAi';
 import { formatMarketPercent } from './marketFormat';
@@ -16,12 +20,6 @@ export type MarketInsightStatus =
   | 'loading'
   | 'ready'
   | 'error';
-
-/** 面板只需要总分与风险分,不依赖页面里那套完整的算法信号结构。 */
-export interface BriefingSignals {
-  score: number;
-  riskScore: number;
-}
 
 interface BriefingFact {
   key: string;
@@ -57,7 +55,6 @@ export function PlainMarketBriefingPanel({
   themeBoards,
   news,
   insight,
-  signals,
   insightStatus,
   onRetryInsight,
   onAskAi
@@ -66,7 +63,6 @@ export function PlainMarketBriefingPanel({
   themeBoards: EastmoneyMarketBoard[];
   news: EastmoneyMarketNewsItem[];
   insight: InvestmentMarketInsight | null;
-  signals: BriefingSignals;
   insightStatus: MarketInsightStatus;
   onRetryInsight?: () => void;
   onAskAi?: (prompt: string) => void;
@@ -118,14 +114,21 @@ export function PlainMarketBriefingPanel({
       );
     }
     if (lead.verdict === 'strong') {
-      return params(tf('investments.briefing.lead.strong', '大盘 {index}，板块 {up} 涨 {down} 跌，整体偏强。'));
+      return params(
+        tf('investments.briefing.lead.strong', '大盘 {index}，板块 {up} 涨 {down} 跌，整体偏强。')
+      );
     }
     if (lead.verdict === 'weak') {
       return params(
-        tf('investments.briefing.lead.weak', '大盘 {index}，板块 {up} 涨 {down} 跌，整体偏弱，先看住仓位。')
+        tf(
+          'investments.briefing.lead.weak',
+          '大盘 {index}，板块 {up} 涨 {down} 跌，整体偏弱，先看住仓位。'
+        )
       );
     }
-    return params(tf('investments.briefing.lead.quiet', '大盘 {index}，板块 {up} 涨 {down} 跌，涨跌都不明显。'));
+    return params(
+      tf('investments.briefing.lead.quiet', '大盘 {index}，板块 {up} 涨 {down} 跌，涨跌都不明显。')
+    );
   })();
 
   const facts: BriefingFact[] = aiPoints.length
@@ -164,13 +167,7 @@ export function PlainMarketBriefingPanel({
         }
       ];
 
-  const scoreTone = signals.score >= 35 ? 'is-strong' : signals.score <= -35 ? 'is-weak' : 'is-flat';
-  const riskTone = signals.riskScore >= 70 ? 'is-weak' : signals.riskScore <= 35 ? 'is-strong' : 'is-flat';
-
-  /*
-   * 状态说明只讲数据来源与刷新频率;分数单独渲染成带标签的小块 ——
-   * 拼成一句话时「…每 15 分钟更新 · 综合 -23」会被读成"更新晚了 23 分钟"。
-   */
+  /* 状态说明只描述数据来源与刷新频率。 */
   const insightStatusLine =
     insightStatus === 'ready' && insight
       ? tf('investments.briefing.status.live', '结合行情、新闻和板块 · 每 15 分钟更新')
@@ -216,9 +213,7 @@ export function PlainMarketBriefingPanel({
 
       <p className={`investments-briefing-lead ${toneClass(lead.indexChange)}`}>{leadText}</p>
 
-      {insight?.summary ? (
-        <p className="investments-briefing-summary">{insight.summary}</p>
-      ) : null}
+      {insight?.summary ? <p className="investments-briefing-summary">{insight.summary}</p> : null}
 
       <ul className="investments-briefing-facts">
         {facts.map((fact) => (
@@ -244,17 +239,13 @@ export function PlainMarketBriefingPanel({
       <div className="investments-market-insight-footer">
         <small className="investments-market-insight-meta">
           <span className="investments-market-insight-status">{insightStatusLine}</span>
-          <span className={`investments-market-insight-signal ${scoreTone}`}>
-            {tf('investments.briefing.scoreLabel', '综合分')}
-            <strong>{signals.score}</strong>
-          </span>
-          <span className={`investments-market-insight-signal ${riskTone}`}>
-            {tf('investments.briefing.riskLabel', '风险')}
-            <strong>{signals.riskScore}</strong>
-          </span>
         </small>
         {insightStatus === 'error' && onRetryInsight ? (
-          <button type="button" className="investments-market-insight-retry" onClick={onRetryInsight}>
+          <button
+            type="button"
+            className="investments-market-insight-retry"
+            onClick={onRetryInsight}
+          >
             {tf('investments.briefing.regenerate', '重新生成')}
           </button>
         ) : null}

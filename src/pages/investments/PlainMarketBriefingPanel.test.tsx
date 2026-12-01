@@ -42,7 +42,9 @@ const baseProps = {
 
 describe('PlainMarketBriefingPanel', () => {
   it('把大盘涨跌与板块涨跌家数都写进那一句里', () => {
-    render(<PlainMarketBriefingPanel {...baseProps} marketChange={-0.62} themeBoards={weakBoards} />);
+    render(
+      <PlainMarketBriefingPanel {...baseProps} marketChange={-0.62} themeBoards={weakBoards} />
+    );
 
     expect(screen.getByText(/大盘 -0.62%/)).toBeInTheDocument();
     expect(screen.getByText(/8 涨 22 跌/)).toBeInTheDocument();
@@ -66,7 +68,9 @@ describe('PlainMarketBriefingPanel', () => {
   });
 
   it('只有板块、没有指数时,不猜大盘', () => {
-    render(<PlainMarketBriefingPanel {...baseProps} marketChange={null} themeBoards={weakBoards} />);
+    render(
+      <PlainMarketBriefingPanel {...baseProps} marketChange={null} themeBoards={weakBoards} />
+    );
 
     expect(screen.getByText(/大盘数据暂缺/)).toBeInTheDocument();
     expect(screen.queryByText(/大盘 -|大盘 \+/)).toBeNull();
@@ -105,7 +109,9 @@ describe('PlainMarketBriefingPanel', () => {
   });
 
   it('没有资讯时说正在同步,不留空行', () => {
-    render(<PlainMarketBriefingPanel {...baseProps} marketChange={0.2} themeBoards={[board('A', 0.3)]} />);
+    render(
+      <PlainMarketBriefingPanel {...baseProps} marketChange={0.2} themeBoards={[board('A', 0.3)]} />
+    );
     expect(screen.getByText('资讯正在同步')).toBeInTheDocument();
   });
 
@@ -161,7 +167,12 @@ describe('PlainMarketBriefingPanel', () => {
     };
 
     render(
-      <PlainMarketBriefingPanel {...baseProps} marketChange={1} themeBoards={[]} insight={insight} />
+      <PlainMarketBriefingPanel
+        {...baseProps}
+        marketChange={1}
+        themeBoards={[]}
+        insight={insight}
+      />
     );
 
     expect(screen.getByText('T2')).toBeInTheDocument();
@@ -170,15 +181,15 @@ describe('PlainMarketBriefingPanel', () => {
     expect(screen.queryByText('S2')).toBeNull();
   });
 
-  it('状态说明与分数分开渲染,分数带自己的标签', () => {
-    render(<PlainMarketBriefingPanel {...baseProps} marketChange={0.5} themeBoards={[board('A', 1)]} />);
+  it('只展示状态说明,不显示缺少解释与用途的评分标签', () => {
+    render(
+      <PlainMarketBriefingPanel {...baseProps} marketChange={0.5} themeBoards={[board('A', 1)]} />
+    );
 
     const footer = document.querySelector('.investments-market-insight-footer') as HTMLElement;
     expect(within(footer).getByText(/本地信号/)).toBeInTheDocument();
-    expect(within(footer).getByText('综合分')).toBeInTheDocument();
-    expect(within(footer).getByText('12')).toBeInTheDocument();
-    expect(within(footer).getByText('风险')).toBeInTheDocument();
-    expect(within(footer).getByText('40')).toBeInTheDocument();
+    expect(within(footer).queryByText('综合分')).not.toBeInTheDocument();
+    expect(within(footer).queryByText('风险')).not.toBeInTheDocument();
   });
 
   it('AI 复盘按钮把当前行情交给助手', () => {

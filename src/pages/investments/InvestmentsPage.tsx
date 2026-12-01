@@ -703,6 +703,19 @@ function formatMarketClock(value: string | undefined, language?: string) {
   });
 }
 
+function formatMarketTimestamp(value: string | undefined, language?: string) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(toLocaleLanguage(language), {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(date);
+}
+
 function getMarketTone(value?: number | null) {
   if (typeof value !== 'number') return 'is-flat';
   if (value > 0) return 'is-positive';
@@ -2705,7 +2718,7 @@ function MarketOverviewPanel({
         <div className="investments-global-quotes-head">
           <div>
             <strong>{tf('investments.market.globalQuotesTitle', '全球主要指数')}</strong>
-            <span>{tf('investments.market.globalQuotesSource', 'Yahoo Finance · 同源代理')}</span>
+            <span>{tf('investments.market.quoteTimeHint', '报价时间显示在各指数下方')}</span>
           </div>
           {globalStatus === 'loading' ? (
             <small>{tf('investments.market.updating', '更新中…')}</small>
@@ -2756,6 +2769,14 @@ function MarketOverviewPanel({
                     </strong>
                   </div>
                   <b>{formatMarketIndexValue(quote?.value)}</b>
+                  <time
+                    className="investments-global-quote-time"
+                    dateTime={overview?.updatedAt || undefined}
+                  >
+                    {tf('investments.market.quoteTimePrefix', '行情')}{' '}
+                    {formatMarketTimestamp(overview?.updatedAt) ||
+                      tf('investments.market.quoteTimeUnavailable', '时间未知')}
+                  </time>
                   <span className={tone}>{formatMarketPercent(quote?.changePercent ?? null)}</span>
                 </article>
               );
@@ -2792,6 +2813,14 @@ function MarketOverviewPanel({
                   </strong>
                 </div>
                 <b>{quote ? formatMarketIndexValue(quote.value) : '--'}</b>
+                <time
+                  className="investments-global-quote-time"
+                  dateTime={quote?.updatedAt || undefined}
+                >
+                  {tf('investments.market.quoteTimePrefix', '行情')}{' '}
+                  {formatMarketTimestamp(quote?.updatedAt) ||
+                    tf('investments.market.quoteTimeUnavailable', '时间未知')}
+                </time>
                 <span className={tone}>{formatMarketPercent(quote?.changePercent ?? null)}</span>
                 {/*
                   盘前/盘后:美股指数本身没有这两段交易,服务端用对应 ETF 的价格代替,
@@ -3228,6 +3257,12 @@ function MarketOverviewPanel({
               <span>
                 {tf('investments.market.latest', '最新')}
                 <strong>{formatMarketIndexValue(selectedQuoteData?.value)}</strong>
+                {overview?.updatedAt ? (
+                  <time dateTime={overview.updatedAt}>
+                    {tf('investments.market.quoteTimePrefix', '行情')}{' '}
+                    {formatMarketTimestamp(overview.updatedAt)}
+                  </time>
+                ) : null}
               </span>
               <span>
                 {tf('investments.market.high', '最高')}
@@ -5472,7 +5507,8 @@ export function InvestmentsPage() {
               '{count}',
               String(investmentWatchlist.length)
             )}{' '}
-            · {tf('investments.marketIndexPrefix', '大盘')} {formatMarketPercent(averageMarketChange)}
+            · {tf('investments.marketIndexPrefix', '大盘')}{' '}
+            {formatMarketPercent(averageMarketChange)}
           </span>
           <small>
             {tf('investments.dataUpdatedPrefix', '数据更新')} ·{' '}
@@ -5506,8 +5542,8 @@ export function InvestmentsPage() {
               '{count}',
               String(investmentWatchlist.length)
             )}{' '}
-            · {tf('investments.marketIndexPrefix', '大盘')} {formatMarketPercent(averageMarketChange)} ·{' '}
-            {tf('investments.marketPrefix', '行情')}{' '}
+            · {tf('investments.marketIndexPrefix', '大盘')}{' '}
+            {formatMarketPercent(averageMarketChange)} · {tf('investments.marketPrefix', '行情')}{' '}
             {formatMarketClock(marketOverview?.updatedAt, language) ||
               tf('investments.refreshPending', '待刷新')}
           </span>
@@ -5593,7 +5629,6 @@ export function InvestmentsPage() {
                 themeBoards={marketThemeBoards}
                 news={marketNews}
                 insight={marketInsight}
-                signals={marketAlgorithmSignals}
                 insightStatus={marketInsightStatus}
                 onRetryInsight={retryMarketInsight}
                 onAskAi={askInvestmentAi}

@@ -2408,15 +2408,13 @@
         "newsPending": "资讯正在同步"
       },
       "regenerate": "重新生成",
-      "riskLabel": "风险",
       "status": {
         "live": "结合行情、新闻和板块 · 每 15 分钟更新",
         "localOnly": "本地信号 · 配置 AI 后每 15 分钟更新",
         "needModel": "本地信号可用 · 请先选择 AI 模型再生成简报",
         "collecting": "正在整理行情和新闻",
         "unavailable": "本地信号可用,AI 暂不可用"
-      },
-      "scoreLabel": "综合分"
+      }
     },
     "clock": {
       "eyebrow": "全球市场接力",
@@ -2512,6 +2510,9 @@
       "globalQuotesAria": "全球主要指数行情",
       "globalQuotesTitle": "全球主要指数",
       "globalQuotesSource": "Yahoo Finance · 同源代理",
+      "quoteTimeHint": "各指数报价时间",
+      "quoteTimePrefix": "行情",
+      "quoteTimeUnavailable": "时间未知",
       "updating": "更新中…",
       "updateFailed": "暂时无法更新",
       "aShares": "A 股",
