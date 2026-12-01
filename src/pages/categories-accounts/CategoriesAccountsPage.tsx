@@ -130,7 +130,7 @@ export function CategoriesAccountsPage() {
 
   const [categoryName, setCategoryName] = useState('');
   const [categoryKind, setCategoryKind] = useState<'income' | 'expense'>('expense');
-  const [newCategoryParentId, setNewCategoryParentId] = useState('');
+  const [showRootCategoryForm, setShowRootCategoryForm] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editCategoryName, setEditCategoryName] = useState('');
   const [editCategoryParentId, setEditCategoryParentId] = useState('');
@@ -173,6 +173,9 @@ export function CategoriesAccountsPage() {
     if (!inlineChildParentId) return;
     inlineChildInputRef.current?.focus();
   }, [inlineChildParentId]);
+  useEffect(() => {
+    if (showRootCategoryForm) categoryNameInputRef.current?.focus();
+  }, [showRootCategoryForm]);
   const [accountName, setAccountName] = useState('');
   const [accountType, setAccountType] = useState<AccountType | ''>('');
   const [accountInitialBalance, setAccountInitialBalance] = useState('0');
@@ -200,7 +203,7 @@ export function CategoriesAccountsPage() {
   }, []);
 
   /**
-   * 真正落地一条分类。顶部表单与行内「加子分类」共用同一条路径,
+   * 真正落地一条分类。一级分类表单与行内「加子分类」共用同一条路径,
    * 免得两处的校验/图标推断各写一份、久了就走形。
    * 返回创建结果,调用方据此决定清空输入还是提示原因。
    */
@@ -240,13 +243,14 @@ export function CategoriesAccountsPage() {
 
   function submitCategory(e: FormEvent) {
     e.preventDefault();
-    const result = createCategory(categoryName, newCategoryParentId);
+    const result = createCategory(categoryName, '');
     if (result !== 'created') {
       setCategoryError(describeCreateFailure(result, categoryName));
       return;
     }
     setCategoryName('');
     setCategoryError('');
+    setShowRootCategoryForm(false);
   }
 
   /** 展开某个父级分类(把它从「已收起」里移除)。 */
@@ -867,10 +871,12 @@ export function CategoriesAccountsPage() {
           {!options.isChild ? (
             <button
               type="button"
-              className="category-action"
+              className="category-action category-add-child-action"
+              aria-label={tf('categoriesAccounts.addChildAria', '新建子分类')}
               onClick={() => openInlineChildForm(item.id)}
             >
-              {tf('categoriesAccounts.addChild', '＋子分类')}
+              <span aria-hidden="true">↳</span>
+              {tf('categoriesAccounts.addChild', '子分类')}
             </button>
           ) : null}
           <button type="button" className="category-action" onClick={() => startEditCategory(item)}>
@@ -961,6 +967,7 @@ export function CategoriesAccountsPage() {
           aria-current={workspace === 'categories' ? 'page' : undefined}
           onClick={() => setWorkspace('categories')}
         >
+          <span className="categories-tab-icon" aria-hidden="true">▤</span>
           {tf('categoriesAccounts.tabCategories', '分类与标签')}{' '}
           <span>{categories.length + tagGroups.length}</span>
         </button>
@@ -970,6 +977,7 @@ export function CategoriesAccountsPage() {
           aria-current={workspace === 'accounts' ? 'page' : undefined}
           onClick={() => setWorkspace('accounts')}
         >
+          <span className="categories-tab-icon" aria-hidden="true">▣</span>
           {tf('categoriesAccounts.tabAccounts', '资金账户')} <span>{managedAccounts.length}</span>
         </button>
       </nav>
@@ -1013,7 +1021,6 @@ export function CategoriesAccountsPage() {
               className={categoryKind === 'expense' ? 'is-active' : undefined}
               onClick={() => {
                 setCategoryKind('expense');
-                setNewCategoryParentId('');
                 setEditingCategoryId(null);
               }}
             >
@@ -1026,7 +1033,6 @@ export function CategoriesAccountsPage() {
               className={categoryKind === 'income' ? 'is-active' : undefined}
               onClick={() => {
                 setCategoryKind('income');
-                setNewCategoryParentId('');
                 setEditingCategoryId(null);
               }}
             >
@@ -1034,39 +1040,43 @@ export function CategoriesAccountsPage() {
             </button>
           </div>
 
-          <form onSubmit={submitCategory} className="category-create-form">
-            <input
-              ref={categoryNameInputRef}
-              placeholder={
-                categoryKind === 'expense'
-                  ? tf('categoriesAccounts.newExpensePlaceholder', '新增支出分类')
-                  : tf('categoriesAccounts.newIncomePlaceholder', '新增收入分类')
-              }
-              value={categoryName}
-              onChange={(event) => {
-                setCategoryName(event.target.value);
-                if (categoryError) setCategoryError('');
-              }}
-              maxLength={24}
-              aria-label={tf('categoriesAccounts.newCategoryNameAria', '新增分类名称')}
-            />
-            <select
-              aria-label={tf('categoriesAccounts.parentCategoryAria', '上级分类')}
-              value={newCategoryParentId}
-              onChange={(event) => setNewCategoryParentId(event.target.value)}
+          <div className="category-root-create-tools">
+            <button
+              type="button"
+              className="category-add-root-trigger"
+              aria-expanded={showRootCategoryForm}
+              onClick={() => setShowRootCategoryForm((value) => !value)}
             >
-              <option value="">{tf('categoriesAccounts.parentNone', '作为一级分类')}</option>
-              {rootCategoryOptions.map((root) => (
-                <option key={root.id} value={root.id}>
-                  {tf('categoriesAccounts.parentIntoPrefix', '归入')} {root.name}
-                </option>
-              ))}
-            </select>
-            <button className="primary" type="submit">
-              {tf('categoriesAccounts.add', '添加')}
+              <span aria-hidden="true">＋</span>
+              {tf('categoriesAccounts.addRoot', '一级分类')}
             </button>
-          </form>
-          {categoryError ? <small className="error">{categoryError}</small> : null}
+            {showRootCategoryForm ? (
+              <form onSubmit={submitCategory} className="category-root-create-form">
+                <input
+                  ref={categoryNameInputRef}
+                  placeholder={
+                    categoryKind === 'expense'
+                      ? tf('categoriesAccounts.newExpensePlaceholder', '新增支出分类')
+                      : tf('categoriesAccounts.newIncomePlaceholder', '新增收入分类')
+                  }
+                  value={categoryName}
+                  onChange={(event) => {
+                    setCategoryName(event.target.value);
+                    if (categoryError) setCategoryError('');
+                  }}
+                  maxLength={24}
+                  aria-label={tf('categoriesAccounts.newCategoryNameAria', '新增分类名称')}
+                />
+                <button className="primary" type="submit">
+                  {tf('categoriesAccounts.add', '添加')}
+                </button>
+                <button type="button" onClick={() => setShowRootCategoryForm(false)}>
+                  {tf('confirmDialog.cancel', '取消')}
+                </button>
+                {categoryError ? <small className="error">{categoryError}</small> : null}
+              </form>
+            ) : null}
+          </div>
 
           {loading ? (
             <LoadingSkeleton lines={4} />
@@ -1083,11 +1093,13 @@ export function CategoriesAccountsPage() {
             <section className="categories-fold-block">
               <div className="category-block-head">
                 <strong>{tf('categoriesAccounts.structureTitle', '分类结构')}</strong>
-                <small>
-                  {categoryKind === 'expense'
-                    ? tf('categoriesAccounts.kindExpenseShort', '支出')
-                    : tf('categoriesAccounts.kindIncomeShort', '收入')}
-                </small>
+                <div className="category-block-tools">
+                  <small>
+                    {categoryKind === 'expense'
+                      ? tf('categoriesAccounts.kindExpenseShort', '支出')
+                      : tf('categoriesAccounts.kindIncomeShort', '收入')}
+                  </small>
+                </div>
               </div>
               <ul className="category-tree">
                 {categoryTree.map(({ root, children, totalCount }) => {
@@ -1155,7 +1167,7 @@ export function CategoriesAccountsPage() {
                                 type="submit"
                                 aria-label={tf(
                                   'categoriesAccounts.inlineChildSubmit',
-                                  '添加子分类'
+                                  '确认添加子分类'
                                 )}
                               >
                                 {tf('categoriesAccounts.add', '添加')}

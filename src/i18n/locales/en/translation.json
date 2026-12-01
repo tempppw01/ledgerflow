@@ -3380,6 +3380,8 @@
     }
   },
   "categoriesAccounts": {
+    "addRoot": "Add top-level category",
+    "addChildAria": "Add subcategory",
     "accountName": "Account name",
     "accountNamePlaceholder": "e.g. Chase debit card / Wallet / Alipay",
     "accountsKicker": "CASH & ACCOUNTS",
@@ -3503,7 +3505,7 @@
     "inlineChildPlaceholder": "Subcategory name — press Enter to add",
     "inlineChildAria": "Add a subcategory under {name}",
     "emptyChildrenHint": "No subcategories yet — use “+ Subcategory” on the right",
-    "inlineChildSubmit": "Add subcategory"
+    "inlineChildSubmit": "Confirm subcategory"
   },
   "smartBudget": {
     "action": {

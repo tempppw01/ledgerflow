@@ -3380,6 +3380,8 @@
     }
   },
   "categoriesAccounts": {
+    "addRoot": "新增一级分类",
+    "addChildAria": "新建子分类",
     "accountName": "账户名称",
     "accountNamePlaceholder": "如：招商银行卡 / 零钱 / 花呗",
     "accountsKicker": "账户与资金",
@@ -3503,7 +3505,7 @@
     "inlineChildPlaceholder": "子分类名称，回车即添加",
     "inlineChildAria": "在 {name} 下新增子分类",
     "emptyChildrenHint": "还没有子分类，点右侧「+子分类」添加",
-    "inlineChildSubmit": "添加子分类"
+    "inlineChildSubmit": "确认添加子分类"
   },
   "smartBudget": {
     "action": {

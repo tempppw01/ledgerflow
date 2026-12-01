@@ -121,6 +121,31 @@ describe('CategoriesAccountsPage', () => {
     expect(screen.queryByRole('heading', { name: '分类与标签管理' })).not.toBeInTheDocument();
   });
 
+  it('新增一级分类表单默认收起,通过紧凑入口展开并创建', async () => {
+    const user = userEvent.setup();
+    financeStoreMock.state.categories = [];
+    render(
+      <MemoryRouter>
+        <CategoriesAccountsPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByLabelText('新增分类名称')).not.toBeInTheDocument();
+    await user.click(
+      within(document.querySelector('.category-root-create-tools') as HTMLElement).getByRole(
+        'button'
+      )
+    );
+    const input = screen.getByLabelText('新增分类名称');
+    await user.type(input, '出行');
+    await user.click(screen.getByRole('button', { name: '添加' }));
+
+    expect(financeStoreMock.state.addCategory).toHaveBeenCalledWith(
+      '出行',
+      expect.objectContaining({ kind: 'expense', parentId: undefined })
+    );
+  });
+
   it('分类按收支分组,并支持给一级分类添加子分类', async () => {
     const user = userEvent.setup();
     financeStoreMock.state.categories = [
@@ -162,7 +187,7 @@ describe('CategoriesAccountsPage', () => {
     expect(screen.queryByText('餐饮')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: '支出分类' }));
-    await user.click(screen.getByRole('button', { name: '＋子分类' }));
+    await user.click(screen.getByRole('button', { name: '新建子分类' }));
     /*
      * 「+子分类」不再把父级塞进页面顶部的表单再让人滚回去输入 ——
      * 现在点一下就在该分类下方展开输入框,原地输入、提交即建。
@@ -171,7 +196,7 @@ describe('CategoriesAccountsPage', () => {
     expect(inlineInput).toHaveFocus();
 
     await user.type(inlineInput, '咖啡奶茶');
-    await user.click(screen.getByRole('button', { name: '添加子分类' }));
+    await user.click(screen.getByRole('button', { name: '确认添加子分类' }));
 
     expect(financeStoreMock.state.addCategory).toHaveBeenCalledWith(
       '咖啡奶茶',
@@ -194,6 +219,11 @@ describe('CategoriesAccountsPage', () => {
     );
 
     await screen.findByText('餐饮');
+    await user.click(
+      within(document.querySelector('.category-root-create-tools') as HTMLElement).getByRole(
+        'button'
+      )
+    );
     const input = screen.getByLabelText('新增分类名称');
     await user.type(input, '餐饮');
     await user.click(screen.getByRole('button', { name: '添加' }));
@@ -223,10 +253,10 @@ describe('CategoriesAccountsPage', () => {
     );
 
     await screen.findByText('外卖');
-    await user.click(screen.getByRole('button', { name: '＋子分类' }));
+    await user.click(screen.getByRole('button', { name: '新建子分类' }));
     const inlineInput = screen.getByLabelText('在 餐饮 下新增子分类');
     await user.type(inlineInput, '外卖');
-    await user.click(screen.getByRole('button', { name: '添加子分类' }));
+    await user.click(screen.getByRole('button', { name: '确认添加子分类' }));
 
     expect(financeStoreMock.state.addCategory).not.toHaveBeenCalled();
     expect(screen.getByText(/已存在/)).toBeInTheDocument();
