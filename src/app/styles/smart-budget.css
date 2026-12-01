@@ -11,7 +11,7 @@
 
 .sb-page .vi-page-title h1,
 .sb-page .vi-page-title h2 {
-  font-size: var(--font-xl);
+  font-size: var(--page-title-size);
 }
 
 /* ---- 通用排版 ---- */

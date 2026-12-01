@@ -14,8 +14,11 @@ import { DemoModeContext, prefersLogin, rememberLoginPreference } from './demoMo
  *   4. 账本还是空的时候,给一条「载入示例账本」—— 空账本下所有图表都是 ¥0.00/「暂无数据」,
  *      那什么也没演示出来。这是**可选**的一步:不点就仍是干净的空账本。
  *
- * 样式复用同步提示那套 `.sql-sync-notice`(右下角固定、可换行、窄屏有自己的位置),
- * 但**没有关闭按钮**:模式提示不该被关掉,否则用户会忘了自己在一个不保存数据的界面上。
+ * 样式复用同步提示那套 `.sql-sync-notice`(右下角固定、可换行、窄屏有自己的位置)。
+ *
+ * 它有「我知道了」可以收起来(2026-12-01 按用户要求加的)。原先刻意不做关闭按钮 ——
+ * 模式提示被关掉,用户就可能忘了自己在一个不保存数据的界面上。所以「收起」只记在组件状态里,
+ * 不落任何持久存储:刷新页面(演示账本也随之清空)时会重新提醒一次。
  */
 export function DemoModeNotice({ onExit }: { onExit: () => void }) {
   const tf = useTFallback();
@@ -46,6 +49,13 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
   const [actionsOpen, setActionsOpen] = useState(false);
   /* 按需 chunk 加载失败时说一句,而不是点了没反应。 */
   const [sampleLoadFailed, setSampleLoadFailed] = useState(false);
+  /* 「我知道了」把角标收起来:只记组件状态,刷新即恢复(理由见组件头部注释)。 */
+  const [dismissed, setDismissed] = useState(false);
+
+  /*
+   * 收起后整块不渲染。出口不会因此丢:顶栏账号菜单里还有一条「登录以使用你的账本」。
+   */
+  if (dismissed) return null;
 
   return (
     <div
@@ -73,14 +83,24 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
       >
         <span aria-hidden="true">{actionsOpen ? '▴' : '▾'}</span>
       </button>
-      {!hasLedgerData ? (
-        <button type="button" onClick={loadSampleLedger}>
-          {tf('demo.loadSample', '载入示例账本')}
+      {/*
+       * 三个动作包一层:角标宽 420px,说明文字 + 三颗按钮一行放不下 ——
+       * 包起来之后让它们在窄处**整体换到第二行**,而不是把说明文字挤成一列。
+       * 窄屏那套「折叠在 ▾ 后面」的规则也改到这层上(见 global.css)。
+       */}
+      <div className="demo-mode-notice-actions">
+        {!hasLedgerData ? (
+          <button type="button" onClick={loadSampleLedger}>
+            {tf('demo.loadSample', '载入示例账本')}
+          </button>
+        ) : null}
+        <button type="button" onClick={onExit}>
+          {tf('demo.signIn', '登录以使用你的账本')}
         </button>
-      ) : null}
-      <button type="button" onClick={onExit}>
-        {tf('demo.signIn', '登录以使用你的账本')}
-      </button>
+        <button type="button" onClick={() => setDismissed(true)}>
+          {tf('demo.dismiss', '我知道了')}
+        </button>
+      </div>
       {/* 外层角标本身就是 role="status",这里不再套一层(嵌套 live region 会重复播报)。 */}
       {sampleLoadFailed ? (
         <span>{tf('demo.sampleFailed', '示例账本加载失败,请检查网络后重试。')}</span>

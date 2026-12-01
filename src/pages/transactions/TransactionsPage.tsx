@@ -33,6 +33,22 @@ const QUICK_ADD_ERROR_KEYS: Record<QuickAddValidationError, { key: string }> = {
 /* 表格区/侧栏分栏的宽度约束(原来这两个数字散在三处 560/320,提出来一份)。 */
 const SPLIT_MIN_LEFT_WIDTH = 560;
 const SPLIT_MIN_RIGHT_WIDTH = 320;
+/*
+ * 分栏里「不是面板」的那部分宽度:中间分隔条 28px + 两个 grid gap 各 16px
+ * (对应 global.css 的 .transactions-split-layout)。
+ *
+ * 算左侧面板上限时必须把它一起扣掉,否则左侧宽度 + 分隔条 + 右侧最小宽度会超过容器:
+ * 1440 视口下容器 1084,旧算法给出 1084-320=764,而 764+28+320+32=1144 ——
+ * 多出来的 60px 正好顶出容器外,被 .transactions-page 的 overflow-x:hidden 裁掉,
+ * 表现就是右侧「当前交易视图」最右边约 60px 一直看不见。
+ */
+const SPLIT_CHROME_WIDTH = 28 + 16 * 2;
+/*
+ * 分栏改为堆叠的视口断点,必须和 global.css 里同名媒体查询一致。
+ * 非堆叠最少需要 560 + 28 + 320 + 32 = 940 的容器宽,而容器 ≈ 视口 − 292,
+ * 所以 1240 是这条线(旧的 1100 会让 1101~1231 这一段既不堆叠又摆不下)。
+ */
+const SPLIT_STACK_MEDIA_QUERY = '(max-width: 1270px)';
 /* 键盘调分栏的步长:细调 24px,按住 Shift 粗调 64px。 */
 const SPLIT_KEYBOARD_STEP = 24;
 const SPLIT_KEYBOARD_COARSE_STEP = 64;
@@ -586,7 +602,7 @@ export function TransactionsPage() {
   const [sidePanelVisible, setSidePanelVisible] = useState(() => restoreSidePanelVisible());
   const [pieAnimationProgress, setPieAnimationProgress] = useState(1);
   const [splitLayoutStacked, setSplitLayoutStacked] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1100px)').matches : false
+    typeof window !== 'undefined' ? window.matchMedia(SPLIT_STACK_MEDIA_QUERY).matches : false
   );
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -2043,7 +2059,7 @@ export function TransactionsPage() {
 
     /*
      * 判"要不要堆叠"必须和 CSS 用同一个尺子。
-     * CSS 是按**视口**宽度切的(`@media (max-width: 1100px)` 里 grid 变单列、分隔条 display:none),
+     * CSS 是按**视口**宽度切的(SPLIT_STACK_MEDIA_QUERY 里 grid 变单列、分隔条 display:none),
      * 这里原来按**容器**宽度算(total <= 1100)。视口 1440 时容器正好 1084,于是:
      * CSS 照常显示分隔条 + col-resize 光标,JS 却认为"已堆叠"把调整逻辑关掉 ——
      * 结果分隔条看得见、也有手型光标,拖拽毫无反应(实测 mainW 720 拖完还是 720)。
@@ -2051,12 +2067,15 @@ export function TransactionsPage() {
      */
     const compute = () => {
       const total = container.getBoundingClientRect().width;
-      const shouldStack = window.matchMedia('(max-width: 1100px)').matches;
+      const shouldStack = window.matchMedia(SPLIT_STACK_MEDIA_QUERY).matches;
       setSplitLayoutStacked(shouldStack);
       if (shouldStack) {
         return;
       }
-      const maxLeft = Math.max(SPLIT_MIN_LEFT_WIDTH, total - SPLIT_MIN_RIGHT_WIDTH);
+      const maxLeft = Math.max(
+        SPLIT_MIN_LEFT_WIDTH,
+        total - SPLIT_MIN_RIGHT_WIDTH - SPLIT_CHROME_WIDTH
+      );
       setSplitMaxLeftWidth(maxLeft);
       setTablePanelWidth((prev) => Math.min(Math.max(prev, SPLIT_MIN_LEFT_WIDTH), maxLeft));
     };
@@ -2065,7 +2084,7 @@ export function TransactionsPage() {
     resizeObserver.observe(container);
 
     // 容器没变、只有视口跨过 1100 时,ResizeObserver 不一定触发,所以媒体查询也监听一份。
-    const stackingQuery = window.matchMedia('(max-width: 1100px)');
+    const stackingQuery = window.matchMedia(SPLIT_STACK_MEDIA_QUERY);
     stackingQuery.addEventListener('change', compute);
     compute();
 
@@ -2088,7 +2107,8 @@ export function TransactionsPage() {
     const rect = container.getBoundingClientRect();
     const minLeft = SPLIT_MIN_LEFT_WIDTH;
     const minRight = SPLIT_MIN_RIGHT_WIDTH;
-    const maxLeft = Math.max(minLeft, rect.width - minRight);
+    /* 与 compute() 用同一把尺子:分隔条 + 两个 grid gap 也要占宽。 */
+    const maxLeft = Math.max(minLeft, rect.width - minRight - SPLIT_CHROME_WIDTH);
 
     const onMouseMove = (moveEvent: MouseEvent) => {
       const nextWidth = Math.min(Math.max(moveEvent.clientX - rect.left, minLeft), maxLeft);

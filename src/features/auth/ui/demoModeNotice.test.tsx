@@ -53,4 +53,15 @@ describe('演示模式角标的窄屏折叠', () => {
 
     expect(onExit).toHaveBeenCalledTimes(1);
   });
+
+  it('「我知道了」能把角标整块收起来', async () => {
+    const actor = userEvent.setup();
+    render(<DemoModeNotice onExit={() => undefined} />);
+
+    expect(document.querySelector('.demo-mode-notice')).not.toBeNull();
+
+    await actor.click(screen.getByRole('button', { name: '我知道了' }));
+
+    expect(document.querySelector('.demo-mode-notice')).toBeNull();
+  });
 });

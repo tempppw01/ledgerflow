@@ -304,6 +304,16 @@
   --font-xl: 20px;
   --font-2xl: 24px;
 
+  /*
+   * 页面主标题档位:全站只有这一档,见 page-titles.css。
+   * 之前每个页面各自写 17/20/21/24/28/32px,切页时标题大小会跳。
+   */
+  --page-title-size: 28px;
+  --page-title-size-compact: 22px;
+  --page-title-weight: 700;
+  --page-title-tracking: -0.02em;
+  --page-title-leading: 1.15;
+
   /* ---- 行高 ---- */
   --leading-tight: 1.35;
   --leading-normal: 1.55;

@@ -310,6 +310,15 @@ body {
   overflow-y: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  /*
+   * 侧边栏条目在 900px 高的窗口里放不下(内容约 985px、可视约 813px),
+   * 底部会整行切断且没有任何提示,看起来像渲染坏了。
+   * 底部留出一段内边距再叠一层渐隐遮罩:滚动到底时被遮住只剩这段内边距,
+   * 最后一项不会被淡掉,滚动途中又能明确提示「下面还有」。
+   */
+  padding-bottom: 28px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
 }
 
 .sidebar-nav::-webkit-scrollbar {
@@ -1966,6 +1975,20 @@ textarea::placeholder {
   color: var(--color-text-placeholder);
 }
 
+/*
+ * 原生勾选/单选/滑块的强调色统一走品牌主色。
+ * 之前没有全局默认,浏览器给的是系统蓝,和全站琥珀主色撞在一起 ——
+ * 「数据与备份 → 选择备份内容」六个勾选框、设置页的开关最明显。
+ * 只设 accent-color,不接管 appearance:控件外观仍由浏览器自绘
+ * (与 form-controls.css 里"不改造 checkbox/radio 外观"的约定一致)。
+ */
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'],
+progress {
+  accent-color: var(--color-primary);
+}
+
 input:focus,
 select:focus,
 textarea:focus {
@@ -2120,7 +2143,12 @@ button.danger {
 
 .transactions-split-layout {
   display: grid;
-  grid-template-columns: auto 28px minmax(320px, 1fr);
+  /*
+   * 第一轨写 minmax(0, auto) 而不是 auto:auto 的最小值会取内容(左侧面板的
+   * 显式宽度/min-width),轨道因此能顶出容器;minmax(0, auto) 允许它在空间不够时
+   * 收缩,再靠左侧面板自己的 max-width:100% 兜住,右侧面板就不会被挤出容器。
+   */
+  grid-template-columns: minmax(0, auto) 28px minmax(320px, 1fr);
   align-items: start;
   gap: var(--space-2);
   min-height: 520px;
@@ -2338,11 +2366,22 @@ button.danger {
   margin: 0 0 var(--space-2) 0;
 }
 
+/*
+ * 侧栏图表卡净宽只有约 281px。原来 120px 饼图 + 149px 图例并排,
+ * 「购物日用 · 34.2% · ¥390.55」这类条目在 149px 里放不下,
+ * 图例就一条一条折行,而且折行位置各不相同 —— 看起来参差不齐、像没对齐。
+ * 改成上下排:饼图居中,图例占满整卡宽,每条都能排成一行。
+ */
 .transactions-pie-wrap {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--space-4);
   align-items: center;
+}
+
+.transactions-pie-legend {
+  width: 100%;
 }
 
 .transactions-pie {
@@ -2392,7 +2431,15 @@ button.danger {
   user-select: none;
 }
 
-@media (max-width: 1100px) {
+/*
+ * 分栏改为堆叠的断点必须和 TransactionsPage 里的分栏宽度算术对齐。
+ * 非堆叠时最少要占:左侧 560 + 分隔条 28 + 右侧 320 + 两个 gap 32 = 940,
+ * 而容器宽度 ≈ 视口 − 侧边栏 260 − 主区左右内边距 32 = 视口 − 292。
+ * 940 + 292 ≈ 1232,所以 1100 这个旧值和算术脱节:1101~1231 这一段既不堆叠、
+ * 又摆不下,右侧「当前交易视图」会被 overflow-x:hidden 裁掉最多 130px。
+ * 取 1240 让两边用同一把尺子(JS 里 SPLIT_CHROME_WIDTH 的注释有同样的推导)。
+ */
+@media (max-width: 1270px) {
   .transactions-split-layout {
     grid-template-columns: 1fr;
   }
@@ -9874,9 +9921,9 @@ body.exchange-resizing {
 
 .categories-console-stat {
   display: grid;
-  min-width: 132px;
-  gap: 2px;
-  padding-left: 18px;
+  min-width: 0;
+  gap: 4px;
+  padding-left: 12px;
   border-left: 2px solid var(--color-primary);
   text-align: right;
 }
@@ -12317,6 +12364,7 @@ body.categories-accounts-resizing {
   bottom: 18px;
   z-index: 340;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   max-width: min(420px, calc(100vw - 116px));
@@ -12405,6 +12453,15 @@ body.categories-accounts-resizing {
   font-size: 11px;
 }
 
+.demo-mode-notice-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+}
+
 /*
  * 投资页右下角常驻一个 AI 浮窗入口(宽屏带文字,实测 1440×900 英文界面 238×58),
  * 而这条横幅也是右下角固定 —— 两者会叠在一起:横幅盖住入口左半边,
@@ -12462,7 +12519,7 @@ body:has(.demo-mode-notice) .workspace {
  * 点它命中 elementFromPoint 返回的是角标里的「登录以使用你的账本」:
  * 用户以为在记账,实际却退出了演示模式,刚填的金额随内存账本一起清空。
  *
- * 不把角标藏掉:它仍要常驻提醒「现在不写库」。只是让带全屏遮罩的弹层盖在它上面,
+ * 弹层打开时也不把角标藏掉(只是压暗):它仍要提醒「现在不写库」;收起与否交给角标自己的「我知道了」。
  * 遮罩会把它压暗,关闭弹层后又恢复。60 是因为凡是弹层都远高于它(最低的抽屉是 250),
  * 而它平时只要压住普通页面内容即可。
  */
@@ -12515,17 +12572,21 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
   }
 
   /* 折叠时整块不显示 —— display:none 同时把它们移出可访问性树,和 aria-expanded 说得一致。 */
-  .demo-mode-notice > button:not(.demo-mode-notice-toggle) {
+  .demo-mode-notice > .demo-mode-notice-actions {
     display: none;
   }
 
-  .demo-mode-notice.is-actions-open > button:not(.demo-mode-notice-toggle) {
+  .demo-mode-notice.is-actions-open > .demo-mode-notice-actions {
     display: block;
     grid-column: 1 / -1;
     width: 100%;
+  }
+
+  .demo-mode-notice.is-actions-open .demo-mode-notice-actions > button {
     min-height: 40px;
     font-size: 12px;
     text-align: center;
+    width: 100%;
   }
 }
 
@@ -12641,9 +12702,9 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 
 .database-console-stat {
   display: grid;
-  min-width: 132px;
-  gap: 2px;
-  padding-left: 18px;
+  min-width: 0;
+  gap: 4px;
+  padding-left: 12px;
   border-left: 2px solid var(--color-primary);
   text-align: right;
 }
@@ -16427,7 +16488,8 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
   border-radius: 0;
 }
 
-@media (max-width: 1100px) {
+/* 断点与上面 .transactions-split-layout 的堆叠断点保持一致。 */
+@media (max-width: 1270px) {
   .transactions-split-side {
     padding: var(--space-4) 0 0;
     border-top: 1px solid var(--color-divider);
@@ -19828,6 +19890,16 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
   gap: 16px;
   flex-wrap: wrap;
   justify-content: center;
+}
+
+/*
+ * 进度环自己一层定位父级:环心文案是 absolute 的,而 .repayment-donut 在窄卡片里
+ * 会把图例换行到第二行 —— 挂在外面时环心就按「环 + 图例」的外框定位,跑到环的左边。
+ */
+.repayment-donut-ring {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
 }
 
 .repayment-donut svg {

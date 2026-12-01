@@ -132,7 +132,7 @@
 .subscriptions-actions-inline button { min-height: 32px; padding-inline: var(--space-2); font-size: var(--font-sm); }
 
 @media (max-width: 1180px) { .subscriptions-hero.vi-hero, .subscriptions-main-grid { grid-template-columns: minmax(0, 1fr); } .subscriptions-form-grid-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 720px) { .subscriptions-page { gap: var(--space-4); } .subscriptions-hero.vi-hero { padding-bottom: var(--space-4); } .subscriptions-summary-strip { width: 100%; } .subscriptions-summary-pill { flex: 1 1 40%; justify-content: space-between; } .subscriptions-template-list, .subscriptions-form-grid, .subscriptions-form-grid-primary { grid-template-columns: 1fr; } .subscriptions-field-wide { grid-column: auto; } .subscriptions-checkbox { padding-top: 0; } .subscriptions-panel-head, .subscriptions-card-head { align-items: flex-start; flex-direction: column; } .subscriptions-card-badges, .subscriptions-actions-inline { justify-content: flex-start; } }
+@media (max-width: 720px) { .subscriptions-page { gap: var(--space-4); } .subscriptions-hero.vi-hero { padding-bottom: var(--space-4); } .subscriptions-summary-strip { width: 100%; } .subscriptions-summary-pill { flex: 1 1 40%; justify-content: space-between; } .subscriptions-template-list, .subscriptions-form-grid, .subscriptions-form-grid-primary { grid-template-columns: 1fr; } .subscriptions-field-wide { grid-column: auto; } .subscriptions-checkbox { padding-top: 0; } .subscriptions-panel-head, .subscriptions-card-head { align-items: flex-start; flex-direction: column; } .subscriptions-card-badges, .subscriptions-actions-inline { justify-content: flex-start; } .subscriptions-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'summary' 'actions'; align-items: stretch; } .subscriptions-actions-inline { padding-left: 0; } }
 
 /* ---------- 本次调整:药丸可筛选 / 提醒压成一行 / 更多菜单 / 表单可折叠 ---------- */
 
@@ -301,4 +301,50 @@
 /* 表单收起时:清单跨整行,不让左边的空面板占着半屏 */
 .subscriptions-page.is-form-collapsed .subscriptions-list-panel {
   grid-column: 1 / -1;
+}
+
+/*
+ * 收起态的表单面板只剩「标题 + 新增订阅」两个元素,原来是 1/2 列宽(约 490px),
+ * 右边留了同样的空位,看起来像卡片没渲染完。让它和清单一样跨整行,变成一条工具条。
+ */
+.subscriptions-page.is-form-collapsed .subscriptions-form-panel {
+  grid-column: 1 / -1;
+}
+
+/*
+ * 订阅卡片改成「左侧信息 + 右侧操作」两栏。
+ * 原先是三行竖排:标题行 / 摘要行 / 操作行。操作行横跨 1050px 但只有最右边两个按钮,
+ * 左边整片是空的,单张卡片因此有 155px 高,三条订阅就要滚动半屏。
+ * 两栏之后操作与信息同一视觉行,卡片矮下来,右侧也不再空一大块。
+ */
+.subscriptions-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head actions'
+    'summary actions';
+  align-items: center;
+  row-gap: var(--space-2);
+}
+
+.subscriptions-card-head {
+  grid-area: head;
+}
+
+.subscriptions-card-summary {
+  grid-area: summary;
+}
+
+.subscriptions-actions-inline {
+  grid-area: actions;
+  justify-content: flex-end;
+  padding-left: var(--space-3);
+}
+
+/*
+ * 清单面板头有三个元素:标题 / 「从账单里找没登记的订阅」/ 「已录入 N」。
+ * 父级是 space-between,中间那个按钮会被推到正中间孤零零地悬着。
+ * 让按钮吃掉全部剩余空间,右侧两个元素成一组靠右。
+ */
+.subscriptions-list-panel .subscriptions-panel-head > button {
+  margin-left: auto;
 }

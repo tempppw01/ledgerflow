@@ -1,0 +1,70 @@
+/*
+ * 页面级标题统一层
+ * ---------------------------------------------------------------------------
+ * 背景:同一层级的「页面主标题」在各页面分别写成了 17 / 20 / 21 / 24 / 28 / 32px,
+ * 字重也散落着 650 / 690 / 700 / 800。切页时标题会明显跳动,回收站、设置两个
+ * 页面甚至只剩 .panel h2 的 17px(和卡片内标题一样大)。
+ *
+ * 这里只做一件事:把每个页面的**主标题选择器**收敛到同一档位(字号/字重/字距/行高),
+ * 不动各页自己的排版结构 —— hero、console header、面板头都保持原样。
+ *
+ * 为什么单独一个文件:这些选择器分散在 pages.css / investments.css /
+ * subscriptions.css / repayment.css 等领域文件里,若写在 global.css 会因为引入顺序
+ * 被它们覆盖。本文件在所有领域样式之后、form-controls.css 之前引入,与 form-controls
+ * 那层「最后的兜底」保持同一个约定。
+ *
+ * 维护约定:新增页面时,把「页面主标题」的选择器加进下面的列表即可,
+ * 不要再在页面样式里单独写标题字号。
+ */
+.transaction-filters-panel h2,
+.financial-analysis-hero-head h2,
+.balance-change-header h2,
+.categories-console-header h1,
+.categories-console-header h2,
+.investments-console-header h1,
+.investments-console-header h2,
+.subscriptions-hero-copy h2,
+.repayment-console-header h2,
+.vi-page-title h1,
+.vi-page-title h2,
+.vi-page-title h3,
+.global-memory-header h2,
+.database-console-header h1,
+.database-console-header h2,
+.recycle-bin-header h2,
+.settings-page-header h2,
+.about-console-header h1,
+.about-console-header h2 {
+  font-size: var(--page-title-size);
+  font-weight: var(--page-title-weight);
+  letter-spacing: var(--page-title-tracking);
+  line-height: var(--page-title-leading);
+}
+
+/*
+ * 窄屏同步降一档:原先各页写在各自媒体查询里的字号互不相同,
+ * 这里统一按视口收缩,避免小屏上 28px 标题挤压右侧操作区。
+ */
+@media (max-width: 720px) {
+  .transaction-filters-panel h2,
+  .financial-analysis-hero-head h2,
+  .balance-change-header h2,
+  .categories-console-header h1,
+  .categories-console-header h2,
+  .investments-console-header h1,
+  .investments-console-header h2,
+  .subscriptions-hero-copy h2,
+  .repayment-console-header h2,
+  .vi-page-title h1,
+  .vi-page-title h2,
+  .vi-page-title h3,
+  .global-memory-header h2,
+  .database-console-header h1,
+  .database-console-header h2,
+  .recycle-bin-header h2,
+  .settings-page-header h2,
+  .about-console-header h1,
+  .about-console-header h2 {
+    font-size: var(--page-title-size-compact);
+  }
+}

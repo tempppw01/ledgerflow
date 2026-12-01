@@ -7,6 +7,20 @@
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
+  /*
+   * 这一页通常只有「标题 + 空状态」两块。不撑高的话面板停在半屏处,
+   * 空状态以下直到窗口底部是一大片背景色,看起来像页面只加载了一半。
+   * 撑到满屏并把空状态放进剩余的 1fr 行里垂直居中。
+   */
+  min-height: calc(100dvh - var(--topbar-height) - 60px);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.recycle-bin-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .recycle-bin-empty-state .empty-state-icon {

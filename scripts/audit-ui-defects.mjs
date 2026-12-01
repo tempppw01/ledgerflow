@@ -547,35 +547,127 @@ const report = [];
 let total = 0;
 let failed = 0;
 
-for (const route of routes) {
-  try {
-    await page.goto(base + route, { waitUntil: 'networkidle', timeout: 30000 });
-    await page.waitForTimeout(1300);
-    /*
-     * 归零滚动再量。
-     *
-     * getBoundingClientRect 是相对视口的:页面一旦带着滚动位置,所有 y 都会平移,
-     * sticky 头部与内容的相对关系也会变 —— 上一版就是因此在 390px 报了一处
-     * 「顶栏与 main 重叠」的假阳性。量之前把滚动位置固定到同一个起点,
-     * 不同路由、不同视口之间的数字才有可比性。
-     */
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(150);
-    const res = await page.evaluate(SCAN);
-    report.push(res);
-    const c = res.counts;
-    const bad = c.offscreen + c.clipped + c.tiny + c.contrast + c.overlap;
-    total += bad;
-    console.log(
-      `${route.padEnd(24)} 溢出 ${String(c.offscreen).padStart(2)}  裁切 ${String(c.clipped).padStart(2)}  ` +
-        `小目标(不合格)${String(c.tiny).padStart(2)}  对比度 ${String(c.contrast).padStart(2)}  ` +
-        `重叠 ${String(c.overlap).padStart(2)}${res.docOverflow ? '  横向滚动条!' : ''}` +
-        `${c.tinySpacingOk ? `  [另有 ${c.tinySpacingOk} 处尺寸不足但靠间距通过]` : ''}`
-    );
-  } catch (error) {
-    failed++;
-    console.log(`${route.padEnd(24)} 失败: ${error.message.slice(0, 90)}`);
-    report.push({ url: route, error: error.message });
+/*
+ * 只在**默认状态**下量,会漏掉一大类问题:弹层、抽屉、下拉、向导这些只在交互之后
+ * 才存在的东西,从来没被量过。`--scenarios` 就是补这一段。
+ *
+ * 规矩只有一条:**只打开、不确认**。全部场景都止步于"把东西展示出来",
+ * 不去点保存/删除/确认,所以跑完不会改动演示账号的数据;
+ * 每条场景之间用一次整页导航回到干净状态(goto 会重载文档,弹层自然消失)。
+ */
+const SCENARIOS = [
+  {
+    name: '交易/快速记账抽屉',
+    route: '/transactions',
+    open: (page) => page.locator('button.transaction-filters-quick-add').click()
+  },
+  {
+    name: '交易/筛选设置',
+    route: '/transactions',
+    open: (page) => page.getByRole('button', { name: '筛选设置' }).click()
+  },
+  {
+    name: '交易/批量操作',
+    route: '/transactions',
+    open: (page) => page.getByRole('button', { name: '批量操作' }).click()
+  },
+  {
+    name: '交易/查看洞察',
+    route: '/transactions',
+    open: (page) => page.getByRole('button', { name: '查看洞察' }).click()
+  },
+  {
+    name: '交易/日期选择器',
+    route: '/transactions',
+    open: (page) => page.locator('.lf-date-trigger').first().click()
+  },
+  {
+    name: '交易/账号菜单',
+    route: '/transactions',
+    open: (page) => page.locator('.topbar-account-trigger').click()
+  },
+  {
+    name: '交易/语言菜单',
+    route: '/transactions',
+    open: (page) => page.locator('.language-switcher-trigger').click()
+  },
+  {
+    name: '还款/负债健康度说明',
+    route: '/repayment-management',
+    open: (page) => page.locator('.finance-metric-help').first().click()
+  },
+  {
+    name: '订阅/新增订阅表单',
+    route: '/subscriptions',
+    open: (page) => page.getByRole('button', { name: '新增订阅' }).first().click()
+  }
+];
+
+/*
+ * 量一次。滚动归零的理由见下面的注释 —— 抽成函数是为了路由与场景两条路径共用同一套量法,
+ * 两边的数字才有可比性。
+ */
+async function measure(page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
+  return page.evaluate(SCAN);
+}
+
+function lineFor(label, res, extraPrefix = '') {
+  const c = res.counts;
+  const bad = c.offscreen + c.clipped + c.tiny + c.contrast + c.overlap;
+  console.log(
+    `${extraPrefix}${label.padEnd(30)} 溢出 ${String(c.offscreen).padStart(2)}  裁切 ${String(c.clipped).padStart(2)}  ` +
+      `小目标(不合格)${String(c.tiny).padStart(2)}  对比度 ${String(c.contrast).padStart(2)}  ` +
+      `重叠 ${String(c.overlap).padStart(2)}${res.docOverflow ? '  横向滚动条!' : ''}` +
+      `${c.tinySpacingOk ? `  [另有 ${c.tinySpacingOk} 处尺寸不足但靠间距通过]` : ''}`
+  );
+  return bad;
+}
+
+const scenarioMode = process.argv.includes('--scenarios');
+const onlyFilter = argOf('only', null);
+
+if (scenarioMode) {
+  const picked = onlyFilter ? SCENARIOS.filter((s) => s.name.includes(onlyFilter)) : SCENARIOS;
+  console.log(`场景模式:共 ${picked.length} 条(只打开、不确认,不改动数据)\n`);
+  for (const scenario of picked) {
+    try {
+      await page.goto(base + scenario.route, { waitUntil: 'networkidle', timeout: 30000 });
+      await page.waitForTimeout(1300);
+      await scenario.open(page);
+      await page.waitForTimeout(600);
+      const res = await measure(page);
+      res.scenario = scenario.name;
+      report.push(res);
+      total += lineFor(scenario.name, res);
+    } catch (error) {
+      failed++;
+      console.log(`${scenario.name.padEnd(30)} 失败: ${error.message.slice(0, 80)}`);
+      report.push({ url: scenario.route, scenario: scenario.name, error: error.message });
+    }
+  }
+} else {
+  for (const route of routes) {
+    try {
+      await page.goto(base + route, { waitUntil: 'networkidle', timeout: 30000 });
+      await page.waitForTimeout(1300);
+      /*
+       * 归零滚动再量。
+       *
+       * getBoundingClientRect 是相对视口的:页面一旦带着滚动位置,所有 y 都会平移,
+       * sticky 头部与内容的相对关系也会变 —— 上一版就是因此在 390px 报了一处
+       * 「顶栏与 main 重叠」的假阳性。量之前把滚动位置固定到同一个起点,
+       * 不同路由、不同视口之间的数字才有可比性。
+       */
+      const res = await measure(page);
+      report.push(res);
+      total += lineFor(route, res);
+    } catch (error) {
+      failed++;
+      console.log(`${route.padEnd(30)} 失败: ${error.message.slice(0, 90)}`);
+      report.push({ url: route, error: error.message });
+    }
   }
 }
 

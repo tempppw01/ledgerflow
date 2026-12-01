@@ -87,6 +87,7 @@
     "loadSample": "载入示例账本",
     "badge": "演示模式:数据不会写入数据库,刷新或登录后会清空。",
     "signIn": "登录以使用你的账本",
+    "dismiss": "我知道了",
     "expandActions": "展开演示模式操作",
     "collapseActions": "收起演示模式操作",
     "signInHint": "演示数据不会带入账号",

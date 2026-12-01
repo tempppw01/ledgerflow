@@ -151,40 +151,45 @@ function BreakdownDonut({
 
   return (
     <div className="repayment-donut">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke="var(--color-bg-subtle)"
-            strokeWidth={stroke}
-          />
-          {arcs.map((arc) => (
+      {/* 环心文案是 absolute 定位,必须和进度环共用同一个定位父级。
+          直接挂在 .repayment-donut 上时,它的父级是「环 + 图例」换行后的整块外框,
+          环心就会跑到环的左边去(宽卡片里尤其明显)。 */}
+      <div className="repayment-donut-ring">
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+          <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
             <circle
-              key={arc.id}
               cx={size / 2}
               cy={size / 2}
               r={radius}
               fill="none"
-              stroke={arc.color}
+              stroke="var(--color-bg-subtle)"
               strokeWidth={stroke}
-              strokeDasharray={`${mounted ? arc.dash : 0} ${circumference}`}
-              strokeDashoffset={arc.offset}
-              className={`repayment-donut-arc${hoverIndex === arc.index ? ' is-active' : ''}`}
-              style={{
-                transition: 'opacity 150ms ease, filter 150ms ease, stroke-dasharray 700ms ease'
-              }}
-              onMouseEnter={() => setHoverIndex(arc.index)}
-              onMouseLeave={() => setHoverIndex(null)}
             />
-          ))}
-        </g>
-      </svg>
-      <div className="repayment-donut-center">
-        <span className="repayment-donut-total">{formatCurrencyAuto(total)}</span>
-        <span className="repayment-donut-label">{resolvedTotalLabel}</span>
+            {arcs.map((arc) => (
+              <circle
+                key={arc.id}
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                fill="none"
+                stroke={arc.color}
+                strokeWidth={stroke}
+                strokeDasharray={`${mounted ? arc.dash : 0} ${circumference}`}
+                strokeDashoffset={arc.offset}
+                className={`repayment-donut-arc${hoverIndex === arc.index ? ' is-active' : ''}`}
+                style={{
+                  transition: 'opacity 150ms ease, filter 150ms ease, stroke-dasharray 700ms ease'
+                }}
+                onMouseEnter={() => setHoverIndex(arc.index)}
+                onMouseLeave={() => setHoverIndex(null)}
+              />
+            ))}
+          </g>
+        </svg>
+        <div className="repayment-donut-center">
+          <span className="repayment-donut-total">{formatCurrencyAuto(total)}</span>
+          <span className="repayment-donut-label">{resolvedTotalLabel}</span>
+        </div>
       </div>
       <ul className="repayment-donut-legend">
         {segments.map((seg, index) => (

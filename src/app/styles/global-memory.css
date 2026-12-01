@@ -103,6 +103,19 @@
   border-radius: 16px;
   background: color-mix(in srgb, var(--color-bg-elevated) 48%, transparent);
   box-shadow: none;
+  /*
+   * 没有记忆时这张空卡是页面唯一的正文块。让它吃掉头部之外的剩余高度,
+   * 内容垂直居中,底部就不会留下一整片空白。
+   */
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.global-memory-page {
+  min-height: calc(100dvh - var(--topbar-height) - 60px);
 }
 
 .global-memory-card {
