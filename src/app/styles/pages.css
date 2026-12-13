@@ -2634,9 +2634,50 @@
 }
 
 .financial-analysis-market-bars {
+  position: relative;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: end;
   gap: 10px;
+  padding-top: 28px;
+}
+
+.financial-analysis-market-legend {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 12px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.financial-analysis-market-legend span::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  content: '';
+}
+
+.financial-analysis-market-legend .is-income {
+  color: var(--color-income-text);
+}
+
+.financial-analysis-market-legend .is-expense {
+  color: var(--color-expense-text);
+}
+
+.financial-analysis-market-legend .is-net {
+  color: var(--color-text-secondary);
+}
+
+.financial-analysis-market-legend .is-net::before {
+  width: 10px;
+  height: 2px;
+  border-radius: 0;
+  vertical-align: middle;
 }
 
 .financial-analysis-market-bar-item {
@@ -2661,6 +2702,10 @@
   --bar-track-height: 92px;
   --bar-max: calc(var(--bar-track-height) / 2 - 8px);
   position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
   width: 100%;
   min-height: var(--bar-track-height);
   overflow: hidden;
@@ -2686,29 +2731,38 @@
 }
 
 .financial-analysis-market-bar-track i {
-  position: absolute;
-  left: 50%;
-  width: min(28px, 52%);
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: min(18px, 36%);
   max-height: var(--bar-max);
-  transform: translateX(-50%);
-  border-radius: 10px 10px 4px 4px;
-  background: linear-gradient(
-    180deg,
-    var(--color-income),
-    color-mix(in srgb, var(--color-income) 70%, var(--color-primary))
-  );
-  bottom: 50%;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--color-income);
 }
 
-.financial-analysis-market-bar-track i.is-negative {
-  bottom: auto;
-  top: 50%;
-  border-radius: 4px 4px 10px 10px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-expense) 72%, white 6%),
-    var(--color-expense)
-  );
+.financial-analysis-market-bar-track i.is-expense {
+  background: var(--color-expense);
+}
+
+.financial-analysis-market-bar-track b {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  left: 7px;
+  z-index: 2;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.financial-analysis-market-bar-track b.is-positive {
+  color: var(--color-income-text);
+}
+
+.financial-analysis-market-bar-track b.is-negative {
+  color: var(--color-expense-text);
 }
 
 .financial-analysis-range-switcher button,
@@ -3383,6 +3437,7 @@
   .financial-analysis-market-bars {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
+    padding-top: 26px;
   }
 
   .financial-analysis-market-bar-track {
@@ -3394,7 +3449,7 @@
   }
 
   .financial-analysis-market-bar-item span,
-  .financial-analysis-market-bar-item strong {
+  .financial-analysis-market-bar-track b {
     font-size: 11px;
   }
 

@@ -1394,6 +1394,19 @@
   box-shadow: 0 3px 12px color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 
+.investments-global-trend-range {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid color-mix(in srgb, var(--color-border-light) 78%, transparent);
+}
+
+.investments-global-trend-range button {
+  min-width: 38px;
+  padding-inline: 7px;
+}
+
 .investments-global-trend-stage {
   min-width: 0;
 }
@@ -4840,6 +4853,29 @@
   font-size: 12px;
 }
 
+.investments-ai-suggestion-row .chat-svg-icon {
+  display: block;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  overflow: visible;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.investments-ai-suggestion-row .chat-upload-btn {
+  display: inline-grid;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  place-items: center;
+  overflow: visible;
+}
+
 @media (hover: hover) {
   .investments-ai-suggestion-row button:hover:not(:disabled) {
     color: var(--color-primary-text);
@@ -6150,6 +6186,13 @@
   padding: 13px 16px 12px 18px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-border-light) 78%, transparent);
   background: color-mix(in srgb, var(--color-bg-elevated) 78%, var(--color-primary-bg));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.investment-chat-floating-head:active {
+  cursor: grabbing;
 }
 
 .investment-chat-floating-title {

@@ -87,7 +87,13 @@ const GLOBAL_MARKET_INDEXES = [
   { id: 'us-dow', market: '美股', name: '道琼斯', symbol: '^DJI', extendedSymbol: 'DIA' },
   { id: 'us-sp500', market: '美股', name: '标普 500', symbol: '^GSPC', extendedSymbol: 'SPY' },
   { id: 'us-nasdaq', market: '美股', name: '纳斯达克', symbol: '^IXIC', extendedSymbol: 'QQQ' },
-  { id: 'us-nasdaq100', market: '美股', name: '纳斯达克 100', symbol: '^NDX', extendedSymbol: 'QQQ' },
+  {
+    id: 'us-nasdaq100',
+    market: '美股',
+    name: '纳斯达克 100',
+    symbol: '^NDX',
+    extendedSymbol: 'QQQ'
+  },
   { id: 'jp-nikkei', market: '日股', name: '日经 225', symbol: '^N225' },
   { id: 'kr-kospi', market: '韩股', name: '韩国综合', symbol: '^KS11' }
 ];
@@ -155,7 +161,11 @@ async function fetchEastmoneyGlobalQuote(index, signal) {
       name: index.name,
       symbol: index.symbol,
       value,
-      change: Number.isFinite(change) ? change : Number.isFinite(previousClose) ? value - previousClose : null,
+      change: Number.isFinite(change)
+        ? change
+        : Number.isFinite(previousClose)
+          ? value - previousClose
+          : null,
       changePercent: Number.isFinite(changePercent)
         ? changePercent
         : Number.isFinite(previousClose) && previousClose !== 0
@@ -815,6 +825,7 @@ function normalizeEastmoneyBoardCode(value) {
 }
 
 const EASTMONEY_HISTORY_RANGE_DAYS = {
+  '1w': 7,
   '1m': 31,
   '3m': 93,
   '6m': 186,
@@ -1091,11 +1102,11 @@ export function parseYahooExtendedSession(index, payload, nowSeconds) {
   };
   const inWindow = (window) => window && now >= window.start && now < window.end;
 
-  const preWindow = windowOf("pre");
-  const postWindow = windowOf("post");
-  const session = inWindow(preWindow) ? "pre" : inWindow(postWindow) ? "post" : null;
+  const preWindow = windowOf('pre');
+  const postWindow = windowOf('post');
+  const session = inWindow(preWindow) ? 'pre' : inWindow(postWindow) ? 'post' : null;
   if (!session) return null;
-  const sessionWindow = session === "pre" ? preWindow : postWindow;
+  const sessionWindow = session === 'pre' ? preWindow : postWindow;
 
   const timestamps = Array.isArray(result?.timestamp) ? result.timestamp : [];
   const closes = (() => {
@@ -1142,8 +1153,8 @@ async function fetchYahooExtendedSessionQuote(index, signal) {
       )}?interval=1m&range=1d&includePrePost=true`,
       {
         headers: {
-          Accept: "application/json",
-          "User-Agent": "Mozilla/5.0 LedgerFlow market-data-proxy"
+          Accept: 'application/json',
+          'User-Agent': 'Mozilla/5.0 LedgerFlow market-data-proxy'
         },
         signal
       }
@@ -2505,7 +2516,12 @@ export async function handleRequest(req, res) {
       if (req.method === 'GET' && pathname === '/auth/status') {
         jsonResponse(res, 200, {
           ok: true,
-          ...(await getAuthStatus(provider, readSessionToken(req), process.env, requestClientInfo(req)))
+          ...(await getAuthStatus(
+            provider,
+            readSessionToken(req),
+            process.env,
+            requestClientInfo(req)
+          ))
         });
         return;
       }
@@ -2518,7 +2534,12 @@ export async function handleRequest(req, res) {
       }
 
       if (req.method === 'POST' && pathname === '/auth/register') {
-        const result = await registerUser(provider, await readJsonBody(req), process.env, requestClientInfo(req));
+        const result = await registerUser(
+          provider,
+          await readJsonBody(req),
+          process.env,
+          requestClientInfo(req)
+        );
         jsonResponse(
           res,
           200,

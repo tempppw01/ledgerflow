@@ -102,6 +102,16 @@ type FloatingResizeState = FloatingPanelBounds & {
   previousUserSelect: string;
 };
 
+type FloatingDragState = {
+  startX: number;
+  startY: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  previousUserSelect: string;
+};
+
 const FLOATING_CHAT_MIN_WIDTH = 320;
 const FLOATING_CHAT_MIN_HEIGHT = 360;
 const FLOATING_CHAT_VIEWPORT_GUTTER = 16;
@@ -147,10 +157,10 @@ const MAX_INVESTMENT_AI_IMAGES = 4;
 const MAX_INVESTMENT_AI_IMAGE_SIZE_MB = 6;
 const MAX_INVESTMENT_AGENT_ROUNDS = 4;
 const INVESTMENT_STARTER_PROMPTS: Array<{ key: string; fallback: string }> = [
-  { key: 'investmentAi.suggest.risk', fallback: '帮我看当前持仓的主要风险' },
-  { key: 'investmentAi.suggest.stance', fallback: '今天市场该进攻还是防守?' },
-  { key: 'investmentAi.suggest.gap', fallback: '帮我检查目标资金缺口' },
-  { key: 'investmentAi.suggest.allocation', fallback: '结合我的情况给一个配置思路' }
+  { key: 'investmentAi.suggest.risk', fallback: '我这套持仓最需要注意什么' },
+  { key: 'investmentAi.suggest.stance', fallback: '今天的行情适合观望吗' },
+  { key: 'investmentAi.suggest.gap', fallback: '离目标还差多少' },
+  { key: 'investmentAi.suggest.allocation', fallback: '帮我看看配置是否偏科' }
 ];
 const INVESTMENT_CHAT_PROGRESS_ENTRIES: Record<
   Exclude<InvestmentChatProgress, ''>,
@@ -1274,6 +1284,7 @@ export function InvestmentChatPanel({
    */
   const [floatingMetrics, setFloatingMetrics] = useState<FloatingPanelBounds | null>(null);
   const floatingResizeRef = useRef<FloatingResizeState | null>(null);
+  const floatingDragRef = useRef<FloatingDragState | null>(null);
   const historyTurns = useMemo(() => messages.filter((item) => item.role === 'user'), [messages]);
   const latestMessageId = messages[messages.length - 1]?.id || '';
   const contextStats = useMemo(
@@ -1420,6 +1431,73 @@ export function InvestmentChatPanel({
       document.addEventListener('pointermove', handlePointerMove);
       document.addEventListener('pointerup', finishResize);
       document.addEventListener('pointercancel', finishResize);
+    },
+    [floating]
+  );
+
+  const startFloatingDrag = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      if (!floating || window.innerWidth <= 640) return;
+      const target = event.target as Element | null;
+      if (target?.closest('button, a, input, textarea, select, [role=separator]')) return;
+      const panel = floatingPanelRef.current;
+      if (!panel) return;
+
+      const rect = panel.getBoundingClientRect();
+      event.preventDefault();
+      floatingDragRef.current = {
+        startX: event.clientX,
+        startY: event.clientY,
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        previousUserSelect: document.body.style.userSelect
+      };
+      document.body.style.userSelect = 'none';
+
+      const handlePointerMove = (moveEvent: PointerEvent) => {
+        const current = floatingDragRef.current;
+        if (!current) return;
+        const maxLeft = Math.max(
+          FLOATING_CHAT_VIEWPORT_GUTTER,
+          window.innerWidth - current.width - FLOATING_CHAT_VIEWPORT_GUTTER
+        );
+        const maxTop = Math.max(
+          FLOATING_CHAT_VIEWPORT_GUTTER,
+          window.innerHeight - current.height - FLOATING_CHAT_VIEWPORT_GUTTER
+        );
+        setFloatingBounds({
+          left: Math.min(
+            maxLeft,
+            Math.max(
+              FLOATING_CHAT_VIEWPORT_GUTTER,
+              current.left + moveEvent.clientX - current.startX
+            )
+          ),
+          top: Math.min(
+            maxTop,
+            Math.max(
+              FLOATING_CHAT_VIEWPORT_GUTTER,
+              current.top + moveEvent.clientY - current.startY
+            )
+          ),
+          width: current.width,
+          height: current.height
+        });
+      };
+
+      const finishDrag = () => {
+        document.removeEventListener('pointermove', handlePointerMove);
+        document.removeEventListener('pointerup', finishDrag);
+        document.removeEventListener('pointercancel', finishDrag);
+        document.body.style.userSelect = floatingDragRef.current?.previousUserSelect || '';
+        floatingDragRef.current = null;
+      };
+
+      document.addEventListener('pointermove', handlePointerMove);
+      document.addEventListener('pointerup', finishDrag);
+      document.addEventListener('pointercancel', finishDrag);
     },
     [floating]
   );
@@ -1801,7 +1879,7 @@ export function InvestmentChatPanel({
           </div>
         ) : null}
         {floating ? (
-          <header className="investment-chat-floating-head">
+          <header className="investment-chat-floating-head" onPointerDown={startFloatingDrag}>
             <div className="investment-chat-floating-title">
               <span className="investment-chat-floating-title-icon" aria-hidden="true">
                 <ChatSparklesIcon className="chat-svg-icon" />
@@ -2167,7 +2245,7 @@ export function InvestmentChatPanel({
 
         {showComposer ? (
           <InvestmentChatComposer
-            showLinks={!isCompact}
+            showLinks={false}
             defaultWebEnabled={defaultWebEnabled}
             contextNote={contextNote}
             focus={focus}

@@ -413,10 +413,9 @@ export function FinancialAnalysisPage() {
       previousMarketRow: marketRows[marketRows.length - 2] || latest
     };
   }, [analysis.metrics, marketRows, range.label]);
-  // 柱子只画净额,基准也必须只看净额:否则收入/支出更大的月份会把柱子整体压扁,
-  // 再被轨道的 max-height 截断,导致不同月份高度看起来一样。
+  // 收入和支出使用同一标尺,读者可以直接比较每个月的两类现金流。
   const marketBarScale = useMemo(
-    () => Math.max(...marketRows.map((item) => Math.abs(item.net)), 1),
+    () => Math.max(...marketRows.flatMap((item) => [item.income, item.expense]), 1),
     [marketRows]
   );
   const marketCards = useMemo(
@@ -740,21 +739,37 @@ export function FinancialAnalysisPage() {
             role="list"
             aria-label={t('financialAnalysis.market.aria')}
           >
+            <div className="financial-analysis-market-legend" aria-hidden="true">
+              <span className="is-income">{t('financialAnalysis.market.income')}</span>
+              <span className="is-expense">{t('financialAnalysis.market.expense')}</span>
+              <span className="is-net">{t('financialAnalysis.market.net')}</span>
+            </div>
             {marketRows.map((item) => (
               <div key={item.label} role="listitem" className="financial-analysis-market-bar-item">
                 <span>{item.label}</span>
                 <div className="financial-analysis-market-bar-track">
                   <i
-                    className={item.net >= 0 ? 'is-positive' : 'is-negative'}
+                    className="is-income"
                     style={{
                       height: `${Math.max(
                         MARKET_BAR_MIN_HEIGHT,
-                        Math.round((Math.abs(item.net) / marketBarScale) * MARKET_BAR_MAX_HEIGHT)
+                        Math.round((item.income / marketBarScale) * MARKET_BAR_MAX_HEIGHT)
                       )}px`
                     }}
                   />
+                  <i
+                    className="is-expense"
+                    style={{
+                      height: `${Math.max(
+                        MARKET_BAR_MIN_HEIGHT,
+                        Math.round((item.expense / marketBarScale) * MARKET_BAR_MAX_HEIGHT)
+                      )}px`
+                    }}
+                  />
+                  <b className={item.net >= 0 ? 'is-positive' : 'is-negative'}>
+                    {formatCurrency(item.net)}
+                  </b>
                 </div>
-                <strong>{formatCurrency(item.net)}</strong>
                 <small>
                   {t('financialAnalysis.market.incomeShort', {
                     amount: formatCurrency(item.income)
@@ -775,7 +790,11 @@ export function FinancialAnalysisPage() {
               <h3>{t('financialAnalysis.aiCard.title')}</h3>
             </div>
           </header>
-          {aiError ? <p className="financial-analysis-ai-error" role="alert">{aiError}</p> : null}
+          {aiError ? (
+            <p className="financial-analysis-ai-error" role="alert">
+              {aiError}
+            </p>
+          ) : null}
           {aiResult ? (
             <div className="financial-analysis-ai-grid">
               <div className="financial-analysis-highlight">
@@ -1148,12 +1167,7 @@ export function FinancialAnalysisPage() {
               得把整段读完才知道点下去会去哪。 */}
           <div className="financial-analysis-actions financial-analysis-quick-actions">
             {presentQuickActions.map((action) => (
-              <button
-                key={action.label}
-                type="button"
-                title={action.hint}
-                onClick={action.onClick}
-              >
+              <button key={action.label} type="button" title={action.hint} onClick={action.onClick}>
                 {action.label}
               </button>
             ))}
@@ -1207,12 +1221,7 @@ export function FinancialAnalysisPage() {
               得把整段读完才知道点下去会去哪。 */}
           <div className="financial-analysis-actions financial-analysis-quick-actions">
             {futureQuickActions.map((action) => (
-              <button
-                key={action.label}
-                type="button"
-                title={action.hint}
-                onClick={action.onClick}
-              >
+              <button key={action.label} type="button" title={action.hint} onClick={action.onClick}>
                 {action.label}
               </button>
             ))}

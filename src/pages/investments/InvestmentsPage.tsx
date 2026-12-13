@@ -6,6 +6,7 @@ import {
   FormEvent,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent,
+  PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -1790,6 +1791,8 @@ const GLOBAL_CHART_PADDING = {
   bottom: 18
 };
 
+type GlobalTrendRange = 'intraday' | EastmoneyMarketHistoryRange;
+
 function buildGlobalTrendChartGeometry(points: GlobalMarketTrendPoint[]) {
   const width = GLOBAL_CHART_WIDTH;
   const height = GLOBAL_CHART_HEIGHT;
@@ -2499,6 +2502,7 @@ function MarketOverviewPanel({
   const [globalChartMode, setGlobalChartMode] = useState<'line' | 'kline'>('line');
   const [globalTrendPoints, setGlobalTrendPoints] = useState<GlobalMarketTrendPoint[]>([]);
   const [globalKlinePoints, setGlobalKlinePoints] = useState<GlobalMarketTrendPoint[]>([]);
+  const [globalTrendRange, setGlobalTrendRange] = useState<GlobalTrendRange>('intraday');
   const [globalPreviousCloseDate, setGlobalPreviousCloseDate] = useState('');
   const [globalChartStatus, setGlobalChartStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [globalChartError, setGlobalChartError] = useState('');
@@ -2532,6 +2536,7 @@ function MarketOverviewPanel({
     if (!selectedGlobalId) {
       setGlobalTrendPoints([]);
       setGlobalKlinePoints([]);
+      setGlobalTrendRange('intraday');
       setGlobalChartStatus('idle');
       setGlobalChartError('');
       setHoveredGlobalPointIndex(null);
@@ -2543,16 +2548,31 @@ function MarketOverviewPanel({
     setGlobalChartError('');
     setHoveredGlobalPointIndex(null);
 
+    const historyRange = globalTrendRange === 'intraday' ? '1m' : globalTrendRange;
     const request = Promise.allSettled([
-      fetchGlobalMarketTrend(selectedGlobalId),
-      fetchGlobalMarketHistory(selectedGlobalId, { range: '1m' })
+      globalTrendRange === 'intraday'
+        ? fetchGlobalMarketTrend(selectedGlobalId)
+        : Promise.resolve([] as GlobalMarketTrendPoint[]),
+      fetchGlobalMarketHistory(selectedGlobalId, { range: historyRange })
     ]).then(([trendResult, historyResult]) => {
       if (trendResult.status === 'rejected') throw trendResult.reason;
       if (!cancelled) {
         const trend = trendResult.value;
-        setGlobalTrendPoints(trend);
-        setGlobalKlinePoints(trend);
         const history = historyResult.status === 'fulfilled' ? historyResult.value : [];
+        const historyPoints: GlobalMarketTrendPoint[] = history.map((point) => ({
+          dateTime: `${point.date}T12:00:00`,
+          label: point.date.slice(5),
+          value: point.value,
+          open: point.open ?? point.value,
+          high: point.high ?? point.value,
+          low: point.low ?? point.value,
+          average: point.value,
+          changePercent: point.changePercent,
+          volume: point.volume,
+          amount: point.amount
+        }));
+        setGlobalTrendPoints(globalTrendRange === 'intraday' ? trend : historyPoints);
+        setGlobalKlinePoints(globalTrendRange === 'intraday' ? trend : historyPoints);
         const quoteDate = globalQuotesRef.current
           .find((quote) => quote.id === selectedGlobalId)
           ?.updatedAt.slice(0, 10);
@@ -2581,12 +2601,34 @@ function MarketOverviewPanel({
     return () => {
       cancelled = true;
     };
-  }, [globalChartMode, selectedGlobalId, tf]);
+  }, [globalChartMode, globalTrendRange, selectedGlobalId, tf]);
 
   useEffect(() => {
     if (!selectedGlobalId || globalChartMode !== 'kline') return;
     let cancelled = false;
     const timer = window.setInterval(() => {
+      if (globalTrendRange !== 'intraday') {
+        fetchGlobalMarketHistory(selectedGlobalId, { range: globalTrendRange })
+          .then((history) => {
+            if (cancelled) return;
+            setGlobalKlinePoints(
+              history.map((point) => ({
+                dateTime: `${point.date}T12:00:00`,
+                label: point.date.slice(5),
+                value: point.value,
+                open: point.open ?? point.value,
+                high: point.high ?? point.value,
+                low: point.low ?? point.value,
+                average: point.value,
+                changePercent: point.changePercent,
+                volume: point.volume,
+                amount: point.amount
+              }))
+            );
+          })
+          .catch(() => undefined);
+        return;
+      }
       fetchGlobalMarketTrend(selectedGlobalId)
         .then((points) => {
           if (!cancelled) setGlobalKlinePoints(points);
@@ -2599,7 +2641,7 @@ function MarketOverviewPanel({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [globalChartMode, selectedGlobalId, tf]);
+  }, [globalChartMode, globalTrendRange, selectedGlobalId, tf]);
 
   useEffect(() => {
     const currentValues = new Map<string, string>();
@@ -2659,6 +2701,7 @@ function MarketOverviewPanel({
   function handleGlobalCardSelect(indexId: string) {
     setSelectedGlobalId((current) => (current === indexId ? null : indexId));
     setGlobalChartMode('line');
+    setGlobalTrendRange('intraday');
     setGlobalTrendPoints([]);
     setGlobalKlinePoints([]);
     setGlobalChartStatus('idle');
@@ -2666,7 +2709,9 @@ function MarketOverviewPanel({
     setHoveredGlobalPointIndex(null);
   }
 
-  function handleGlobalTrendPointerMove(event: MouseEvent<HTMLDivElement>) {
+  function handleGlobalTrendPointerMove(
+    event: Pick<ReactPointerEvent<HTMLDivElement>, 'currentTarget' | 'clientX'>
+  ) {
     if (!globalTrendChart.points.length) return;
 
     const rect = event.currentTarget.getBoundingClientRect();
@@ -2687,7 +2732,9 @@ function MarketOverviewPanel({
     setHoveredGlobalPointIndex(closestIndex);
   }
 
-  function handleGlobalKlinePointerMove(event: MouseEvent<HTMLDivElement>) {
+  function handleGlobalKlinePointerMove(
+    event: Pick<ReactPointerEvent<HTMLDivElement>, 'currentTarget' | 'clientX'>
+  ) {
     if (!globalKlineChart.candles.length) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
@@ -2938,6 +2985,30 @@ function MarketOverviewPanel({
               >
                 {tf('investments.market.modeCandle', 'K 线')}
               </button>
+              <div
+                className="investments-global-trend-range"
+                aria-label={tf('investments.market.chartRangeAria', '历史趋势范围')}
+              >
+                {(
+                  [
+                    ['1w', tf('investments.market.rangeWeek', '1 周')],
+                    ['1m', tf('investments.market.rangeMonth', '1 月')],
+                    ['1y', tf('investments.market.rangeYear', '1 年')]
+                  ] as const
+                ).map(([range, label]) => (
+                  <button
+                    key={range}
+                    type="button"
+                    className={globalTrendRange === range ? 'is-active' : ''}
+                    onClick={() => {
+                      setGlobalTrendRange(range);
+                      setGlobalChartMode('line');
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -2947,10 +3018,12 @@ function MarketOverviewPanel({
                 <div
                   className="investments-market-chart-wrap"
                   onMouseLeave={() => setHoveredGlobalPointIndex(null)}
+                  onPointerLeave={() => setHoveredGlobalPointIndex(null)}
                 >
                   <div
                     className="investments-market-chart-stage"
                     onMouseMove={handleGlobalTrendPointerMove}
+                    onPointerMove={handleGlobalTrendPointerMove}
                   >
                     <svg
                       className={`investments-market-chart ${getMarketTone(
@@ -3095,7 +3168,9 @@ function MarketOverviewPanel({
               <div
                 className="investments-global-kline-wrap"
                 onMouseMove={handleGlobalKlinePointerMove}
+                onPointerMove={handleGlobalKlinePointerMove}
                 onMouseLeave={() => setHoveredGlobalPointIndex(null)}
+                onPointerLeave={() => setHoveredGlobalPointIndex(null)}
               >
                 {hoveredGlobalCandle ? (
                   <div
@@ -5582,56 +5657,7 @@ export function InvestmentsPage() {
         </div>
       </header>
 
-      <section
-        className="investments-ai-context-bar"
-        aria-label={tf('investments.aiBarAria', 'AI 投资助手入口')}
-      >
-        <InvestmentChatPanel
-          showHero={false}
-          floating
-          defaultWebEnabled
-          contextNote={marketContextSummary}
-          focus={aiFocus}
-          requestedPrompt={aiPromptRequest}
-        />
-        <details className="investment-quick-actions">
-          <summary>
-            {tf('investments.tab.checkup', '持仓体检')} / {tf('investments.tab.review', '今日复盘')}
-          </summary>
-          <div className="investments-ai-context-actions">
-            <button
-              type="button"
-              onClick={() =>
-                askInvestmentAi(
-                  '请帮我做一次持仓体检：看整体盈亏、仓位集中度、风险暴露和目标缺口，告诉我最优先要调整的一到两项，并给出具体金额或比例。',
-                  { type: 'position', label: tf('investments.tab.checkup', '持仓体检') }
-                )
-              }
-            >
-              {tf('investments.tab.checkup', '持仓体检')}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                askInvestmentAi(
-                  buildInvestmentMarketAskPrompt({
-                    marketChange: averageMarketChange,
-                    themes: marketThemeBoards
-                      .slice()
-                      .sort((a, b) => (b.changePercent || 0) - (a.changePercent || 0))
-                      .slice(0, 3)
-                      .map((item) => item.name),
-                    news: marketNews[0]?.title
-                  }),
-                  { type: 'market', label: tf('investments.ask.review', '今日行情复盘') }
-                )
-              }
-            >
-              {tf('investments.tab.review', '今日复盘')}
-            </button>
-          </div>
-        </details>
-      </section>
+      <MarketClosureBanner />
 
       <nav
         className="investments-console-tabs"
@@ -5656,8 +5682,6 @@ export function InvestmentsPage() {
           </button>
         ))}
       </nav>
-
-      <MarketClosureBanner />
 
       <section className="investments-console-workspace">
         {investmentWorkspace === 'overview' ? (
@@ -6365,6 +6389,15 @@ export function InvestmentsPage() {
           </section>
         ) : null}
       </section>
+
+      <InvestmentChatPanel
+        showHero={false}
+        floating
+        defaultWebEnabled
+        contextNote={marketContextSummary}
+        focus={aiFocus}
+        requestedPrompt={aiPromptRequest}
+      />
 
       <Toast
         visible={toast.visible}

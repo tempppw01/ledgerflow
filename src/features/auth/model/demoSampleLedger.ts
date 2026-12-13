@@ -3,6 +3,11 @@ import type { Category } from '../../../entities/category/types';
 import type { SubscriptionItem } from '../../../entities/subscription/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
 import type { DebtItem, RepaymentRecord } from '../../debt/model/debtMetrics';
+import type {
+  InvestmentGoal,
+  InvestmentPosition,
+  InvestmentWatchItem
+} from '../../../entities/investment/types';
 import { roundMoney } from '../../../shared/lib/money';
 import { useAppPreferences } from '../../../shared/store/useAppPreferences';
 import { type FinanceDataSnapshot, useFinanceStore } from '../../../shared/store/useFinanceStore';
@@ -378,6 +383,109 @@ const SAMPLE_REPAYMENT_RECORDS: Array<
 /** 示例月收入:与流水里那笔工资一致,负债率才算得对。 */
 const SAMPLE_MONTHLY_INCOME = 18_000;
 
+function createDemoSampleInvestments(now: Date): {
+  investmentPositions: InvestmentPosition[];
+  investmentGoals: InvestmentGoal[];
+  investmentWatchlist: InvestmentWatchItem[];
+} {
+  const stamp = now.toISOString();
+  return {
+    investmentPositions: [
+      {
+        id: 'demo-investment-index',
+        name: '沪深300指数基金',
+        category: 'index-fund',
+        platform: '示例账户',
+        linkedAccountId: 'demo-acc-bank',
+        investedAmount: 18_000,
+        currentValue: 19_260,
+        fundCode: '510300',
+        holdingShares: 12_000,
+        monthlyContribution: 1_500,
+        targetAllocation: 45,
+        riskLevel: 'medium',
+        note: '用于演示持仓、收益和定投信息。',
+        isActive: true,
+        createdAt: stamp,
+        updatedAt: stamp
+      },
+      {
+        id: 'demo-investment-bond',
+        name: '短债基金',
+        category: 'fixed-income',
+        platform: '示例账户',
+        linkedAccountId: 'demo-acc-bank',
+        investedAmount: 12_000,
+        currentValue: 12_168,
+        fundCode: '006102',
+        holdingShares: 11_500,
+        targetAllocation: 30,
+        riskLevel: 'low',
+        note: '用于演示低风险资产。',
+        isActive: true,
+        createdAt: stamp,
+        updatedAt: stamp
+      },
+      {
+        id: 'demo-investment-gold',
+        name: '黄金 ETF',
+        category: 'gold',
+        platform: '示例账户',
+        linkedAccountId: 'demo-acc-bank',
+        investedAmount: 6_000,
+        currentValue: 6_372,
+        fundCode: '518880',
+        holdingShares: 2_100,
+        targetAllocation: 15,
+        riskLevel: 'medium',
+        note: '用于演示分散配置。',
+        isActive: true,
+        createdAt: stamp,
+        updatedAt: stamp
+      }
+    ],
+    investmentGoals: [
+      {
+        id: 'demo-investment-goal',
+        name: '三年备用金',
+        kind: 'emergency',
+        targetAmount: 60_000,
+        currentAmount: 24_000,
+        monthlyContribution: 2_000,
+        targetDate: `${now.getFullYear() + 3}-12-31`,
+        priority: 'high',
+        note: '用于演示目标进度。',
+        createdAt: stamp,
+        updatedAt: stamp
+      }
+    ],
+    investmentWatchlist: [
+      {
+        id: 'demo-watch-index',
+        name: '中证红利 ETF',
+        code: '515180',
+        platform: '示例行情',
+        tags: ['指数', '红利'],
+        note: '演示自选基金。',
+        lastRiskLevel: 'medium',
+        createdAt: stamp,
+        updatedAt: stamp
+      },
+      {
+        id: 'demo-watch-tech',
+        name: '科创板 50 ETF',
+        code: '588000',
+        platform: '示例行情',
+        tags: ['指数', '成长'],
+        note: '演示自选基金。',
+        lastRiskLevel: 'high',
+        createdAt: stamp,
+        updatedAt: stamp
+      }
+    ]
+  };
+}
+
 /** 本地墙上时间(不带 Z):「昨天」在任何时区都显示成昨天。 */
 function toLocalIso(date: Date, hour: number): string {
   const year = date.getFullYear();
@@ -496,15 +604,16 @@ export function createDemoSampleLedger(input: DemoSampleLedgerInput): FinanceDat
  * 「还款管理」页靠它们才有东西可看 —— 只填流水的话那一页仍然是空的(实测过)。
  */
 export function applyDemoSampleLedger(now?: Date): void {
+  const baseDate = now ?? new Date();
   const finance = useFinanceStore.getState();
-  const snapshot = createDemoSampleLedger({ categories: finance.categories, now });
+  const snapshot = createDemoSampleLedger({ categories: finance.categories, now: baseDate });
   finance.replaceAllData(snapshot);
 
-  const stamp = toLocalIso(now ?? new Date(), 9);
+  const stamp = toLocalIso(baseDate, 9);
   const debts: DebtItem[] = SAMPLE_DEBTS.map((seed) => ({ ...seed }));
   const repaymentRecords: RepaymentRecord[] = SAMPLE_REPAYMENT_RECORDS.map((seed) => ({
     ...seed,
-    paidAt: toLocalIso(shiftDays(now ?? new Date(), -seed.dayOffset), 9),
+    paidAt: toLocalIso(shiftDays(baseDate, -seed.dayOffset), 9),
     createdAt: stamp
   }));
 
@@ -514,4 +623,9 @@ export function applyDemoSampleLedger(now?: Date): void {
     monthlyIncome: SAMPLE_MONTHLY_INCOME
   });
   useAppPreferences.setState({ repaymentRecords });
+  const investments = createDemoSampleInvestments(baseDate);
+  useAppPreferences.getState().replaceInvestmentData({
+    ...investments,
+    investmentAiMessages: []
+  });
 }
