@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatCurrencyAuto } from '../../../shared/lib/format';
 import {
@@ -23,20 +23,10 @@ import type {
 } from '../../../entities/forecast/types';
 import { toLocalDateKey } from '../../../shared/lib/localDate';
 
-type Point = { x: number; y: number };
+const SimulationChart = lazy(() => import('./SimulationChart'));
 
 /** 预测账单表单的错误消息 id —— 字段用 aria-describedby 指过来,而不是只在底部报一句。 */
 const FORECAST_BILL_ERROR_ID = 'forecast-bill-error';
-
-function smoothPath(points: Point[]) {
-  if (points.length < 2) return '';
-  return points.reduce((path, point, index, list) => {
-    if (index === 0) return `M ${point.x} ${point.y}`;
-    const previous = list[index - 1];
-    const midpoint = (previous.x + point.x) / 2;
-    return `${path} C ${midpoint} ${previous.y}, ${midpoint} ${point.y}, ${point.x} ${point.y}`;
-  }, '');
-}
 
 export function AssetLiabilitySimulationPanel({
   rows,
@@ -90,22 +80,6 @@ export function AssetLiabilitySimulationPanel({
    */
   const [billErrorField, setBillErrorField] = useState<'' | 'amount' | 'date'>('');
   const [editingBillId, setEditingBillId] = useState('');
-  const width = 720;
-  const height = 280;
-  const padding = { top: 24, right: 18, bottom: 30, left: 48 };
-  const values = rows.flatMap((row) => [row.assets, row.liabilities]);
-  const max = Math.max(...values, 1);
-  const min = Math.min(...values, 0);
-  const range = Math.max(max - min, 1);
-  const point = (value: number, index: number): Point => ({
-    x:
-      padding.left +
-      (index * (width - padding.left - padding.right)) / Math.max(rows.length - 1, 1),
-    y: padding.top + ((max - value) / range) * (height - padding.top - padding.bottom)
-  });
-  const assetPoints = rows.map((row, index) => point(row.assets, index));
-  const liabilityPoints = rows.map((row, index) => point(row.liabilities, index));
-  const gridValues = [max, (max + min) / 2, min];
   const maxDelta = Math.max(
     ...rows.flatMap((row) => [Math.abs(row.delta), Math.abs(row.netWorth)]),
     1
@@ -302,81 +276,14 @@ export function AssetLiabilitySimulationPanel({
               <strong>{formatCurrencyAuto(initialLiabilities)}</strong>
             </span>
           </div>
-          <svg
-            className="dashboard-asset-liability-chart"
-            viewBox={`0 0 ${width} ${height}`}
-            role="img"
-            aria-label={t('dashboard.ui.simulation.chartAria', { horizon: horizonLabel })}
-          >
-            <title>{t('dashboard.ui.simulation.chartTitle', { horizon: horizonLabel })}</title>
-            {gridValues.map((value, index) => {
-              const y = padding.top + (index / 2) * (height - padding.top - padding.bottom);
-              return (
-                <g key={`${value}-${index}`}>
-                  <line
-                    className="dashboard-asset-liability-grid-line"
-                    x1={padding.left}
-                    x2={width - padding.right}
-                    y1={y}
-                    y2={y}
-                  />
-                  <text className="dashboard-asset-liability-axis-label" x="4" y={y + 4}>
-                    {formatCurrencyAuto(value)}
-                  </text>
-                </g>
-              );
-            })}
-            <path
-              className="dashboard-asset-liability-area"
-              d={`${smoothPath(assetPoints)} L ${assetPoints.at(-1)?.x || 0} ${
-                height - padding.bottom
-              } L ${assetPoints[0]?.x || 0} ${height - padding.bottom} Z`}
+          <Suspense fallback={<div aria-busy="true" />}>
+            <SimulationChart
+              rows={rows}
+              horizon={horizonMonths}
+              label={t('dashboard.ui.simulation.chartAria', { horizon: horizonLabel })}
+              title={t('dashboard.ui.simulation.chartTitle', { horizon: horizonLabel })}
             />
-            <path className="dashboard-asset-liability-asset-line" d={smoothPath(assetPoints)} />
-            <path
-              className="dashboard-asset-liability-liability-line"
-              d={smoothPath(liabilityPoints)}
-            />
-            {/* 有安排的日子在曲线上点一下:光看折线看不出「为什么这天掉了」。
-                12 个月视图里事件点会连成一串珠子盖住折线,那种尺度下改由月度格子
-                (带点和 tooltip)承担,曲线只保留趋势。 */}
-            {horizonMonths <= 3
-              ? rows.map((row, index) =>
-                  row.events.length > 0 ? (
-                    <circle
-                      key={`event-${row.key}`}
-                      className="dashboard-asset-liability-event-dot"
-                      cx={assetPoints[index]?.x}
-                      cy={assetPoints[index]?.y}
-                      r={2.6}
-                    >
-                      <title>
-                        {`${formatDayMonth(row.date, locale)}\n${row.events
-                          .map((event) => describeSimulationEvent(event, t))
-                          .join('\n')}`}
-                      </title>
-                    </circle>
-                  ) : null
-                )
-              : null}
-          </svg>
-          <div className="dashboard-asset-liability-axis" aria-hidden="true">
-            <span>{formatDayMonth(rows[0]?.date || new Date(), locale)}</span>
-            <span>
-              {formatDayMonth(rows[Math.floor(rows.length / 2)]?.date || new Date(), locale)}
-            </span>
-            <span>{formatDayMonth(rows.at(-1)?.date || new Date(), locale)}</span>
-          </div>
-          <div className="dashboard-asset-liability-legend">
-            <span>
-              <i className="is-asset" />
-              {t('dashboard.ui.simulation.assets')}
-            </span>
-            <span>
-              <i className="is-liability" />
-              {t('dashboard.ui.simulation.liabilities')}
-            </span>
-          </div>
+          </Suspense>
         </div>
 
         <div

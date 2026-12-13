@@ -4931,7 +4931,8 @@
   height: auto;
   margin: 0;
   clip: auto;
-  overflow: visible;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

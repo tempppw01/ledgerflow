@@ -269,14 +269,14 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  padding: 0 clamp(22px, 6vw, 96px);
+  padding: 0;
 }
 
 .chat-investment-mode-content > .chat-investment-panel {
   display: flex;
   flex: 1 1 auto;
   width: 100%;
-  max-width: 1240px;
+  max-width: none;
   max-height: none;
   min-height: 0;
   margin-inline: auto;
@@ -286,6 +286,7 @@
 }
 
 .chat-investment-mode-content > .chat-investment-panel.chat-kawaii-panel {
+  padding-inline: 0;
   padding-bottom: 0;
   border-bottom: 0;
 }
@@ -390,10 +391,6 @@
 }
 
 @media (max-width: 720px) {
-  .chat-investment-mode-content {
-    padding-inline: 16px;
-  }
-
   .chat-investment-welcome {
     min-height: 0;
     grid-template-columns: minmax(0, 1fr);
@@ -584,7 +581,8 @@
 }
 
 .chat-input-toolbar .chat-model-selector-inline {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   z-index: 2;
 }
 
@@ -4090,13 +4088,13 @@
 }
 
 .chat-input-toolbar .chat-model-trigger {
-  width: 34px;
+  width: auto;
   min-width: 34px;
-  max-width: 34px;
+  max-width: min(216px, 100%);
   height: 34px;
   justify-content: center;
-  gap: 0;
-  padding: 0;
+  gap: 6px;
+  padding: 0 8px;
   border-color: transparent;
   border-radius: var(--radius-full);
   background: transparent;
@@ -4118,8 +4116,10 @@
 }
 
 .chat-input-toolbar .chat-model-trigger-icon {
-  width: auto;
-  height: auto;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  overflow: hidden;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -4127,15 +4127,10 @@
 }
 
 .chat-input-toolbar .chat-model-inline-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
+  min-width: 0;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  text-overflow: ellipsis;
   white-space: nowrap;
-  border: 0;
 }
 
 .chat-input-toolbar-left {
@@ -4382,6 +4377,29 @@
   color: var(--color-text);
   padding: 0 4px;
   font-family: inherit;
+}
+
+.chat-input-form-collapsible .chat-input-textarea,
+.chat-composer-hint {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.chat-composer-hint {
+  pointer-events: none;
+  color: var(--color-text-placeholder);
+  align-self: start;
+  padding: 0 4px;
+  font-size: var(--font-base);
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.is-compact .chat-composer-hint { align-self: center; padding: 0; }
+@media (max-width: 720px) {
+  .chat-composer-hint { font-size: 16px; }
 }
 
 .chat-input-textarea::placeholder {

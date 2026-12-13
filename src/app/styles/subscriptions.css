@@ -138,6 +138,12 @@
 
 /* 状态药丸从「死统计」变成筛选按钮 */
 .subscriptions-summary-pill {
+  align-items: center;
+  height: 44px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
   cursor: pointer;
   font: inherit;
   text-align: left;

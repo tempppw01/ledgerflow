@@ -104,6 +104,7 @@ type PersistedAiSettingsState = Omit<
   | 'setEnableRerankModel'
   | 'setMemoryDays'
   | 'setMemoryBackend'
+  | 'setSkillEnabled'
   | 'setBulkRecategorizeConcurrency'
   | 'setShowEmbeddingDebug'
   | 'setShowEmbeddingSummary'
@@ -162,6 +163,8 @@ export interface WebSearchSettingsPatch {
 }
 
 interface AiSettingsState {
+  disabledSkills: string[];
+  setSkillEnabled: (id: string, enabled: boolean) => void;
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -466,6 +469,13 @@ const initialWebSearchSettings = (() => {
 export const useAiSettings = create<AiSettingsState>()(
   persist(
     (set) => ({
+      disabledSkills: [],
+      setSkillEnabled: (id, enabled) =>
+        set((state) => ({
+          disabledSkills: enabled
+            ? state.disabledSkills.filter((key) => key !== id)
+            : [...new Set([...state.disabledSkills, id])]
+        })),
       baseUrl: ENV.aiBaseUrl,
       apiKey: readLocalApiKey() || readSessionApiKey() || ENV.aiApiKey,
       model: ENV.aiDefaultModel,
@@ -573,6 +583,7 @@ export const useAiSettings = create<AiSettingsState>()(
         return persistedState;
       },
       partialize: (state: AiSettingsState): PersistedAiSettingsState => ({
+        disabledSkills: state.disabledSkills,
         baseUrl: state.baseUrl,
         model: state.model,
         embeddingModel: state.embeddingModel,
@@ -608,6 +619,9 @@ export const useAiSettings = create<AiSettingsState>()(
           movePersistedChildSecretsToSession(persistedState);
         }
         const next = { ...current, ...(persisted as Partial<PersistedAiSettingsState>) };
+        next.disabledSkills = Array.isArray(next.disabledSkills)
+          ? next.disabledSkills.filter((key) => typeof key === 'string')
+          : [];
         next.rememberApiKey = Boolean(next.rememberApiKey);
         next.apiKey = next.rememberApiKey
           ? readLocalApiKey() || readSessionApiKey() || ENV.aiApiKey

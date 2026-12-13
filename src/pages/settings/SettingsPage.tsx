@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { useTranslation } from 'react-i18next';
 import { ensureLanguageResources } from '../../i18n';
 import { useNavigate } from 'react-router-dom';
+import { GlobalMemoryPage } from '../global-memory/GlobalMemoryPage';
+import { AssistantSkillsPanel } from './AssistantSkillsPanel';
 import { fetchEmbeddings } from '../../features/assistant/api/openaiEmbeddingClient';
 import { fetchAiModels, sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import { useAuth } from '../../features/auth/ui/authContext';
@@ -158,12 +160,15 @@ interface ModelSelectorProps {
 }
 
 interface SettingsPageProps {
+  initialWorkspace?: 'memory' | 'skills';
   variant?: 'page' | 'overlay';
   onClose?: () => void;
   reloadPage?: () => void;
 }
 
 type SettingsWorkspace =
+  | 'memory'
+  | 'skills'
   | 'preferences'
   | 'account'
   | 'data'
@@ -175,6 +180,8 @@ type SettingsWorkspace =
 const SETTINGS_WORKSPACES: Array<{ value: SettingsWorkspace; labelKey: string }> = [
   { value: 'preferences', labelKey: 'settings.workspaces.preferences' },
   { value: 'account', labelKey: 'settings.workspaces.account' },
+  { value: 'memory', labelKey: 'nav.globalMemory' },
+  { value: 'skills', labelKey: 'skills.title' },
   { value: 'data', labelKey: 'settings.workspaces.data' },
   { value: 'openai', labelKey: 'settings.workspaces.openai' },
   { value: 'tavily', labelKey: 'settings.workspaces.tavily' },
@@ -266,6 +273,7 @@ function ModelSelector({ label, hint, value, presets, onChange }: ModelSelectorP
 }
 
 export function SettingsPage({
+  initialWorkspace,
   variant = 'page',
   onClose,
   reloadPage = () => window.location.reload()
@@ -318,7 +326,7 @@ export function SettingsPage({
 
   const currentLanguage = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'zh';
   const [activeWorkspace, setActiveWorkspace] = useState<SettingsWorkspace>(
-    isDemo ? 'preferences' : 'account'
+    initialWorkspace ?? (isDemo ? 'preferences' : 'account')
   );
 
   /* 演示态不提供账号/数据管理,也不发出那些账号/数据库请求。 */
@@ -864,6 +872,11 @@ export function SettingsPage({
           ))}
         </nav>
 
+        {activeWorkspace === 'memory' || activeWorkspace === 'skills' ? (
+          <section className="settings-tab-panel" role="tabpanel">
+            {activeWorkspace === 'memory' ? <GlobalMemoryPage /> : <AssistantSkillsPanel />}
+          </section>
+        ) : null}
         {activeWorkspace === 'preferences' ? (
           <section
             className="settings-tab-panel"

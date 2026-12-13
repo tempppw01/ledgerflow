@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isAgentMemory } from '../../features/assistant/agent/assistantSkills';
 import { ARCHIVE_ICON_URL, RESTORE_ICON_URL } from '../../shared/config/brandAssets';
 import { useGlobalMemoryStore } from '../../shared/store/useGlobalMemoryStore';
 import type { GlobalMemoryStatus, GlobalMemoryType } from '../../shared/store/globalMemory';
@@ -42,7 +43,7 @@ export function GlobalMemoryPage() {
 
   const [type, setType] = useState<GlobalMemoryType | 'all'>('all');
   const [status, setStatus] = useState<GlobalMemoryStatus | 'all'>('active');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selection, setSelectedIds] = useState<string[]>([]);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ visible: boolean; message: string; variant: ToastVariant }>({
     visible: false,
@@ -64,15 +65,7 @@ export function GlobalMemoryPage() {
     [memories, status, type]
   );
 
-  const summary = useMemo(
-    () => ({
-      user_preference: memories.filter((item) => item.type === 'user_preference').length,
-      financial_habit: memories.filter((item) => item.type === 'financial_habit').length,
-      risk_preference: memories.filter((item) => item.type === 'risk_preference').length,
-      display_preference: memories.filter((item) => item.type === 'display_preference').length
-    }),
-    [memories]
-  );
+  const selectedIds = filtered.filter((item) => selection.includes(item.id)).map((item) => item.id);
 
   const pendingDeleteItem = useMemo(
     () => memories.find((item) => item.id === pendingDeleteId) ?? null,
@@ -105,70 +98,42 @@ export function GlobalMemoryPage() {
             <p className="global-memory-eyebrow">{t('globalMemory.eyebrow')}</p>
             <h2>{t('globalMemory.title')}</h2>
           </div>
-          <div className="global-memory-summary">
-            <button
-              type="button"
-              className={`global-memory-filter-pill ${type === 'all' ? 'is-active' : ''}`}
-              onClick={() => setType('all')}
-            >
-              {t('globalMemory.filters.all')} <span>{memories.length}</span>
-            </button>
-            <button
-              type="button"
-              className={`global-memory-filter-pill ${type === 'user_preference' ? 'is-active' : ''}`}
-              onClick={() => setType('user_preference')}
-            >
-              {t('globalMemory.types.userPreference')} <span>{summary.user_preference}</span>
-            </button>
-            <button
-              type="button"
-              className={`global-memory-filter-pill ${type === 'financial_habit' ? 'is-active' : ''}`}
-              onClick={() => setType('financial_habit')}
-            >
-              {t('globalMemory.types.financialHabit')} <span>{summary.financial_habit}</span>
-            </button>
-            <button
-              type="button"
-              className={`global-memory-filter-pill ${type === 'risk_preference' ? 'is-active' : ''}`}
-              onClick={() => setType('risk_preference')}
-            >
-              {t('globalMemory.types.riskPreference')} <span>{summary.risk_preference}</span>
-            </button>
-            <button
-              type="button"
-              className={`global-memory-filter-pill ${type === 'display_preference' ? 'is-active' : ''}`}
-              onClick={() => setType('display_preference')}
-            >
-              {t('globalMemory.types.displayPreference')} <span>{summary.display_preference}</span>
-            </button>
+          <div className="global-memory-filters">
+            <label className="field">
+              <span>{t('globalMemory.filters.contentLabel')}</span>
+              <select
+                value={type}
+                onChange={(e) => {
+                  clearSelection();
+                  setType(e.target.value as GlobalMemoryType | 'all');
+                }}
+              >
+                <option value="all">
+                  {t('globalMemory.filters.all')} ({memories.length})
+                </option>
+                {Object.entries(MEMORY_TYPE_KEYS).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {t(`globalMemory.types.${label}`)} (
+                    {memories.filter((m) => m.type === key).length})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t('globalMemory.filters.rangeLabel')}</span>
+              <select
+                value={status}
+                onChange={(e) => {
+                  clearSelection();
+                  setStatus(e.target.value as GlobalMemoryStatus | 'all');
+                }}
+              >
+                <option value="active">{t('globalMemory.filters.active')}</option>
+                <option value="archived">{t('globalMemory.filters.archived')}</option>
+                <option value="all">{t('globalMemory.filters.all')}</option>
+              </select>
+            </label>
           </div>
-        </div>
-
-        <div className="global-memory-filters">
-          <label>
-            <span>{t('globalMemory.filters.contentLabel')}</span>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value as GlobalMemoryType | 'all')}
-            >
-              <option value="all">{t('globalMemory.filters.all')}</option>
-              <option value="user_preference">{t('globalMemory.types.userPreference')}</option>
-              <option value="financial_habit">{t('globalMemory.types.financialHabit')}</option>
-              <option value="risk_preference">{t('globalMemory.types.riskPreference')}</option>
-              <option value="display_preference">{t('globalMemory.types.displayPreference')}</option>
-            </select>
-          </label>
-          <label>
-            <span>{t('globalMemory.filters.rangeLabel')}</span>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as GlobalMemoryStatus | 'all')}
-            >
-              <option value="active">{t('globalMemory.filters.active')}</option>
-              <option value="archived">{t('globalMemory.filters.archived')}</option>
-              <option value="all">{t('globalMemory.filters.all')}</option>
-            </select>
-          </label>
         </div>
         {selectedIds.length > 0 ? (
           <div className="global-memory-bulkbar">
@@ -266,21 +231,23 @@ export function GlobalMemoryPage() {
                       </div>
                     </div>
                   </div>
-                  <p className="global-memory-content">
-                    {item.content || t('globalMemory.card.noContent')}
-                  </p>
+                  {item.content !== item.title && (
+                    <p className="global-memory-content">
+                      {item.content || t('globalMemory.card.noContent')}
+                    </p>
+                  )}
                   <div className="global-memory-foot">
                     <span>
-                      {t(
-                        `globalMemory.sources.${MEMORY_SOURCE_KEYS[item.source] || 'default'}`
-                      )}
+                      {t(`globalMemory.sources.${MEMORY_SOURCE_KEYS[item.source] || 'default'}`)}
                     </span>
                     <span>
-                      {t(
-                        `globalMemory.origins.${
-                          MEMORY_ORIGIN_KEYS[item.origin || 'manual'] || 'manual'
-                        }`
-                      )}
+                      {isAgentMemory(item)
+                        ? t('skills.memory.name')
+                        : t(
+                            `globalMemory.origins.${
+                              MEMORY_ORIGIN_KEYS[item.origin || 'manual'] || 'manual'
+                            }`
+                          )}
                     </span>
                     <span>{updatedAt}</span>
                   </div>
@@ -297,9 +264,7 @@ export function GlobalMemoryPage() {
                       );
                     }}
                   >
-                    {item.pinned
-                      ? t('globalMemory.actions.unpin')
-                      : t('globalMemory.actions.pin')}
+                    {item.pinned ? t('globalMemory.actions.unpin') : t('globalMemory.actions.pin')}
                   </button>
                   <button
                     type="button"

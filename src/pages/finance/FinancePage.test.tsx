@@ -50,6 +50,29 @@ describe('FinancePage', () => {
     );
     expect(sendAiChat).not.toHaveBeenCalled();
   });
+  it('keeps the feed summary if the longer preview fails', async () => {
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      if (String(url).includes('news-excerpt')) return new Response('', { status: 503 });
+      if (String(url).includes('eastmoney')) return Response.json(east);
+      return Response.json({
+        data: {
+          news: [
+            {
+              ...news,
+              link: 'https://news.10jqka.com.cn/20261213/c682824771.shtml',
+              summary: '原始摘要'
+            }
+          ]
+        }
+      });
+    });
+    render(<FinancePage />);
+    await screen.findByText('原始摘要');
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('news-excerpt'), expect.anything())
+    );
+    expect(screen.getByText('原始摘要')).toBeInTheDocument();
+  });
   it('summarizes only public excerpts and reuses the result', async () => {
     settings.apiKey = 'configured';
     vi.mocked(sendAiChat).mockResolvedValue({ content: '来自两家媒体的摘要' });

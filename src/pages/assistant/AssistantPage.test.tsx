@@ -342,13 +342,13 @@ describe('AssistantPage', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByLabelText('AI 助手输入')).toHaveAttribute('placeholder', '预览中');
+    expect(screen.getByLabelText('AI 助手输入')).toHaveAttribute('aria-placeholder', '预览中');
     expect(screen.getByLabelText('账单确认')).toBeInTheDocument();
 
     await selectAssistantMode('AI 信贷管家');
 
     expect(screen.getByLabelText('AI 信贷管家输入')).toHaveAttribute(
-      'placeholder',
+      'aria-placeholder',
       '直接说“花呗这个月还了 2000”,也可以问我账单和还款安排。'
     );
     expect(screen.queryByLabelText('账单确认')).not.toBeInTheDocument();
@@ -1183,7 +1183,7 @@ describe('AssistantPage', () => {
         pdfDataUrls: []
       })
     );
-    expect(options).toEqual({ task: 'chat', agent: true });
+    expect(options).toEqual({ task: 'chat', agent: true, userQuestion: workbench.textInput });
   });
 
   it('提交进行中时应忽略重复发送', async () => {

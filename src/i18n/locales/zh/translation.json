@@ -1583,14 +1583,25 @@
     "restoreUncategorized": "已恢复 {{count}} 笔交易，但它们原本的分类已不在启用分类里（可能在回收站，也可能已被彽底删除），所以按“未分类”恢复。想保留分类的话，请先恢复该分类，再到流水里重新选一次。",
     "dismissNotice": "关闭提示"
   },
+  "skills": {
+    "title": "助手技能",
+    "builtIn": "内置技能",
+    "memory": {
+      "name": "对话记忆",
+      "detail": "用“记住：…”保存偏好，在对话中引用。嵌入模型的自动提取独立设置。"
+    },
+    "spending": { "name": "收支复盘", "detail": "对比同期收支，找出变化最大的支出类别。" },
+    "debt": { "name": "还款规划", "detail": "按到期日核对资金缺口，比较还款顺序。" },
+    "portfolio": { "name": "组合体检", "detail": "分析持仓集中度、币种风险与配置偏差。" }
+  },
   "globalMemory": {
-    "eyebrow": "陪你用得更顺手",
+    "eyebrow": "全局记忆",
     "title": "你的偏好",
     "filters": {
       "all": "全部",
       "contentLabel": "按内容筛选",
       "rangeLabel": "显示范围",
-      "active": "启用中",
+      "active": "未归档",
       "archived": "已归档"
     },
     "types": {
@@ -1611,7 +1622,7 @@
     },
     "empty": {
       "title": "当前没有符合条件的记忆",
-      "description": "可以换个筛选条件看看。之后当你多次表达相同偏好时，助手会把它整理到这里。"
+      "description": "这里会显示对话中保存的偏好和自动提取的记忆。"
     },
     "card": {
       "unknownTime": "未知时间",

@@ -33,6 +33,7 @@ import {
   upsertCreditDraft as mergeCreditDraftList
 } from '../../debt/model/creditDrafts';
 import type { ChatToolDefinition } from '../api/openaiCompatibleClient';
+import { createAssistantSkills, isAgentMemory } from '../agent/assistantSkills';
 import type { Account } from '../../../entities/account/types';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
@@ -226,6 +227,8 @@ export interface AssistantRecognizeOptions {
   task?: 'bill' | 'chat';
   /** chat 任务是否启用账本工具(增删改)。 */
   agent?: boolean;
+  /** Current user text only, without history or generated instructions. */
+  userQuestion?: string;
 }
 
 /**
@@ -1144,7 +1147,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
             transactions: input.transactions,
             categories: input.categories,
             accounts: input.accounts,
-            globalMemories: input.globalMemories || [],
+            globalMemories: (input.globalMemories || []).filter((item) => !isAgentMemory(item)),
             signal: controller.signal
           })
             .then((semanticRecallResult) => {
@@ -1195,8 +1198,11 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
         : Promise.resolve(createEmptyBlockingSemanticRecallResult());
 
       const semanticRecallResult = await semanticRecallTask;
+      const skills = agentEnabled
+        ? createAssistantSkills(input.sceneMode ?? 'assistant', options?.userQuestion ?? '')
+        : null;
       const prompt = buildAssistantSystemPrompt({
-        basePrompt,
+        basePrompt: [basePrompt, skills?.prompt].filter(Boolean).join('\n\n'),
         timeContext: await buildTimeContext(),
         transactionContext,
         repaymentContext:
@@ -1206,7 +1212,9 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
                 .join('\n\n')
             : '',
         semanticRecallContext: semanticRecallResult.semanticContext,
-        globalMemoryContext: semanticRecallResult.globalMemoryContext
+        globalMemoryContext: [semanticRecallResult.globalMemoryContext, skills?.localMemory]
+          .filter(Boolean)
+          .join('\n')
       });
       let streamedContent = '';
       let streamedReasoning = '';
@@ -1236,8 +1244,8 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
           imageDataUrls: effectiveImageDataUrls,
           pdfDataUrls: effectivePdfDataUrls,
           signal: controller.signal,
-          tools: runtime.tools,
-          executeTool: runtime.executeTool
+          tools: [...runtime.tools, ...(skills?.tools ?? [])],
+          executeTool: (call) => skills?.execute(call) ?? runtime.executeTool(call)
         });
         // 模型可能被历史对话带偏;当前用户原文是这一轮字段的最终事实来源。
         if (currentCreditFragment) {

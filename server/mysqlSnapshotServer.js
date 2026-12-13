@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { fetchNewsExcerpt } from './newsExcerpt.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
@@ -2234,6 +2235,12 @@ export async function handleRequest(req, res) {
         data: payload,
         meta: { secId, start: dates.start, end: dates.end, range: dates.range }
       });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/market/news-excerpt') {
+      const excerpt = await fetchNewsExcerpt(url.searchParams.get('id') || '').catch(() => '');
+      jsonResponse(res, 200, { ok: true, data: { excerpt } });
       return;
     }
 

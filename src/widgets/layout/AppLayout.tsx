@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Archive,
+  Blocks,
   BadgeDollarSign,
   CalendarDays,
   ChartNoAxesCombined,
@@ -125,6 +126,7 @@ export function AppLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [settingsOverlayOpen, setSettingsOverlayOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'memory' | 'skills' | undefined>();
   const settingsOverlayDialogRef = useRef<HTMLElement | null>(null);
   const mobileNavDrawerRef = useRef<HTMLElement | null>(null);
   // 设置浮层与移动端导航抽屉都是 aria-modal:焦点收进来、关闭后还给触发按钮。
@@ -207,8 +209,7 @@ export function AppLayout() {
         title: tFallback('nav.aiTools', 'AI 工具'),
         items: [
           { to: '/assistant', label: assistantWorkspaceTitle, icon: MessageSquareText },
-          { to: '/smart-budget', label: tFallback('nav.smartBudget', '智能预算'), icon: HandCoins },
-          { to: '/global-memory', label: tFallback('nav.globalMemory', '全局记忆'), icon: Archive }
+          { to: '/smart-budget', label: tFallback('nav.smartBudget', '智能预算'), icon: HandCoins }
         ]
       },
       {
@@ -620,7 +621,8 @@ export function AppLayout() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [settingsOverlayOpen]);
 
-  const openSettingsOverlay = () => {
+  const openSettingsOverlay = (tab?: 'memory' | 'skills') => {
+    setSettingsTab(tab);
     setMobileNavOpen(false);
     setAccountMenuOpen(false);
     setSettingsOverlayOpen(true);
@@ -862,13 +864,34 @@ export function AppLayout() {
                     </div>
                   </div>
                   <div className="topbar-account-menu-divider" />
+                  {(
+                    [
+                      ['memory', Archive, tFallback('nav.globalMemory', '全局记忆')],
+                      ['skills', Blocks, tFallback('skills.title', '助手技能')]
+                    ] as const
+                  ).map(([key, Icon, label]) => (
+                    <button
+                      type="button"
+                      className="topbar-account-menu-item"
+                      role="menuitem"
+                      key={key}
+                      onClick={() => openSettingsOverlay(key)}
+                    >
+                      <span className="topbar-account-menu-symbol" aria-hidden="true">
+                        <Icon size={18} />
+                      </span>
+                      <span className="topbar-account-menu-item-copy">
+                        <strong>{label}</strong>
+                      </span>
+                    </button>
+                  ))}
                   {!isDemo ? (
                     <>
                       <button
                         type="button"
                         className="topbar-account-menu-item"
                         role="menuitem"
-                        onClick={openSettingsOverlay}
+                        onClick={() => openSettingsOverlay()}
                       >
                         <span className="topbar-account-menu-item-icon" aria-hidden="true">
                           <img src={SETTINGS_ICON_URL} alt="" />
@@ -960,7 +983,11 @@ export function AppLayout() {
             onClick={(event) => event.stopPropagation()}
           >
             <Suspense fallback={null}>
-              <SettingsPage variant="overlay" onClose={closeSettingsOverlay} />
+              <SettingsPage
+                variant="overlay"
+                initialWorkspace={settingsTab}
+                onClose={closeSettingsOverlay}
+              />
             </Suspense>
           </section>
         </div>

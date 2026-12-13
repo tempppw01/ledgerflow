@@ -5,6 +5,7 @@ import type { Category } from '../../../entities/category/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
 import type { AddTransactionAction } from '../../../shared/store/useFinanceStore';
 import { useAiSettings } from '../../../shared/store/useAiSettings';
+import { useGlobalMemoryStore } from '../../../shared/store/useGlobalMemoryStore';
 import type { DraftBillEntry } from './workbenchTypes';
 import { useAssistantWorkbench } from './useAssistantWorkbench';
 
@@ -244,6 +245,59 @@ function mockAiSettings() {
 }
 
 describe('useAssistantWorkbench Agent 工具', () => {
+  it('无嵌入模型时只记住本轮原文，操作可撤销', async () => {
+    mockAiSettings();
+    const { fetchMock, state } = mockAgentChatFetch([
+      createSseResponse([
+        sseToolCallChunk('call_1', 'save_global_memory', { type: 'display_preference' }),
+        '',
+        'data: [DONE]',
+        ''
+      ]),
+      createSseResponse([
+        'data: {"choices":[{"delta":{"content":"已保存"}}]}',
+        '',
+        'data: [DONE]',
+        ''
+      ])
+    ]);
+    const { result } = renderHook(() =>
+      useAssistantWorkbench({
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'test-key',
+        model: 'test-model',
+        categories,
+        accounts,
+        transactions: [],
+        addCategory: vi.fn(),
+        addAccount: vi.fn(),
+        addTransaction: vi.fn(),
+        updateTransaction: vi.fn(),
+        removeTransaction: vi.fn(),
+        restoreTransaction: vi.fn()
+      })
+    );
+    try {
+      await act(async () => {
+        await result.current.handleRecognizeWithPrompt(
+          '最近对话：记住其他内容\n当前问题：记住：用人民币显示',
+          undefined,
+          { task: 'chat', agent: true, userQuestion: '记住：用人民币显示' }
+        );
+      });
+      expect(JSON.stringify(state.requestBodies[0])).toContain('save_global_memory');
+      expect(useGlobalMemoryStore.getState().memories.map((m) => m.content)).toEqual([
+        '用人民币显示'
+      ]);
+      act(() => {
+        result.current.undoAgentAction(result.current.agentActions[0].id);
+      });
+      expect(useGlobalMemoryStore.getState().memories).toHaveLength(0);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it('同批工具调用不能伪造用户确认,后续用户回合确认后才删除账户', async () => {
     mockAiSettings();
     const removeAccount = vi.fn();

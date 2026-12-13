@@ -34,6 +34,7 @@ import { useAiSettings } from '../../shared/store/useAiSettings';
 import { useGlobalMemoryStore } from '../../shared/store/useGlobalMemoryStore';
 import { sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import { extractGlobalMemoriesFromConversation } from '../../features/assistant/memory/extractGlobalMemories';
+import { automaticMemoryHistory } from '../../features/assistant/agent/assistantSkills';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { useSmartBudgetStore } from '../../shared/store/useSmartBudgetStore';
 import { findDuplicateSubscription } from '../../features/subscriptions/model/subscriptionDuplicate';
@@ -1480,6 +1481,10 @@ export function AssistantPage() {
   }, [accounts, previousMonthKey, thisMonthKey, todayKey, transactions, tf]);
 
   const shouldShowIntroIllustration = !chatHistory.some((item) => item.role === 'user');
+  const composerHint = inputPlaceholder(wb.status, wb.hasApiKey, mode, t).replace(
+    /\s*\n\s*/g,
+    ' · '
+  );
   const regularComposerExpanded =
     composerFocused ||
     Boolean(wb.textInput.trim()) ||
@@ -1546,7 +1551,7 @@ export function AssistantPage() {
     if (!baseUrl || !apiKey || !model) return;
     if (!enableEmbeddingModel || !embeddingModel.trim()) return;
 
-    const recentConversation = chatHistory
+    const recentConversation = automaticMemoryHistory(chatHistory)
       .filter((item) => item.role === 'user' || item.role === 'assistant')
       .slice(-6)
       .map((item) => ({ role: item.role, text: item.text.trim() }))
@@ -1923,7 +1928,11 @@ export function AssistantPage() {
           imageDataUrls: imagePayload,
           pdfDataUrls: pdfPayload
         },
-        { task: recognizeTask, agent: agentEnabled }
+        {
+          task: recognizeTask,
+          agent: agentEnabled,
+          ...(agentEnabled && { userQuestion: requestQuestion })
+        }
       )
     ).finally(() => {
       submitInFlightRef.current = false;
@@ -3976,12 +3985,17 @@ export function AssistantPage() {
                         : tf('assistant.composer.ariaDefault', 'AI 助手输入')
                     }
                     rows={1}
-                    placeholder={inputPlaceholder(wb.status, wb.hasApiKey, mode, t)}
+                    aria-placeholder={composerHint}
                     value={wb.textInput}
                     onChange={(e) => wb.setTextInput(e.target.value)}
                     onPaste={(e) => void wb.handlePasteImage(e)}
                     onKeyDown={onInputKeyDown}
                   />
+                  {!wb.textInput && (
+                    <span className="chat-composer-hint" aria-hidden="true">
+                      {composerHint}
+                    </span>
+                  )}
 
                   <div className="chat-input-toolbar">
                     <div className="chat-input-toolbar-left">

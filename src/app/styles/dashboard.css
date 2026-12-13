@@ -267,27 +267,15 @@
 }
 .dashboard-asset-liability-chart-wrap {
   display: grid;
-  grid-template-rows: auto minmax(240px, 1fr) auto auto;
+  grid-template-rows: auto minmax(260px, 1fr);
   padding: var(--space-4);
 }
 .dashboard-asset-liability-summary { display: flex; flex-wrap: wrap; gap: 14px 28px; margin-bottom: 12px; color: var(--color-text-secondary); font-size: var(--font-xs); }
 .dashboard-asset-liability-summary span { display: inline-flex; align-items: center; gap: 6px; }
 .dashboard-asset-liability-summary strong { color: var(--color-text); font-family: var(--font-number); font-size: var(--font-md); font-variant-numeric: tabular-nums; }
-.dashboard-asset-liability-summary i,.dashboard-asset-liability-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); }
-.dashboard-asset-liability-summary i.is-asset,.dashboard-asset-liability-legend i.is-asset { background: var(--color-primary); }
-.dashboard-asset-liability-summary i.is-liability,.dashboard-asset-liability-legend i.is-liability { background: var(--color-danger); }
-.dashboard-asset-liability-chart { display: block; width: 100%; height: 100%; min-height: 240px; overflow: visible; }
-.dashboard-asset-liability-grid-line { stroke: var(--color-divider); stroke-width: 1; stroke-dasharray: 3 5; }
-.dashboard-asset-liability-axis-label { fill: var(--color-text-tertiary); font-family: var(--font-number); font-size: 10px; }
-.dashboard-asset-liability-area { fill: color-mix(in srgb, var(--color-primary) 11%, transparent); }
-.dashboard-asset-liability-asset-line,.dashboard-asset-liability-liability-line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.dashboard-asset-liability-asset-line { stroke: var(--color-primary); }
-.dashboard-asset-liability-liability-line { stroke: var(--color-danger); stroke-dasharray: 7 5; }
-.dashboard-asset-liability-event-dot { fill: var(--color-primary); stroke: var(--color-bg-elevated); stroke-width: 2; }
-.dashboard-asset-liability-axis { display: flex; justify-content: space-between; padding: 0 2px 0 48px; color: var(--color-text-tertiary); font-family: var(--font-number); font-size: 10px; }
-.dashboard-asset-liability-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; color: var(--color-text-secondary); font-size: var(--font-xs); }
-.dashboard-asset-liability-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.dashboard-asset-liability-legend small { color: var(--color-text-tertiary); }
+.dashboard-asset-liability-summary i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); }
+.dashboard-asset-liability-summary i.is-liability { background: var(--color-danger); }
+.dashboard-asset-liability-chart { width: 100%; height: 100%; min-width: 0; min-height: 260px; contain: size; }
 .dashboard-asset-liability-calendar { padding: var(--space-4); }
 .dashboard-calendar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 .dashboard-calendar-head strong { color: var(--color-text); font-size: var(--font-md); }

@@ -215,7 +215,7 @@ function mergeMemoryItem(current: GlobalMemoryItem, payload: Partial<GlobalMemor
 
 interface GlobalMemoryState {
   memories: GlobalMemoryItem[];
-  addMemory: (payload: GlobalMemoryDraft) => { ok: boolean; id?: string; reason?: string };
+  addMemory: (payload: GlobalMemoryDraft, options?: { skipDuplicates: boolean }) => { ok: boolean; id?: string; reason?: string };
   updateMemory: (payload: GlobalMemoryUpdatePayload) => { ok: boolean; reason?: string };
   replaceAllData: (items: GlobalMemoryItem[]) => void;
   removeMemory: (id: string) => void;
@@ -234,13 +234,16 @@ export const useGlobalMemoryStore = create<GlobalMemoryState>()(
   persist(
     (set, get) => ({
       memories: [],
-      addMemory: (payload) => {
+      addMemory: (payload, options) => {
         const normalized = normalizeGlobalMemoryDraft(payload);
         if (!normalized.title || !normalized.content) {
           return { ok: false, reason: '记忆标题和内容不能为空。' };
         }
 
         const candidate = { ...normalized, id: createGlobalMemoryId() };
+        if (options?.skipDuplicates && get().memories.some((item) => isLikelyDuplicateMemory(item, candidate))) {
+          return { ok: false, reason: '已有相似记忆，请在全局记忆中查看，未重复写入。' };
+        }
         let targetId = candidate.id;
         set((state) => {
           const duplicate = state.memories.find((item) => isLikelyDuplicateMemory(item, candidate));

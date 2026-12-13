@@ -200,6 +200,34 @@ export function FinancePage() {
     () => news.find((item) => item.id === activeNewsId) || news[0] || null,
     [activeNewsId, news]
   );
+  const [preview, setPreview] = useState<{ link: string; text: string }>();
+  useEffect(() => {
+    if (!activeNews || activeNews.summary.length >= 180) return;
+    const { link } = activeNews;
+    const id =
+      link.match(/^https?:\/\/finance\.eastmoney\.com\/a\/(\d{18})\.html$/)?.[1] ??
+      link.match(/^https?:\/\/news\.10jqka\.com\.cn\/(\d{8}\/c\d{8,12})\.shtml$/)?.[1];
+    if (!id) return;
+    const controller = new AbortController();
+    void fetch(`/api/market/news-excerpt?id=${encodeURIComponent(id)}`, {
+      signal: controller.signal
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => {
+        const text = body?.data?.excerpt;
+        if (
+          !controller.signal.aborted &&
+          typeof text === 'string' &&
+          text.length > activeNews.summary.length
+        ) {
+          setPreview({ link, text });
+        }
+      })
+      .catch(() => {
+        /* The original feed remains available. */
+      });
+    return () => controller.abort();
+  }, [activeNews]);
 
   return (
     <div className="page-stack finance-page vi-page">
@@ -276,7 +304,11 @@ export function FinancePage() {
                   {t('finance.ui.todayFocus', { source: activeNews.source })}
                 </span>
                 <h3>{activeNews.title}</h3>
-                <p>{activeNews.summary || t('finance.ui.noSummary')}</p>
+                <p>
+                  {preview?.link === activeNews.link
+                    ? preview.text
+                    : activeNews.summary || t('finance.ui.noSummary')}
+                </p>
                 <div className="finance-news-lead-meta">
                   <small>{formatPublishedAt(activeNews.publishedAt, i18n.language)}</small>
                   <a href={activeNews.link} target="_blank" rel="noreferrer">
