@@ -281,7 +281,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <header className="auth-card-head">
           <img src={APP_LOGO_URL} alt="" className="auth-logo" />
           <div>
-            <p className="auth-kicker">{tf('auth.kicker', 'LEDGERFLOW ACCOUNT')}</p>
             <h1 id="auth-title">{title}</h1>
             <p>{description}</p>
           </div>
@@ -305,6 +304,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             <label className="field">
               <span>{tf('auth.email', '邮箱')}</span>
               <input
+                type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 autoComplete="email"
@@ -335,7 +335,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                       setPassword('');
                     }}
                   >
-                    {tf('auth.forgotButton', '忘记密码?')}
+                    {tf('auth.forgotButton', '忘记密码？')}
                   </button>
                 ) : null}
               </div>
@@ -349,7 +349,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 minLength={10}
                 maxLength={200}
                 required
-                placeholder={tf('auth.passwordPlaceholder', '至少 10 个字符')}
+                placeholder={
+                  mode === 'login'
+                    ? tf('auth.loginPasswordPlaceholder', '请输入密码')
+                    : tf('auth.passwordPlaceholder', '至少 10 个字符')
+                }
                 showLabel={tf('auth.showPassword', '显示密码')}
                 hideLabel={tf('auth.hidePassword', '隐藏密码')}
               />
@@ -391,7 +395,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </p>
           ) : null}
 
-          <button type="submit" className="primary auth-submit" disabled={submitting}>
+          <button
+            type="submit"
+            className="primary auth-submit"
+            disabled={submitting}
+            aria-busy={submitting}
+          >
             {submitting ? tf('auth.submitting', '请稍候...') : submitLabel}
           </button>
         </form>
@@ -437,20 +446,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
         )}
 
         {mode === 'login' || mode === 'register' ? (
-          <>
-            <button type="button" className="auth-mode-button" onClick={enterDemo}>
-              {tf('auth.enterDemo', '先不登录,进入演示模式')}
+          <div className="auth-demo">
+            <button type="button" disabled={submitting} onClick={enterDemo}>
+              {tf('auth.enterDemo', '进入演示模式')}
             </button>
             <p className="auth-registration-note">
               {tf('auth.enterDemoHint', '演示模式不写入数据库,数据只留在当前页面。')}
             </p>
-          </>
-        ) : null}
-
-        {error && (mode === 'login' || mode === 'register') ? (
-          <button type="button" className="auth-retry-button" onClick={() => void loadStatus()}>
-            {tf('auth.retry', '重新检查账号服务')}
-          </button>
+          </div>
         ) : null}
 
         {error && (mode === 'login' || mode === 'register') ? (

@@ -103,10 +103,25 @@ describe('TransactionEditPage 的保存接线', () => {
     const form = amountInput.closest('form');
     fireEvent.submit(form as HTMLFormElement);
 
-    // 给一点时间让可能的异步保存发生
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(amountInput).toHaveFocus();
+    expect(amountInput).toHaveAttribute('aria-invalid', 'true');
+    expect(amountInput).toHaveAccessibleDescription(screen.getByRole('alert').textContent || '');
     expect(storeSpies.addTransaction).not.toHaveBeenCalled();
     expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('清空分类学习记录前需要确认，Esc 只关闭弹窗', () => {
+    renderNew();
+    const open = screen.getByRole('button', { name: '清空历史学习记录' });
+    fireEvent.click(open);
+    expect(screen.getByRole('dialog')).toBeVisible();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(storeSpies.clearCategoryLearning).not.toHaveBeenCalled();
+    fireEvent.click(open);
+    fireEvent.click(screen.getByRole('button', { name: '清空记录' }));
+    expect(storeSpies.clearCategoryLearning).toHaveBeenCalledTimes(1);
   });
 
   it('金额为 0 → 不保存', async () => {

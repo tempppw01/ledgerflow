@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ExchangeRateTable } from './ExchangeRateTable';
 import type { ExchangeRate } from '../model/types';
@@ -13,6 +13,23 @@ const baseProps = {
 };
 
 describe('ExchangeRateTable', () => {
+  it('opens a cached rate snapshot and restores focus on Escape', () => {
+    render(
+      <ExchangeRateTable
+        {...baseProps}
+        fromCache
+        rates={[{ code: 'USD', name: '美元', rate: 0.14 }]}
+      />
+    );
+    const open = screen.getByRole('button', { name: '汇率浮窗' });
+    fireEvent.click(open);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('0.140000')).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('缓存');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(open).toHaveFocus();
+  });
   it('应为涨跌和持平展示对应图标', () => {
     const rates: ExchangeRate[] = [
       { code: 'USD', name: '美元', rate: 0.1399, trend: 'up' },

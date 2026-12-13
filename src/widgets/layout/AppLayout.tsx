@@ -1,5 +1,33 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Archive,
+  BadgeDollarSign,
+  CalendarDays,
+  ChartNoAxesCombined,
+  ChevronDown,
+  CircleHelp,
+  CreditCard,
+  DatabaseBackup,
+  HandCoins,
+  Info,
+  LayoutDashboard,
+  Menu,
+  MessageSquareText,
+  Newspaper,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  ReceiptText,
+  TrendingUp,
+  Trash,
+  Trash2,
+  WalletCards,
+  X,
+  ArrowLeftRight,
+  History,
+  type LucideIcon
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useTFallback } from '../../shared/lib/useTFallback';
 import {
@@ -24,29 +52,9 @@ const SettingsPage = lazy(() =>
 );
 import { APP_LOGO_URL } from '../../shared/config/app';
 import {
-  ARCHIVE_ICON_URL,
-  BADGE_DOLLAR_SIGN_ICON_URL,
-  BRAIN_ICON_URL,
-  CALENDAR_ICON_URL,
-  CARD_SD_ICON_URL,
-  CHAT_ICON_URL,
   CHEVRON_DOWN_ICON_URL,
-  CHEVRONS_LEFT_RIGHT_ICON_URL,
-  CHEVRONS_RIGHT_LEFT_ICON_URL,
-  CREDIT_CARDS_ICON_URL,
-  DASHBOARD_ICON_URL,
-  DATA_INPUT_ILLUSTRATION_URL,
-  DATABASE_ICON_URL,
   DEFAULT_ANIME_AVATAR_URL,
-  GLOBE_ICON_URL,
-  INFO_ICON_URL,
-  INVESTMENTS_ICON_URL,
-  QUESTION_ICON_URL,
-  SCALE_ICON_URL,
-  SETTINGS_ICON_URL,
-  TRASH_2_ICON_URL,
-  TRASH_ICON_URL,
-  WALLET_CARDS_ICON_URL
+  SETTINGS_ICON_URL
 } from '../../shared/config/brandAssets';
 import { formatCurrency } from '../../shared/lib/format';
 import {
@@ -54,25 +62,11 @@ import {
   summarizeTransactions
 } from '../../shared/lib/transactionMetrics';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
-import { NavIcon } from './NavIcon';
 import { ScrollProgressBar } from './ScrollProgressBar';
+import { NavIcon } from './NavIcon';
 
-type NavItem = {
-  label: string;
-  icon: string;
-  iconSrc?: string;
-  to?: string;
-  end?: boolean;
-  disabled?: boolean;
-};
-
-type QuickEntry = {
-  label: string;
-  icon: string;
-  iconSrc?: string;
-  to: string;
-  end?: boolean;
-};
+type NavItem = { label: string; to: string; icon: LucideIcon; end?: boolean };
+const SIDEBAR_KEY = 'ledgerflow-sidebar-v1';
 
 const SIDEBAR_COLLAPSED_WIDTH = 76;
 const SIDEBAR_MIN_WIDTH = 220;
@@ -81,28 +75,30 @@ const SIDEBAR_MAX_WIDTH = 420;
 const SIDEBAR_KEYBOARD_STEP = 16;
 const SIDEBAR_KEYBOARD_COARSE_STEP = 48;
 
+function readSidebar() {
+  try {
+    const settings = JSON.parse(localStorage.getItem(SIDEBAR_KEY) || '{}');
+    if (Number.isFinite(settings.width)) {
+      return {
+        collapsed: settings.collapsed === true,
+        width: Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, settings.width))
+      };
+    }
+  } catch {
+    // Storage is optional in private browsing.
+  }
+  return { collapsed: false, width: 232 };
+}
+
 function truncateMobileInsightText(value: string, maxLength: number) {
   if (value.length <= maxLength) return value;
   return `${value.slice(0, Math.max(0, maxLength - 1)).trim()}…`;
 }
 
-function renderNavIcon(item: { icon: string; iconSrc?: string }, className: string) {
-  if (item.iconSrc) {
-    return (
-      <span className={`${className} nav-icon-frame`} aria-hidden="true">
-        {/* 图标文件在 CDN 上,失败时退回这一项自带的字形 —— 不能只留一个空框 */}
-        <NavIcon src={item.iconSrc} fallback={item.icon} />
-      </span>
-    );
-  }
-
-  return <span className={className}>{item.icon}</span>;
-}
-
 export function AppLayout() {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
-  const { isDemo, exitDemo } = useDemoMode();
+  const { isDemo, exitDemo, setNoticeHost } = useDemoMode();
   const tFallback = useCallback(
     (key: string, fallback: string) => {
       const translated = t(key);
@@ -113,8 +109,19 @@ export function AppLayout() {
   const tf = useTFallback();
   const navigate = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(260);
+  const [initialSidebar] = useState(readSidebar);
+  const [collapsed, setCollapsed] = useState(initialSidebar.collapsed);
+  const [sidebarWidth, setSidebarWidth] = useState(initialSidebar.width);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(SIDEBAR_KEY, JSON.stringify({ collapsed, width: sidebarWidth }));
+      } catch {
+        // The current session still retains the chosen layout.
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [collapsed, sidebarWidth]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [settingsOverlayOpen, setSettingsOverlayOpen] = useState(false);
@@ -135,69 +142,43 @@ export function AppLayout() {
     () => getAssistantModeLabel(assistantWorkspaceMode, t),
     [assistantWorkspaceMode, t]
   );
-  const recycleBinItemCount = useFinanceStore(
-    (state) =>
-      state.trashedTransactions.length +
-      state.trashedCategories.length +
-      state.trashedAccounts.length +
-      state.trashedSubscriptions.length
-  );
-  const recycleBinIconUrl = recycleBinItemCount > 0 ? TRASH_2_ICON_URL : TRASH_ICON_URL;
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const accountMenuListRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
+  const hasTrash = useFinanceStore((state) =>
+    Boolean(
+      state.trashedTransactions.length ||
+      state.trashedCategories.length ||
+      state.trashedAccounts.length ||
+      state.trashedSubscriptions.length
+    )
+  );
 
-  const navSections: Array<{ title: string; items: NavItem[] }> = useMemo(() => {
+  const navSections = useMemo(() => {
     const sections: Array<{ title: string; items: NavItem[] }> = [
-      {
-        /*
-         * 组名不能和组内第一项同名:助手项的名字是**动态**的(getAssistantModeLabel),
-         * 默认模式下正好也叫「AI 助手」—— 实测渲染出来就是"AI 助手"标题下面再来一个"AI 助手"。
-         * 这组三项(助手 / 智能预算 / 全局记忆)的共同点是"AI 工具",组名用类别,项名留给具体的助手。
-         */
-        title: tFallback('nav.aiTools', 'AI 工具'),
-        items: [
-          {
-            to: '/assistant',
-            label: getAssistantModeLabel(assistantWorkspaceMode, t),
-            icon: '🤖',
-            iconSrc: CHAT_ICON_URL
-          },
-          {
-            to: '/smart-budget',
-            label: tFallback('nav.smartBudget', '智能预算'),
-            icon: '🧠',
-            iconSrc: BRAIN_ICON_URL
-          },
-          {
-            to: '/global-memory',
-            label: tFallback('nav.globalMemory', '全局记忆'),
-            icon: '🗃️',
-            iconSrc: ARCHIVE_ICON_URL
-          }
-        ]
-      },
       {
         title: tFallback('nav.incomeExpense', '收支管理'),
         items: [
           {
-            to: '/transactions',
-            label: tFallback('nav.transactions', '交易流水'),
-            icon: '📋',
-            iconSrc: DATA_INPUT_ILLUSTRATION_URL
+            to: '/',
+            label: tFallback('nav.dashboard', '财务概览'),
+            icon: LayoutDashboard,
+            end: true
           },
           {
-            to: '/',
-            label: tFallback('nav.dashboard', '数据概览'),
-            icon: '📊',
-            iconSrc: DASHBOARD_ICON_URL,
-            end: true
+            to: '/transactions',
+            label: tFallback('nav.transactions', '交易流水'),
+            icon: ReceiptText
+          },
+          {
+            to: '/categories-accounts',
+            label: tFallback('nav.categoriesAccounts', '账户与分类'),
+            icon: WalletCards
           },
           {
             to: '/financial-analysis',
             label: tFallback('nav.financialAnalysis', '财务分析'),
-            icon: '🧠',
-            iconSrc: SCALE_ICON_URL
+            icon: ChartNoAxesCombined
           }
         ]
       },
@@ -205,228 +186,66 @@ export function AppLayout() {
         title: tFallback('nav.assetsDebt', '资产负债'),
         items: [
           {
-            to: '/categories-accounts',
-            label: tFallback('nav.categoriesAccounts', '账户与分类'),
-            icon: '🗂️',
-            iconSrc: WALLET_CARDS_ICON_URL
-          },
-          {
             to: '/balance-changes',
-            label: tFallback('nav.balanceChanges', '余额明细'),
-            icon: '📚',
-            iconSrc: CARD_SD_ICON_URL
+            label: tFallback('nav.balanceChanges', '余额变动'),
+            icon: History
           },
-          {
-            to: '/investments',
-            label: tFallback('nav.investments', '投资理财'),
-            icon: '📈',
-            iconSrc: INVESTMENTS_ICON_URL
-          },
+          { to: '/investments', label: tFallback('nav.investments', '投资理财'), icon: TrendingUp },
           {
             to: '/subscriptions',
             label: tFallback('nav.subscriptions', '订阅管理'),
-            icon: '🧾',
-            iconSrc: CALENDAR_ICON_URL
+            icon: CalendarDays
           },
           {
             to: '/repayment-management',
             label: tFallback('nav.repayment', '还款管理'),
-            icon: '💳',
-            iconSrc: CREDIT_CARDS_ICON_URL
+            icon: CreditCard
           }
+        ]
+      },
+      {
+        title: tFallback('nav.aiTools', 'AI 工具'),
+        items: [
+          { to: '/assistant', label: assistantWorkspaceTitle, icon: MessageSquareText },
+          { to: '/smart-budget', label: tFallback('nav.smartBudget', '智能预算'), icon: HandCoins },
+          { to: '/global-memory', label: tFallback('nav.globalMemory', '全局记忆'), icon: Archive }
         ]
       },
       {
         title: tFallback('nav.toolsInfo', '工具资讯'),
         items: [
+          { to: '/exchange', label: tFallback('nav.exchange', '汇率工具'), icon: ArrowLeftRight },
           {
-            to: '/help',
-            label: tFallback('nav.help', '帮助'),
-            icon: '❓',
-            iconSrc: QUESTION_ICON_URL
+            to: '/salary-tools',
+            label: tFallback('nav.salaryTools', '工资工具'),
+            icon: BadgeDollarSign
           },
+          { to: '/finance', label: tFallback('nav.finance', '市场资讯'), icon: Newspaper },
           {
             to: '/database-settings',
             label: tFallback('nav.dbSettings', '备份设置'),
-            icon: '🗄️',
-            iconSrc: DATABASE_ICON_URL
+            icon: DatabaseBackup
           },
           {
             to: '/recycle-bin',
             label: tFallback('nav.recycleBin', '回收站'),
-            icon: '🗑️',
-            iconSrc: recycleBinIconUrl
+            icon: hasTrash ? Trash2 : Trash
           },
-          {
-            to: '/exchange',
-            label: tFallback('nav.exchange', '汇率工具'),
-            icon: '💱',
-            iconSrc: GLOBE_ICON_URL
-          },
-          {
-            to: '/salary-tools',
-            label: tFallback('nav.salaryTools', '工资工具'),
-            icon: '💼',
-            iconSrc: BADGE_DOLLAR_SIGN_ICON_URL
-          },
-          {
-            to: '/finance',
-            label: tFallback('nav.finance', '市场资讯'),
-            icon: '📰',
-            iconSrc: GLOBE_ICON_URL
-          },
-          {
-            to: '/about',
-            label: tFallback('nav.about', '关于'),
-            icon: 'ℹ️',
-            iconSrc: INFO_ICON_URL
-          }
-        ]
+          { to: '/help', label: tFallback('nav.help', '帮助'), icon: CircleHelp },
+          { to: '/about', label: tFallback('nav.about', '关于'), icon: Info }
+        ].filter((item) => !isDemo || item.to !== '/database-settings')
       }
     ];
+    return sections;
+  }, [assistantWorkspaceTitle, hasTrash, isDemo, tFallback]);
 
-    /*
-     * 演示模式没有数据库,「备份设置」那一页在演示态只是一句说明,侧栏里留着它
-     * 只会让人点进去发现是空的。入口藏掉,说明交给常驻角标和那个页面本身。
-     */
-    return isDemo
-      ? sections.map((section) => ({
-          ...section,
-          items: section.items.filter((item) => item.to !== '/database-settings')
-        }))
-      : sections;
-  }, [assistantWorkspaceMode, isDemo, recycleBinIconUrl, t, tFallback]);
-
-  const mobileQuickGroups: Array<{ title: string; items: QuickEntry[] }> = useMemo(() => {
-    const groups: Array<{ title: string; items: QuickEntry[] }> = [
-      {
-        title: tFallback('nav.commonFeatures', '常用功能'),
-        items: [
-          {
-            label: getAssistantModeLabel(assistantWorkspaceMode, t),
-            icon: '🤖',
-            iconSrc: CHAT_ICON_URL,
-            to: '/assistant'
-          },
-          {
-            label: tFallback('nav.financialAnalysis', '财务分析'),
-            icon: '🧠',
-            iconSrc: SCALE_ICON_URL,
-            to: '/financial-analysis'
-          },
-          {
-            label: tFallback('nav.subscriptions', '订阅管理'),
-            icon: '🧾',
-            iconSrc: CALENDAR_ICON_URL,
-            to: '/subscriptions'
-          },
-          {
-            label: tFallback('nav.transactions', '交易流水'),
-            icon: '📋',
-            iconSrc: DATA_INPUT_ILLUSTRATION_URL,
-            to: '/transactions'
-          },
-          {
-            label: tFallback('nav.dashboard', '数据概览'),
-            icon: '📊',
-            iconSrc: DASHBOARD_ICON_URL,
-            to: '/',
-            end: true
-          },
-          {
-            label: tFallback('nav.categoriesAccounts', '账户与分类'),
-            icon: '🗂️',
-            iconSrc: WALLET_CARDS_ICON_URL,
-            to: '/categories-accounts'
-          },
-          {
-            label: tFallback('nav.balanceChanges', '余额明细'),
-            icon: '📚',
-            iconSrc: CARD_SD_ICON_URL,
-            to: '/balance-changes'
-          },
-          {
-            label: tFallback('nav.investments', '投资理财'),
-            icon: '📈',
-            iconSrc: INVESTMENTS_ICON_URL,
-            to: '/investments'
-          },
-          {
-            label: tFallback('nav.smartBudget', '智能预算'),
-            icon: '🧠',
-            iconSrc: BRAIN_ICON_URL,
-            to: '/smart-budget'
-          },
-          {
-            label: tFallback('nav.globalMemory', '全局记忆'),
-            icon: '🗃️',
-            iconSrc: ARCHIVE_ICON_URL,
-            to: '/global-memory'
-          },
-          {
-            label: tFallback('nav.repayment', '还款管理'),
-            icon: '💳',
-            iconSrc: CREDIT_CARDS_ICON_URL,
-            to: '/repayment-management'
-          },
-          {
-            label: tFallback('nav.salaryTools', '工资工具'),
-            icon: '💼',
-            iconSrc: BADGE_DOLLAR_SIGN_ICON_URL,
-            to: '/salary-tools'
-          },
-          {
-            label: tFallback('nav.finance', '市场资讯'),
-            icon: '📰',
-            iconSrc: GLOBE_ICON_URL,
-            to: '/finance'
-          },
-          {
-            label: tFallback('nav.exchange', '汇率工具'),
-            icon: '💱',
-            iconSrc: GLOBE_ICON_URL,
-            to: '/exchange'
-          }
-        ]
-      },
-      {
-        title: tFallback('nav.systemFeatures', '系统功能'),
-        items: [
-          {
-            label: tFallback('nav.help', '帮助'),
-            icon: '❓',
-            iconSrc: QUESTION_ICON_URL,
-            to: '/help'
-          },
-          {
-            label: tFallback('nav.dbSettings', '备份设置'),
-            icon: '🗄️',
-            iconSrc: DATABASE_ICON_URL,
-            to: '/database-settings'
-          },
-          {
-            label: tFallback('nav.recycleBin', '回收站'),
-            icon: '🗑️',
-            iconSrc: recycleBinIconUrl,
-            to: '/recycle-bin'
-          },
-          {
-            label: tFallback('nav.about', '关于'),
-            icon: 'ℹ️',
-            iconSrc: INFO_ICON_URL,
-            to: '/about'
-          }
-        ]
-      }
-    ];
-
-    return isDemo
-      ? groups.map((group) => ({
-          ...group,
-          items: group.items.filter((item) => item.to !== '/database-settings')
-        }))
-      : groups;
-  }, [assistantWorkspaceMode, isDemo, recycleBinIconUrl, t, tFallback]);
+  function renderNavIcon(item: NavItem, className: string) {
+    return (
+      <span className={className} aria-hidden="true">
+        <item.icon size={18} strokeWidth={1.8} />
+      </span>
+    );
+  }
 
   const isAssistantWorkspace = location.pathname.startsWith('/assistant');
 
@@ -456,20 +275,20 @@ export function AppLayout() {
   const isInvestmentsRoute = location.pathname.startsWith('/investments');
 
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(navSections.map((section) => [section.title, true]))
+    Object.fromEntries(navSections.map((section, index) => [section.title, index < 2]))
   );
 
   useEffect(() => {
     setExpandedSections((prev) => {
-      const next = Object.fromEntries(navSections.map((section) => [section.title, true]));
-      for (const section of navSections) {
-        if (prev[section.title] !== undefined) {
-          next[section.title] = prev[section.title];
-        }
-      }
-      return next;
+      return Object.fromEntries(
+        navSections.map((section, index) => [
+          section.title,
+          section.items.some((item) => item.to === location.pathname) ||
+            (prev[section.title] ?? index < 2)
+        ])
+      );
     });
-  }, [navSections]);
+  }, [navSections, location.pathname]);
 
   useEffect(() => {
     const syncAssistantWorkspaceMode = () => {
@@ -651,11 +470,19 @@ export function AppLayout() {
     const isTypingTarget = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
       const tag = target.tagName.toLowerCase();
-      return tag === 'input' || tag === 'textarea' || target.isContentEditable;
+      return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isTypingTarget(event.target) ||
+        document.querySelector('[aria-modal="true"], [role="menu"]')
+      ) {
         return;
       }
 
@@ -732,7 +559,8 @@ export function AppLayout() {
       return;
     }
     lastFocusedPathRef.current = location.pathname;
-    document.getElementById('main-content')?.focus();
+    if (workspaceRef.current) workspaceRef.current.scrollTop = 0;
+    document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [location.pathname]);
 
   useEffect(() => {
@@ -834,6 +662,11 @@ export function AppLayout() {
           <button
             type="button"
             className="icon-btn sidebar-collapse-btn"
+            title={
+              collapsed
+                ? tFallback('layout.toggleSidebarExpand', '展开侧边栏')
+                : tFallback('layout.toggleSidebarCollapse', '折叠侧边栏')
+            }
             onClick={() => setCollapsed((v) => !v)}
             aria-label={
               collapsed
@@ -841,12 +674,7 @@ export function AppLayout() {
                 : tFallback('layout.toggleSidebarCollapse', '折叠侧边栏')
             }
           >
-            <img
-              className="sidebar-collapse-icon"
-              src={collapsed ? CHEVRONS_LEFT_RIGHT_ICON_URL : CHEVRONS_RIGHT_LEFT_ICON_URL}
-              alt=""
-              aria-hidden="true"
-            />
+            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
         </div>
 
@@ -867,29 +695,12 @@ export function AppLayout() {
                 >
                   <span className="sidebar-section-title">{section.title}</span>
                   <span className="sidebar-section-chevron" aria-hidden="true">
-                    <svg viewBox="0 0 16 16" focusable="false">
-                      <path d="m4 6 4 4 4-4" />
-                    </svg>
+                    <ChevronDown size={14} />
                   </span>
                 </button>
               )}
               {(collapsed || expandedSections[section.title]) &&
                 section.items.map((item) => {
-                  if (!item.to || item.disabled) {
-                    return (
-                      <div
-                        key={`${section.title}-${item.label}`}
-                        className="sidebar-link disabled"
-                        title={item.label}
-                      >
-                        {renderNavIcon(item, 'sidebar-link-icon')}
-                        {collapsed ? null : (
-                          <span className="sidebar-link-label">{item.label}</span>
-                        )}
-                      </div>
-                    );
-                  }
-
                   return (
                     <NavLink
                       key={`${section.title}-${item.label}`}
@@ -901,6 +712,7 @@ export function AppLayout() {
                           : 'sidebar-link motion-pill-btn'
                       }
                       title={item.label}
+                      aria-label={item.label}
                     >
                       {renderNavIcon(item, 'sidebar-link-icon')}
                       {collapsed ? null : <span className="sidebar-link-label">{item.label}</span>}
@@ -957,12 +769,7 @@ export function AppLayout() {
                 onClick={() => setMobileNavOpen(true)}
                 aria-label={tFallback('layout.openDrawer', '打开功能抽屉')}
               >
-                <img
-                  className="sidebar-collapse-icon"
-                  src={CHEVRONS_LEFT_RIGHT_ICON_URL}
-                  alt=""
-                  aria-hidden="true"
-                />
+                <Menu size={21} aria-hidden="true" />
               </button>
             ) : null}
             {collapsed && !isMobileViewport ? (
@@ -991,6 +798,18 @@ export function AppLayout() {
           </div>
 
           <div className="topbar-right">
+            {location.pathname !== '/' && !location.pathname.startsWith('/transactions') ? (
+              <button
+                type="button"
+                className="primary workspace-add"
+                onClick={() => navigate('/transactions?quickAdd=1')}
+                aria-label={tf('dashboard.ui.addTransaction', '记一笔')}
+                title={tf('dashboard.ui.addTransaction', '记一笔')}
+              >
+                <Plus size={18} aria-hidden="true" />
+                <span>{tf('dashboard.ui.addTransaction', '记一笔')}</span>
+              </button>
+            ) : null}
             <div className="topbar-account" ref={accountMenuRef}>
               <button
                 type="button"
@@ -998,9 +817,13 @@ export function AppLayout() {
                 onClick={() => setAccountMenuOpen((open) => !open)}
                 aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
+                aria-label={isDemo ? tf('demo.label', '演示模式') : user.displayName || user.email}
               >
                 <span className="topbar-account-avatar" aria-hidden="true">
-                  <img src={DEFAULT_ANIME_AVATAR_URL} alt="" />
+                  <NavIcon
+                    src={DEFAULT_ANIME_AVATAR_URL}
+                    fallback={(user.displayName || user.email).slice(0, 1)}
+                  />
                 </span>
                 <span
                   className="topbar-account-name"
@@ -1025,7 +848,10 @@ export function AppLayout() {
                 >
                   <div className="topbar-account-menu-head">
                     <span className="topbar-account-menu-avatar" aria-hidden="true">
-                      <img src={DEFAULT_ANIME_AVATAR_URL} alt="" />
+                      <NavIcon
+                        src={DEFAULT_ANIME_AVATAR_URL}
+                        fallback={(user.displayName || user.email).slice(0, 1)}
+                      />
                     </span>
                     <div className="topbar-account-menu-identity">
                       <small>{tFallback('layout.currentAccount', '当前账号')}</small>
@@ -1116,7 +942,10 @@ export function AppLayout() {
           tabIndex={-1}
           className={isInvestmentsRoute ? 'content content-investments' : 'content'}
         >
-          <Outlet />
+          {isDemo ? <div className="workspace-notice" ref={setNoticeHost} /> : null}
+          <Suspense fallback={<p role="status">{t('common.pageLoading')}</p>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
@@ -1176,7 +1005,7 @@ export function AppLayout() {
                 onClick={() => setMobileNavOpen(false)}
                 aria-label={tf('layout.closeDrawer', '关闭功能抽屉')}
               >
-                ✕
+                <X size={20} aria-hidden="true" />
               </button>
             </header>
 
@@ -1216,7 +1045,7 @@ export function AppLayout() {
               </Link>
             </section>
 
-            {mobileQuickGroups.map((group) => (
+            {navSections.map((group) => (
               <section key={group.title} className="mobile-nav-grid-card">
                 <h3>{group.title}</h3>
                 <div className="mobile-nav-grid">

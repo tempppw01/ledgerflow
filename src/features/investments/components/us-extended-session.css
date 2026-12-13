@@ -17,29 +17,35 @@
   background: color-mix(in srgb, var(--color-bg-elevated) 82%, transparent);
 }
 
-.us-extended-head {
+.us-extended summary {
+  cursor: pointer;
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.us-extended-setting {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
   align-items: baseline;
-  justify-content: space-between;
+  padding: 10px 0;
 }
 
 .us-extended-eyebrow {
   color: var(--color-text-primary);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  margin-right: 12px;
 }
 
 .us-extended-hint {
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: 12px;
+  display: inline-block;
 }
 
 .us-extended-slots {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -85,7 +91,6 @@
   font-family: var(--font-number);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
 }
 
 /* 正在交易的那一段:边框换成市场色 + 一个实心点,让"现在就开着"一眼可见 */
@@ -113,9 +118,9 @@
 }
 
 .us-extended-note {
-  margin: 0;
+  margin: 8px 0 0;
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 @media (max-width: 520px) {

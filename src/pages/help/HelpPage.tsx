@@ -1,24 +1,26 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { ArrowUpRight, DatabaseBackup, ReceiptText, CalendarDays, Wallet } from 'lucide-react';
+import { useDemoMode } from '../../features/auth/ui/demoMode';
 
 const guideSections = [
   {
-    number: '01',
+    icon: ReceiptText,
     key: 'flow',
     to: '/transactions?quickAdd=1&entry=help'
   },
   {
-    number: '02',
+    icon: Wallet,
     key: 'accounts',
     to: '/categories-accounts'
   },
   {
-    number: '03',
+    icon: CalendarDays,
     key: 'plan',
     to: '/repayment-management'
   },
   {
-    number: '04',
+    icon: DatabaseBackup,
     key: 'backup',
     to: '/database-settings'
   }
@@ -45,64 +47,39 @@ const faqItems = [
 
 export function HelpPage() {
   const { t } = useTranslation();
-  const sections = guideSections.map((section) => ({
-    ...section,
-    title: t(`help.sections.${section.key}.title`),
-    description: t(`help.sections.${section.key}.description`),
-    steps: [1, 2, 3].map((step) =>
-      t(`help.sections.${section.key}.steps.${step}`)
-    ),
-    action: t(`help.sections.${section.key}.action`)
-  }));
+  const { isDemo } = useDemoMode();
+  const sections = guideSections
+    .filter((section) => !isDemo || section.key !== 'backup')
+    .map((section) => ({
+      ...section,
+      title: t(`help.sections.${section.key}.title`),
+      steps: [1, 2, 3].map((step) => t(`help.sections.${section.key}.steps.${step}`)),
+      action: t(`help.sections.${section.key}.action`)
+    }));
 
   return (
     <section className="help-page vi-page" aria-labelledby="help-title">
-      <header className="help-header">
-        <p className="help-eyebrow">{t('help.eyebrow')}</p>
-        <h2 id="help-title">{t('help.title')}</h2>
-        <p>{t('help.description')}</p>
-      </header>
-      <nav className="help-jump-nav" aria-label={t('help.jumpNavAria')}>
+      <h2 id="help-title">{t('help.title')}</h2>
+      <div className="help-topics">
         {sections.map((section) => (
-          <a key={section.number} href={`#guide-${section.number}`}>
-            {section.number} {section.title}
-          </a>
-        ))}
-        <a href="#help-faq">{t('help.faqLink')}</a>
-      </nav>
-      <section className="help-start-strip" aria-label={t('help.startAria')}>
-        <div>
-          <strong>{t('help.startTitle')}</strong>
-          <span>{t('help.startDescription')}</span>
-        </div>
-        <Link to="/transactions?quickAdd=1&entry=help">{t('help.startAction')}</Link>
-      </section>
-      <div className="help-guide-list">
-        {sections.map((section) => (
-          <article
-            id={`guide-${section.number}`}
-            className="help-guide-section"
-            key={section.number}
-          >
-            <span className="help-guide-number">{section.number}</span>
-            <div className="help-guide-content">
-              <h2>{section.title}</h2>
-              <p>{section.description}</p>
-              <ol>
-                {section.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              <Link to={section.to}>
-                {section.action} <span aria-hidden="true">›</span>
-              </Link>
-            </div>
-          </article>
+          <details key={section.key}>
+            <summary>
+              <section.icon size={18} aria-hidden="true" />
+              {section.title}
+            </summary>
+            <ol>
+              {section.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <Link to={section.to}>
+              {section.action} <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </details>
         ))}
       </div>
       <section id="help-faq" className="help-faq" aria-labelledby="help-faq-title">
         <header>
-          <p className="help-eyebrow">{t('help.faq.eyebrow')}</p>
           <h2 id="help-faq-title">{t('help.faq.title')}</h2>
         </header>
         {faqItems.map((item) => (

@@ -1,4 +1,6 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, useRef, useLayoutEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { clearLedgerMemory } from '../../../shared/store/clearLedgerMemory';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { useTFallback } from '../../../shared/lib/useTFallback';
@@ -14,7 +16,7 @@ import { DemoModeContext, prefersLogin, rememberLoginPreference } from './demoMo
  *   4. 账本还是空的时候,给一条「载入示例账本」—— 空账本下所有图表都是 ¥0.00/「暂无数据」,
  *      那什么也没演示出来。这是**可选**的一步:不点就仍是干净的空账本。
  *
- * 样式复用同步提示那套 `.sql-sync-notice`(右下角固定、可换行、窄屏有自己的位置)。
+ * 工作区挂载后放在正文开头,避免遮住记账、输入与列表操作。
  *
  * 它有「我知道了」可以收起来(2026-12-01 按用户要求加的)。原先刻意不做关闭按钮 ——
  * 模式提示被关掉,用户就可能忘了自己在一个不保存数据的界面上。所以「收起」只记在组件状态里,
@@ -22,6 +24,13 @@ import { DemoModeContext, prefersLogin, rememberLoginPreference } from './demoMo
  */
 export function DemoModeNotice({ onExit }: { onExit: () => void }) {
   const tf = useTFallback();
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   /*
    * 只看「账本里有没有东西」,不看余额:默认骨架的两个账户余额是 0,那是空账本的正常样子。
    * 载入示例之后这个值变真,按钮自己就消失了(不需要额外记状态)。
@@ -35,10 +44,18 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
    * 没理由让它进首屏(实测它在入口 chunk 里)。
    */
   const loadSampleLedger = () => {
+    if (loading) return;
+    setLoading(true);
     setSampleLoadFailed(false);
     void import('../model/demoSampleLedger')
-      .then(({ applyDemoSampleLedger }) => applyDemoSampleLedger())
-      .catch(() => setSampleLoadFailed(true));
+      .then(({ applyDemoSampleLedger }) => {
+        if (!mounted.current) return;
+        const state = useFinanceStore.getState();
+        if (!state.transactions.length && !state.subscriptions.length) applyDemoSampleLedger();
+        setActionsOpen(false);
+      })
+      .catch(() => setSampleLoadFailed(true))
+      .finally(() => setLoading(false));
   };
 
   /*
@@ -47,6 +64,7 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
    * (点「7」命中的是「载入示例账本」)。桌面端两个按钮并排、只占 26px 高,不需要折叠。
    */
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
   /* 按需 chunk 加载失败时说一句,而不是点了没反应。 */
   const [sampleLoadFailed, setSampleLoadFailed] = useState(false);
   /* 「我知道了」把角标收起来:只记组件状态,刷新即恢复(理由见组件头部注释)。 */
@@ -81,7 +99,7 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
         }
         onClick={() => setActionsOpen((current) => !current)}
       >
-        <span aria-hidden="true">{actionsOpen ? '▴' : '▾'}</span>
+        {actionsOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
       </button>
       {/*
        * 三个动作包一层:角标宽 420px,说明文字 + 三颗按钮一行放不下 ——
@@ -90,7 +108,7 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
        */}
       <div className="demo-mode-notice-actions">
         {!hasLedgerData ? (
-          <button type="button" onClick={loadSampleLedger}>
+          <button type="button" onClick={loadSampleLedger} disabled={loading} aria-busy={loading}>
             {tf('demo.loadSample', '载入示例账本')}
           </button>
         ) : null}
@@ -115,6 +133,7 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
  */
 export function DemoModeProvider({ children }: { children: ReactNode }) {
   const [isDemo, setIsDemo] = useState(false);
+  const [noticeHost, setNoticeHost] = useState<HTMLDivElement | null>(null);
 
   const enterDemo = useCallback(() => {
     /*
@@ -138,14 +157,15 @@ export function DemoModeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ isDemo, enterDemo, autoEnterDemo, exitDemo }),
-    [autoEnterDemo, enterDemo, exitDemo, isDemo]
+    () => ({ isDemo, enterDemo, autoEnterDemo, exitDemo, setNoticeHost }),
+    [autoEnterDemo, enterDemo, exitDemo, isDemo, setNoticeHost]
   );
 
+  const notice = isDemo ? <DemoModeNotice onExit={exitDemo} /> : null;
   return (
     <DemoModeContext.Provider value={value}>
       {children}
-      {isDemo ? <DemoModeNotice onExit={exitDemo} /> : null}
+      {noticeHost ? createPortal(notice, noticeHost) : notice}
     </DemoModeContext.Provider>
   );
 }

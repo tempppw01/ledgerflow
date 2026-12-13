@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { roundMoney } from '../../../shared/lib/money';
 import { useAppPreferences } from '../../../shared/store/useAppPreferences';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
@@ -214,7 +214,12 @@ describe('演示模式的示例账本', () => {
     expect(snapshot.transactions.some((item) => item.refundOfTransactionId)).toBe(false);
   });
 
-  it('载入后订阅的续费日都在将来,且指向真实账户', () => {
+  it('载入后订阅的续费日都在将来,且指向真实账户', ({ onTestFinished }) => {
+    // Store hydration also checks renewals against the system clock.
+    vi.useFakeTimers({ now: NOW });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     applyDemoSampleLedger(NOW);
 
     const state = useFinanceStore.getState();

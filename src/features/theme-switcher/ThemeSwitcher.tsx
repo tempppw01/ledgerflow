@@ -1,103 +1,86 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { MONITOR_ICON_URL, MOON_ICON_URL, SUN_ICON_URL } from '../../shared/config/brandAssets';
+import { useMenuKeyboard } from '../../shared/lib/useMenuKeyboard';
 import { useAppPreferences } from '../../shared/store/useAppPreferences';
-import { AppTheme } from '../../shared/types/app';
 import './theme-switcher.css';
 
-const OPTIONS: Array<{ value: AppTheme; iconSrc: string; labelKey: string }> = [
-  { value: 'system', iconSrc: MONITOR_ICON_URL, labelKey: 'theme.system' },
-  { value: 'dark', iconSrc: MOON_ICON_URL, labelKey: 'theme.dark' },
-  { value: 'light', iconSrc: SUN_ICON_URL, labelKey: 'theme.light' }
-];
+const OPTIONS = [
+  { value: 'system', icon: Monitor, label: 'theme.system' },
+  { value: 'light', icon: Sun, label: 'theme.light' },
+  { value: 'dark', icon: Moon, label: 'theme.dark' }
+] as const;
 
 export function ThemeSwitcher() {
   const { t } = useTranslation();
-  const theme = useAppPreferences((s) => s.theme);
-  const setTheme = useAppPreferences((s) => s.setTheme);
-  const switcherRef = useRef<HTMLDivElement | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 768px)').matches : false
-  );
-  const orderedOptions = [
-    OPTIONS.find((option) => option.value === theme) || OPTIONS[0],
-    ...OPTIONS.filter((option) => option.value !== theme)
-  ];
+  const theme = useAppPreferences((state) => state.theme);
+  const setTheme = useAppPreferences((state) => state.setTheme);
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const current = OPTIONS.find((option) => option.value === theme) ?? OPTIONS[0];
+  const label = `${t('theme.switchLabel')}: ${t(current.label)}`;
+  useMenuKeyboard(open, menu, () => setOpen(false));
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const mediaQuery = window.matchMedia('(max-width: 768px)');
-    const handleChange = (event: MediaQueryListEvent) => {
-      setIsMobileViewport(event.matches);
-      setIsExpanded(false);
-    };
-
-    setIsMobileViewport(mediaQuery.matches);
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
-
-  useEffect(() => {
-    if (!isExpanded) return;
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!switcherRef.current?.contains(event.target as Node)) {
-        setIsExpanded(false);
-      }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown, true);
-    return () => document.removeEventListener('pointerdown', handlePointerDown, true);
-  }, [isExpanded]);
-
-  const handleThemeChange = useCallback(
-    (newTheme: AppTheme) => {
-      document.body.classList.add('theme-transition');
-      setTheme(newTheme);
-      setIsExpanded(false);
-      setTimeout(() => {
-        document.body.classList.remove('theme-transition');
-      }, 500);
-    },
-    [setTheme]
-  );
-
-  const handleOptionClick = (newTheme: AppTheme) => {
-    const isMobile = window.matchMedia('(max-width: 768px)').matches;
-
-    if (isMobile && (newTheme === theme || !isExpanded)) {
-      setIsExpanded(true);
-      return;
+    if (!open) return;
+    menu.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+    function closeOutside(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
     }
-
-    handleThemeChange(newTheme);
-  };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open]);
 
   return (
     <div
-      ref={switcherRef}
+      ref={root}
       className="theme-switcher"
-      data-expanded={isExpanded ? 'true' : 'false'}
-      aria-label={t('theme.switchLabel')}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+          setOpen(false);
+      }}
     >
-      {orderedOptions.map((option) => {
-        const label = t(option.labelKey);
-        return (
-          <button
-            key={option.value}
-            type="button"
-            className={theme === option.value ? 'theme-icon-btn active' : 'theme-icon-btn'}
-            onClick={() => handleOptionClick(option.value)}
-            title={label}
-            aria-label={label}
-            aria-expanded={theme === option.value && isMobileViewport ? isExpanded : undefined}
-          >
-            <img className="theme-icon" src={option.iconSrc} alt="" aria-hidden="true" />
-          </button>
-        );
-      })}
+      <button
+        type="button"
+        className="theme-icon-btn"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-controls={open ? id : undefined}
+        title={label}
+        aria-label={label}
+      >
+        <current.icon size={18} aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          ref={menu}
+          className="theme-options"
+          role="menu"
+          id={id}
+          aria-label={t('theme.switchLabel')}
+        >
+          {OPTIONS.map((option) => (
+            <button
+              type="button"
+              key={option.value}
+              role="menuitemradio"
+              tabIndex={-1}
+              aria-checked={theme === option.value}
+              onClick={() => {
+                setTheme(option.value);
+                setOpen(false);
+              }}
+            >
+              <option.icon size={16} aria-hidden="true" />
+              {t(option.label)}
+              {theme === option.value && <Check size={16} aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

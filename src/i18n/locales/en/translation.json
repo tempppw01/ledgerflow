@@ -41,7 +41,7 @@
     "checkingStatus": "Checking account status...",
     "statusFailed": "Unable to reach the account service.",
     "operationFailed": "Account operation failed.",
-    "kicker": "LEDGERFLOW ACCOUNT",
+    "loginPasswordPlaceholder": "Enter your password",
     "registerTitle": "Create the first account",
     "loginTitle": "Sign in to LedgerFlow",
     "registerDescription": "This account will securely take over the current default ledger. Existing data will not be deleted.",
@@ -79,13 +79,13 @@
     "resetSucceeded": "Your password has been reset. Sign in with the new one.",
     "networkUnreachable": "Cannot reach the account service. Check your network and try again.",
     "serviceUnavailable": "The account service is temporarily unavailable. Please try again later.",
-    "enterDemo": "Continue without signing in",
+    "enterDemo": "Try demo mode",
     "enterDemoHint": "Demo mode never writes to the database. Data stays on this page only."
   },
   "demo": {
     "label": "Demo mode",
     "loadSample": "Load a sample ledger",
-    "badge": "Demo mode: data is never written to the database and is cleared on refresh or sign-in.",
+    "badge": "Demo data clears on refresh or sign-in.",
     "signIn": "Sign in to use your ledger",
     "dismiss": "Got it",
     "expandActions": "Show demo mode actions",
@@ -703,7 +703,7 @@
   "about": {
     "kicker": "About LedgerFlow",
     "title": "About LedgerFlow",
-    "intro": "A lighter, steadier financial workspace for daily records, long-term planning, and practical next steps.",
+    "intro": "Personal finance, budgets and investments.",
     "version": {
       "title": "Version",
       "current": "Current Version",
@@ -783,7 +783,7 @@
       "6": "Dark mode reads better at night — top-right toggle"
     },
     "ui": {
-      "welcomeSubtitle": "Income, spending and what’s left this month — in one screen.",
+      "welcomeSubtitle": "This month's cash flow",
       "corePanel": "Today’s Financial Snapshot",
       "emptyTitle": "No transaction records yet",
       "emptyDesc": "Add your first transaction, or let the AI assistant recognize one for you.",
@@ -824,9 +824,12 @@
       "topTransactions": "Large transactions",
       "uncategorized": "Uncategorized",
       "noNote": "No note",
-      "greetingFormat": "{{greeting}},{{action}}",
+      "greetingFormat": "{{greeting}}, {{action}}",
       "statusBadge": "Anything to log today?",
-      "monthlyBalance": "This month’s balance",
+      "monthlyBalance": "This month's balance",
+      "monthlyIncome": "Income this month",
+      "monthlyExpense": "Spending this month",
+      "viewFinancialAnalysis": "View asset analysis",
       "netAssets": "Current net worth",
       "netWorth": "Net worth",
       "netWorthBreakdown": "Net worth breakdown",
@@ -834,11 +837,11 @@
       "account": "Accounts",
       "investments": "Investments",
       "liabilities": "Liabilities",
-      "welcomeSummaryAria": "Dashboard welcome summary",
+      "welcomeSummaryAria": "Monthly income and spending",
       "collapseWelcome": "Collapse welcome banner",
       "expandWelcome": "Expand welcome banner",
       "addTransaction": "Add transaction",
-      "askAi": "Ask AI Assistant",
+      "askAi": "AI Assistant",
       "weekLabel": "{{month}}, week {{week}}",
       "weekShort": "Week {{week}}",
       "categoryShareThisMonth": "This month’s share",
@@ -1038,6 +1041,7 @@
       "title": "Transaction log",
       "keyword": "Keyword",
       "keywordPlaceholder": "Search notes or tags",
+      "clearKeyword": "Clear keyword",
       "type": "Type",
       "typeAria": "Filter by transaction type",
       "optionAll": "All",
@@ -1057,6 +1061,8 @@
       "dateFrom": "Start date",
       "dateTo": "End date",
       "viewInsights": "View insights",
+      "columnsToggle": "Column filters",
+      "columnsActive": "Columns filtered",
       "hideInsights": "Hide insights",
       "quickToggles": "Quick toggles",
       "bulkOn": "Bulk on",
@@ -1236,6 +1242,9 @@
       "categoryLearning": "Category learning",
       "categoryLearningPaused": "Automatic category suggestions are temporarily paused. Manual categorizing and AI re-categorization still work.",
       "clearLearning": "Clear learning history",
+      "clearLearningTitle": "Clear category learning history?",
+      "clearLearningDescription": "Saved category rules will be deleted and need to be learned again.",
+      "clearLearningConfirm": "Clear history",
       "dateTime": "Date & time",
       "tagsLabel": "Tags (comma separated)",
       "typeAria": "Transaction type",
@@ -1290,29 +1299,20 @@
   },
   "finance": {
     "ui": {
-      "title": "Tonghuashun Finance",
-      "subtitle": "Market news from Tonghuashun Finance, organized into categories for quick browsing.",
-      "tipTitle": "Focus on markets, not RSS maintenance",
-      "tipBody": "This page is for reading Tonghuashun Finance news. Salary and tax tools are available under “Salary Tools.”",
-      "sourceLabel": "Built-in news source",
-      "sourceBadge": "Single source",
-      "sourceTitle": "Tonghuashun Finance",
-      "sourceHint": "All articles come from the Tonghuashun Finance headlines section. Switch categories to browse macro, industry, global market, and other news.",
-      "openSource": "Open the Tonghuashun Finance website",
-      "sourceSite": "Tonghuashun",
+      "title": "Market news",
       "categories": "News categories",
       "marketPulse": "Market pulse",
-      "loading": "Syncing Tonghuashun Finance news…",
+      "loading": "Loading market news…",
       "refresh": "Refresh",
       "refreshing": "Refreshing…",
-      "noNews": "No Tonghuashun Finance articles are available right now. Try refreshing again later.",
-      "loadFailed": "Tonghuashun Finance news could not be updated. Showing cached articles where available.",
-      "readerTitle": "Tonghuashun Finance Reader",
-      "todayFocus": "Today’s focus · {{source}}",
+      "noNews": "No articles in this category.",
+      "loadFailed": "Could not refresh market news.",
+      "todayFocus": "{{source}}",
       "noSummary": "This article does not provide a summary. Open the original article below.",
       "openOriginal": "Open original",
       "dailyIdeaTitle": "Daily Finance Tip",
-      "cachedNews": "Showing cached content from {{time}}. It may be out of date."
+      "cachedNews": "Showing cached content from {{time}}. It may be out of date.",
+      "brief": "AI briefing · Verify with sources"
     },
     "category": {
       "yaowen": "Headlines",
@@ -1468,7 +1468,7 @@
   },
   "help": {
     "eyebrow": "LedgerFlow guide",
-    "title": "From recording every entry to understanding your money",
+    "title": "Quick guide",
     "description": "Follow the order below as you use the app. Finish the step in front of you first; you can add the rest whenever you need.",
     "jumpNavAria": "Help sections",
     "faqLink": "FAQ",
@@ -1478,7 +1478,7 @@
     "startAction": "Start recording",
     "sections": {
       "flow": {
-        "title": "Start with one transaction",
+        "title": "Transactions and imports",
         "description": "Record income and expenses as they actually happen. You do not need to get the category and account perfect on the first try.",
         "action": "Add a transaction",
         "steps": {
@@ -1488,7 +1488,7 @@
         }
       },
       "accounts": {
-        "title": "Make account balances trustworthy",
+        "title": "Accounts and categories",
         "description": "Accounts hold cash, bank cards, and payment balances; categories explain where the money went.",
         "action": "Manage accounts and categories",
         "steps": {
@@ -1498,7 +1498,7 @@
         }
       },
       "plan": {
-        "title": "Plan for future expenses",
+        "title": "Budgets and repayments",
         "description": "Budgets and repayments are not just after-the-fact reports. They help you see pressure early.",
         "action": "View repayment management",
         "steps": {
@@ -1520,15 +1520,15 @@
     },
     "faq": {
       "eyebrow": "FAQ",
-      "title": "Start here when something goes wrong",
-      "databaseStatusQuestion": "Why do I see “Database status check temporarily failed”?",
-      "databaseStatusAnswer": "When the page cannot reach the local API or database status endpoint, it keeps showing the last confirmed configuration. Make sure the service is running and the data directory is writable, then retry the check in backup settings.",
+      "title": "FAQ",
+      "databaseStatusQuestion": "Database check failed?",
+      "databaseStatusAnswer": "Check the server and data directory permissions, then retry from Data & Backup.",
       "sqliteLocationQuestion": "Where is SQLite data stored?",
-      "sqliteLocationAnswer": "In a container deployment, SQLite writes to the app data directory. Mount that directory to the host or a persistent volume. If you rebuild the container without mounting the data directory, the database file may be lost with the container.",
-      "aiQuestion": "Why is the AI assistant not answering or unable to browse the web?",
-      "aiAnswer": "Check the model URL, model name, and API key in Settings. Web search also needs one provider configured under Web search (Tavily, Brave, Serper, Exa, or Google CSE). Without it, the AI can still analyze your local ledger.",
+      "sqliteLocationAnswer": "In the app data directory. Mount a persistent volume before recreating the container.",
+      "aiQuestion": "AI unavailable?",
+      "aiAnswer": "Check the model URL, name and API key. Web search also requires a search provider.",
       "shortcutsQuestion": "Do keyboard shortcuts fire inside input fields?",
-      "shortcutsAnswer": "No. Shortcuts are disabled while the cursor is in an input, text area, or editable content. Use N to add a transaction, A to open the assistant, B to open Smart Budget, G to go home, H to open Help, D to open backup settings, and / to search transactions."
+      "shortcutsAnswer": "No. Shortcuts pause while you edit text."
     }
   },
   "recycleBin": {
@@ -2341,7 +2341,7 @@
     "tab": {
       "checkup": "Position checkup",
       "review": "Daily review",
-      "overview": "Overview & market",
+      "overview": "Overview",
       "boards": "Sector monitor",
       "watchlist": "Watchlist",
       "news": "Market news"
@@ -2426,20 +2426,24 @@
       "now": "Now",
       "summaryAria": "Collapsed global market timeline",
       "timelineTitle": "Trading timeline",
-      "timelineHint": "Regular session · shown in your time zone · US pre/after-hours have their own countdown",
+      "timelineHint": "Local time · Lighter segments show US extended hours",
       "allClosed": "All regular sessions are closed right now",
       "tradingSuffix": " trading",
       "nameSeparator": ", "
     },
     "usExtended": {
-      "title": "US pre-market & after-hours countdown",
-      "hint": "Eastern Time · pre 04:00–09:30 · after 16:00–20:00",
+      "title": "US extended hours",
+      "hint": "ET: regular 09:30–16:00. 23/5 runs Sun 21:00 to Fri 20:00, pausing daily 20:00–21:00. Reference only, no overnight quotes. Holidays and eligibility vary by exchange and broker.",
       "pre": "Pre-market",
       "after": "After-hours",
       "active": "Live · {time} left",
       "pendingToday": "Starts in {time}",
       "pendingNext": "Next {name} in {time}",
-      "weekendNote": "Weekend — both countdowns point to the next trading day"
+      "weekendNote": "Weekend — both countdowns point to the next trading day",
+      "night": "Overnight",
+      "regular": "Regular hours",
+      "closed": "Closed",
+      "enable": "Show overnight session (23/5)"
     },
     "notice": {
       "holidayEyebrow": "Market holiday",
@@ -2447,7 +2451,7 @@
       "weekendEyebrow": "Market closed",
       "weekendTitle": "Weekend — no live quotes",
       "noOpenEyebrow": "Trading hours",
-      "noOpenTitle": "No market is trading right now",
+      "noOpenTitle": "Outside regular hours",
       "noOpenDetail": "Markets open by local calendar; prices pause while closed.",
       "weekendDetail": "Showing latest close; updates automatically next trading day.",
       "holidayDetail": "{date} is {holiday}; showing latest close."
@@ -2552,7 +2556,7 @@
       "topIndicesTurnover": "Turnover of top four indices",
       "selectedIndex": "Selected index",
       "previousClose": "Prev close",
-      "historyToggle": "View history & simulation",
+      "historyToggle": "History & simulation",
       "historyToggleHint": "Expand on demand without interrupting your read",
       "indexNameFallback": "Market index",
       "closeSuffix": " close",
@@ -2748,6 +2752,9 @@
       "addStockPlaceholder": "Search by name, code or pinyin",
       "stockSearching": "Searching",
       "searchStock": "Search stocks",
+      "stockAdded": "Added {{name}} to your watchlist.",
+      "clearStockQuery": "Clear stock search",
+      "stockNoResults": "No matching stocks. Try another name or code.",
       "stockResultsAria": "Stock search results",
       "stockFallback": "Stock",
       "emptyTitle": "No funds or stocks yet",
@@ -2881,7 +2888,7 @@
     "manage": "Investment data & settings",
     "noKeyHint": "No AI model key configured yet; add one to generate analysis.",
     "goSettings": "Open settings",
-    "inputPlaceholder": "Ask a fund question, Enter to send",
+    "inputPlaceholder": "Ask about investing",
     "inputAria": "Fund analysis input",
     "suggestionsAria": "AI suggested questions",
     "uploadAria": "Upload a fund screenshot",
@@ -2951,7 +2958,7 @@
     "attachedImageAlt": "Attached image {index}",
     "attachedImagesNote": "{count} attached images",
     "emptyCompactAria": "Investment empty state",
-    "emptyCompactTitle": "Drop a fund question on me",
+    "emptyCompactTitle": "What would you like to analyze?",
     "emptyCompactHint": "For example: is this fund still worth an automatic monthly plan?",
     "starterHeader": "Investment assistant",
     "clearDialogTitle": "Clear chat context",
@@ -3811,6 +3818,7 @@
       "basePrefix": "Base:",
       "fromCache": "Cached",
       "synced": "Up to date",
+      "offline": "Update failed",
       "collapseTitle": "Show common currencies only (including favorites)",
       "expandTitle": "Show all currencies",
       "collapse": "Hide uncommon currencies",
@@ -3868,7 +3876,8 @@
     "error": {
       "apiRequest": "Exchange rate request failed",
       "loadFailed": "Failed to load exchange rates"
-    }
+    },
+    "mini": "Quick rates"
   },
   "salaryTools": {
     "title": "Salary calculator",

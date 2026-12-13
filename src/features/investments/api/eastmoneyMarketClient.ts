@@ -785,13 +785,15 @@ export async function fetchGlobalMarketTrend(indexId: string): Promise<GlobalMar
 
 export async function fetchEastmoneyMarketNews(
   column = EASTMONEY_MARKET_NEWS_CATEGORIES[0].column,
-  pageSize = 12
+  pageSize = 12,
+  signal?: AbortSignal
 ): Promise<EastmoneyMarketNewsItem[]> {
   const trace = `${Date.now()}${Math.random().toString(16).slice(2)}`;
   const response = await fetch(
     `/api/market/eastmoney/fast-news?column=${encodeURIComponent(
       column
-    )}&pageSize=${pageSize}&trace=${encodeURIComponent(trace)}`
+    )}&pageSize=${pageSize}&trace=${encodeURIComponent(trace)}`,
+    { signal }
   );
 
   if (!response.ok) {

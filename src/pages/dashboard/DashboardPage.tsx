@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { NotebookPen } from 'lucide-react';
 import { TrendChart } from '../../features/dashboard/components/TrendChart';
 import { CategoryBreakdownChart } from '../../features/dashboard/components/CategoryBreakdownChart';
 import {
@@ -16,12 +17,10 @@ import { useNavigate } from 'react-router-dom';
 import { DebugLogPanel } from '../../features/debug-log/ui/DebugLogPanel';
 import {
   getGreeting,
-  getGreetingAction,
   monthKey,
   isActualExpenseType,
   monthBounds
 } from '../../features/dashboard/model/utils';
-import { APP_VERSION } from '../../shared/config/app';
 import { formatCurrencyAuto } from '../../shared/lib/format';
 import { formatMonth } from '../../shared/lib/i18nDate';
 import { toLocalDateKey } from '../../shared/lib/localDate';
@@ -157,7 +156,9 @@ export function DashboardPage() {
       Array.from({ length: 6 }).map((_, i) => {
         const d = new Date(currentYear, currentMonth - (5 - i), 1);
         const key = monthKey(d);
-        const rows = filterCountableTransactions(transactions).filter((t) => monthKey(new Date(t.date)) === key);
+        const rows = filterCountableTransactions(transactions).filter(
+          (t) => monthKey(new Date(t.date)) === key
+        );
         const summary = summarizeTransactions(rows);
         const mIncome = summary.incomeTotal;
         const mExpense = summary.expenseTotal;
@@ -174,18 +175,6 @@ export function DashboardPage() {
     [currentMonth, currentYear, locale, transactions]
   );
 
-  const localizedTips = useMemo(
-    () => [
-      t('dashboard.tips.1'),
-      t('dashboard.tips.2'),
-      t('dashboard.tips.3'),
-      t('dashboard.tips.4'),
-      t('dashboard.tips.5'),
-      t('dashboard.tips.6')
-    ],
-    [t]
-  );
-  const tipIndex = new Date().getDate() % localizedTips.length;
   const categoryMetaMap = useMemo(
     () =>
       new Map(
@@ -501,19 +490,14 @@ export function DashboardPage() {
   return (
     <div className="vi-page dashboard-page">
       <DashboardWelcomeBanner
-        versionLabel={APP_VERSION}
         isExpanded={isWelcomeExpanded}
         greeting={getGreeting(t)}
-        greetingAction={getGreetingAction(t)}
-        welcomeSubtitle={tFallback(
-          'dashboard.ui.welcomeSubtitle',
-          '今天的钱花在哪、还剩多少、哪里能省一点，这里直接告诉你。'
-        )}
-        monthlyBalance={monthlyBalance}
-        netAssets={netAssets}
-        tip={localizedTips[tipIndex]}
+        welcomeSubtitle={tFallback('dashboard.ui.welcomeSubtitle', '本月收支概览')}
+        monthlyIncome={monthlySummary.incomeTotal}
+        monthlyExpense={monthlySummary.expenseTotal}
+        showActions={!isEmptyLedger}
         onToggleExpanded={() => setIsWelcomeExpanded((prev) => !prev)}
-        onNavigateToQuickAdd={() => navigate('/transactions/new?quick=1')}
+        onNavigateToQuickAdd={() => navigate('/transactions?quickAdd=1')}
         onNavigateToAssistant={() => navigate('/assistant')}
       />
 
@@ -549,9 +533,9 @@ export function DashboardPage() {
        * 第一个真正该做的事,不该排在最后一个。
        */}
       {isEmptyLedger ? (
-        <section className="panel">
+        <section className="dashboard-empty-ledger">
           <EmptyState
-            icon="📝"
+            icon={<NotebookPen size={28} />}
             title={tFallback('dashboard.ui.emptyTitle', '还没有账单，先记第一笔')}
             description={tFallback(
               'dashboard.ui.emptyDesc',
@@ -567,7 +551,7 @@ export function DashboardPage() {
               label: tFallback('dashboard.ui.quickAdd', '马上记一笔'),
               variant: 'primary',
               onClick: () => {
-                navigate('/transactions/new?quick=1');
+                navigate('/transactions?quickAdd=1');
               }
             }}
           />
@@ -580,13 +564,9 @@ export function DashboardPage() {
           <button
             type="button"
             className="stat-card stat-balance stat-card-gradient"
-            onClick={() => {
-              const { from, to } = monthBounds();
-              navigate(`/transactions?datePreset=custom&dateFrom=${from}&dateTo=${to}`);
-            }}
-            title={tFallback('dashboard.ui.traceMonth', '点击追溯本月交易')}
+            onClick={() => navigate('/financial-analysis')}
+            title={tFallback('dashboard.ui.viewFinancialAnalysis', '查看资产分析')}
           >
-            <span className="stat-icon">🧭</span>
             <div>
               <h3>{tFallback('dashboard.ui.netWorth', '净资产')}</h3>
               <strong className="stat-value">{formatCurrencyAuto(netAssets)}</strong>
@@ -605,9 +585,8 @@ export function DashboardPage() {
               const { from, to } = monthBounds();
               navigate(`/transactions?datePreset=custom&dateFrom=${from}&dateTo=${to}`);
             }}
-            title={tFallback('dashboard.ui.traceMonth', '点击追溯本月交易')}
+            title={tFallback('dashboard.ui.traceMonth', '查看本月交易')}
           >
-            <span className="stat-icon">💎</span>
             <div>
               <h3>{tFallback('dashboard.ui.monthBalance', '本月结余')}</h3>
               <strong className="stat-value">{formatCurrencyAuto(monthlyBalance)}</strong>
@@ -686,7 +665,7 @@ export function DashboardPage() {
                   '有了真实收支后，这里会展示花钱节奏和分类结构。'
                 )}
               </span>
-              <button type="button" onClick={() => navigate('/transactions/new?quick=1')}>
+              <button type="button" onClick={() => navigate('/transactions?quickAdd=1')}>
                 {tFallback('dashboard.ui.chartEmptyCta', '记第一笔')}
               </button>
             </div>
@@ -701,7 +680,6 @@ export function DashboardPage() {
           </p>
         ) : null}
       </section>
-
 
       <DebugLogPanel />
     </div>

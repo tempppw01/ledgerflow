@@ -1,6 +1,6 @@
 {
   "name": "ledgerflow-frontend",
-  "version": "0.53.0",
+  "version": "0.54.0",
   "private": true,
   "engines": {
     "node": ">=22"
@@ -58,6 +58,7 @@
     "i18next": "^25.8.13",
     "i18next-browser-languagedetector": "^8.2.1",
     "i18next-http-backend": "^3.0.2",
+    "lucide-react": "0.577.0",
     "mysql2": "^3.22.5",
     "nodemailer": "^7.0.13",
     "pdf-lib": "^1.17.1",

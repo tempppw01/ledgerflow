@@ -1059,16 +1059,6 @@
     flex-wrap: nowrap;
   }
 
-  .transaction-filter-popover-panel {
-    position: fixed;
-    left: 50%;
-    top: 18vh;
-    transform: translateX(-50%);
-    width: min(92vw, 420px);
-    max-width: 92vw;
-    z-index: 180;
-  }
-
   .transaction-column-check-grid {
     grid-template-columns: 1fr;
   }
@@ -1336,12 +1326,57 @@
   gap: 6px;
 }
 
+.transaction-filter-keyword-control {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.transaction-filter-keyword-control input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 38px;
+}
+
+.transaction-filter-keyword-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  transform: translateY(-50%);
+}
+
+@media (hover: hover) {
+  .transaction-filter-keyword-clear:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text-primary);
+    box-shadow: none;
+    transform: translateY(-50%);
+  }
+}
+
+.transaction-filter-keyword-clear:focus-visible {
+  transform: translateY(-50%);
+}
+
 .transaction-filters-panel .field label,
 .transaction-filters-mobile-only-label {
   color: var(--color-text-tertiary);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
+  font-size: var(--font-sm);
+  font-weight: 550;
+  letter-spacing: 0;
 }
 
 .transaction-filters-panel input,
@@ -1349,7 +1384,7 @@
   min-height: 40px;
   border-color: var(--color-divider);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-bg-subtle) 55%, transparent);
+  background-color: var(--color-bg-elevated);
   box-shadow: none;
 }
 
@@ -1517,6 +1552,7 @@
   inset: 0;
   z-index: 300;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 24px;
   background: color-mix(in srgb, #101827 38%, transparent);
@@ -1533,6 +1569,7 @@
 
 .transaction-filter-popover-panel {
   position: relative;
+  min-width: 0;
   inset: auto;
   width: min(760px, calc(100vw - 48px));
   max-width: 760px;
@@ -1541,7 +1578,7 @@
   padding: 0;
   overflow: auto;
   border-color: var(--color-divider);
-  border-radius: 18px;
+  border-radius: 8px;
   box-shadow: var(--shadow-dropdown);
   background: var(--color-bg-elevated);
   animation: transaction-filter-dialog-in 180ms ease-out;
@@ -1567,8 +1604,8 @@
 
 .transaction-filter-dialog-head strong,
 .transaction-filter-dialog-header .transaction-filter-popover-head strong {
-  font-size: 21px;
-  letter-spacing: -0.025em;
+  font-size: 18px;
+  letter-spacing: 0;
 }
 
 .transaction-filter-dialog-eyebrow {
@@ -1596,7 +1633,7 @@
 
 .transaction-filter-dialog-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0 28px;
   padding: 6px 28px 24px;
 }
@@ -1653,8 +1690,27 @@
 }
 
 .transaction-filter-dialog-section .transaction-column-check-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
   gap: 8px;
+}
+
+.transaction-column-check-row {
+  flex-wrap: wrap;
+}
+.transaction-column-check-row label {
+  flex: 1 0 max-content;
+  white-space: nowrap;
+}
+.transaction-column-check-row label input[type='checkbox'] {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+}
+.transaction-column-check-row button {
+  width: 32px;
+  min-height: 36px;
 }
 
 .transaction-filter-dialog-section .transaction-column-check-grid label {
@@ -1758,7 +1814,7 @@
     width: 100%;
     max-width: none;
     max-height: min(88dvh, 760px);
-    border-radius: 18px 18px 0 0;
+    border-radius: 8px 8px 0 0;
   }
 
   .transaction-filter-dialog-header {
@@ -1766,8 +1822,8 @@
   }
 
   .transaction-filter-dialog-grid {
-    grid-template-columns: 1fr;
-    padding: 0 20px 18px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 12px 18px;
   }
 
   .transaction-filter-dialog-import {

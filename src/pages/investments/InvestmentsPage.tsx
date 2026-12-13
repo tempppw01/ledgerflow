@@ -20,6 +20,7 @@ import type {
 } from '../../entities/investment/types';
 import { sendAiChatStream } from '../../features/assistant/api/openaiCompatibleClient';
 import { useTranslation } from 'react-i18next';
+import { Search, X } from 'lucide-react';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
 import { describeRequestFailure } from '../../shared/lib/requestErrorText';
 
@@ -114,6 +115,7 @@ import {
 } from './investmentAi';
 import { buildTimeContext } from '../../features/assistant/workbench/workbenchUtils';
 import { UsExtendedSessionStrip } from '../../features/investments/components/UsExtendedSessionStrip';
+import { US_OVERNIGHT_START } from '../../features/investments/model/usExtendedSession';
 import { writeCachedMarketContext } from '../../features/investments/model/investmentMarketContext';
 import {
   getTimeZoneOffsetMinutes,
@@ -1472,12 +1474,21 @@ function buildViewerTimelineSegments(
 function buildViewerExtendedSegments(
   market: GlobalMarketDefinition,
   now: Date,
-  viewerTimeZone: string
+  viewerTimeZone: string,
+  includeNight: boolean
 ) {
   const extended = market.extendedSessions ?? [];
   if (!extended.length) return [];
   return toViewerDaySegments(
-    extended.map((session) => ({ key: `x-${session.session}`, ...session })),
+    [
+      ...extended.map((session) => ({ key: `x-${session.session}`, ...session })),
+      ...(includeNight && market.id === 'us' && now.getTime() >= US_OVERNIGHT_START
+        ? [
+            { key: 'night-am', start: 0, end: 240 },
+            { key: 'night-pm', start: 1260, end: 1440 }
+          ]
+        : [])
+    ],
     viewerShiftMinutes(now, market, viewerTimeZone)
   );
 }
@@ -1486,6 +1497,13 @@ function GlobalMarketClock() {
   const tf = useTFallback();
   const [now, setNow] = useState(() => new Date());
   const [timelineExpanded, setTimelineExpanded] = useState(false);
+  const [includeNight, setIncludeNight] = useState(() => {
+    try {
+      return localStorage.getItem('ledgerflow.us-night') !== 'off';
+    } catch {
+      return true;
+    }
+  });
   const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai';
   const viewerClock = getZonedClock(now, viewerTimeZone);
   const isWeekend = viewerClock.weekday === 0 || viewerClock.weekday === 6;
@@ -1541,7 +1559,7 @@ function GlobalMarketClock() {
         </div>
       </div>
 
-      {closureNotice ? (
+      {closureNotice && timelineExpanded ? (
         <aside className="investments-market-closure-notice" aria-label={closureNotice.eyebrow}>
           <span className="investments-market-closure-icon" aria-hidden="true">
             !
@@ -1605,16 +1623,18 @@ function GlobalMarketClock() {
                 {market.flag} {tf(market.nameKey || '', market.name)}
               </span>
               <div className="investments-global-timeline-track">
-                {buildViewerExtendedSegments(market, now, viewerTimeZone).map((segment) => (
-                  <i
-                    key={segment.key}
-                    className="is-extended"
-                    style={{
-                      left: `${(segment.start / 1440) * 100}%`,
-                      width: `${((segment.end - segment.start) / 1440) * 100}%`
-                    }}
-                  />
-                ))}
+                {buildViewerExtendedSegments(market, now, viewerTimeZone, includeNight).map(
+                  (segment) => (
+                    <i
+                      key={segment.key}
+                      className="is-extended"
+                      style={{
+                        left: `${(segment.start / 1440) * 100}%`,
+                        width: `${((segment.end - segment.start) / 1440) * 100}%`
+                      }}
+                    />
+                  )
+                )}
                 {buildViewerTimelineSegments(market, now, viewerTimeZone).map((segment) => (
                   <i
                     key={segment.key}
@@ -1645,14 +1665,26 @@ function GlobalMarketClock() {
           ))}
         </div>
       )}
-      <p className="investments-global-clock-note">
-        {tf(
-          'investments.clock.timelineHint',
-          '常规交易时段 · 已换算当前时区 · 美股另标盘前盘后倒计时'
-        )}
-      </p>
-
-      <UsExtendedSessionStrip now={now} />
+      {timelineExpanded && (
+        <p className="investments-global-clock-note">
+          {tf(
+            'investments.clock.timelineHint',
+            '常规交易时段 · 已换算当前时区 · 美股另标盘前盘后倒计时'
+          )}
+        </p>
+      )}
+      <UsExtendedSessionStrip
+        now={now}
+        includeNight={includeNight}
+        onChange={(value) => {
+          setIncludeNight(value);
+          try {
+            localStorage.setItem('ledgerflow.us-night', value ? 'on' : 'off');
+          } catch {
+            /* session only */
+          }
+        }}
+      />
     </div>
   );
 }
@@ -1740,9 +1772,10 @@ function MarketClosureBanner() {
         !
       </span>
       <div>
-        <span className="investments-market-closure-eyebrow">{notice.eyebrow}</span>
-        <strong>{notice.title}</strong>
-        <p>{notice.detail}</p>
+        <details>
+          <summary>{notice.title}</summary>
+          <p>{notice.detail}</p>
+        </details>
       </div>
     </aside>
   );
@@ -4324,8 +4357,13 @@ export function InvestmentsPage() {
   const [fundLookupError, setFundLookupError] = useState('');
   const [stockLookupQuery, setStockLookupQuery] = useState('');
   const [stockLookupResults, setStockLookupResults] = useState<EastmoneyStockSearchResult[]>([]);
-  const [stockLookupStatus, setStockLookupStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [stockLookupStatus, setStockLookupStatus] = useState<
+    'idle' | 'loading' | 'empty' | 'error'
+  >('idle');
   const [stockLookupError, setStockLookupError] = useState('');
+  const stockLookupRequestRef = useRef(0);
+  const stockInputRef = useRef<HTMLInputElement>(null);
+  const [addingStockCode, setAddingStockCode] = useState<string | null>(null);
   const [selectedWatchCategoryId, setSelectedWatchCategoryId] =
     useState<WatchCategoryFilterId>('all');
   const [watchGridColumns, setWatchGridColumns] = useState<WatchGridColumnCount>(3);
@@ -5328,23 +5366,38 @@ export function InvestmentsPage() {
     }
   }
 
+  function changeStockQuery(query: string) {
+    stockLookupRequestRef.current += 1;
+    setStockLookupQuery(query);
+    setStockLookupResults([]);
+    setStockLookupError('');
+    setStockLookupStatus('idle');
+  }
+
   async function handleStockLookupSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const query = stockLookupQuery.trim();
     if (!query || stockLookupStatus === 'loading') return;
 
+    const requestId = stockLookupRequestRef.current + 1;
+    stockLookupRequestRef.current = requestId;
     setStockLookupStatus('loading');
     setStockLookupError('');
+    setStockLookupResults([]);
 
     try {
       const results = await fetchEastmoneyStockSearch(query);
+      if (stockLookupRequestRef.current !== requestId) return;
       setStockLookupResults(results);
-      setStockLookupStatus('idle');
+      setStockLookupStatus(results.length > 0 ? 'idle' : 'empty');
       if (results.length === 0) {
-        setStockLookupError('没有搜到匹配个股，换个名称或代码试试。');
+        setStockLookupError(
+          tf('investments.watchlist.stockNoResults', '没有搜到匹配个股，换个名称或代码试试。')
+        );
       }
     } catch (error) {
+      if (stockLookupRequestRef.current !== requestId) return;
       const message = describeMarketFailure(error, tf, {
         network: ['investments.stockSearch.network', '连不上行情服务(请检查网络)，稍后重试。'],
         httpStatus: ['investments.stockSearch.httpStatus', '行情服务暂时不可用，请稍后重试。']
@@ -5366,6 +5419,9 @@ export function InvestmentsPage() {
   }
 
   async function handleAddStockWatchItem(result: EastmoneyStockSearchResult) {
+    if (addingStockCode) return;
+    const requestId = stockLookupRequestRef.current;
+    setAddingStockCode(result.code);
     const secIdForStock = result.secId || undefined;
     const existing = investmentWatchlist.find(
       (item) =>
@@ -5374,39 +5430,47 @@ export function InvestmentsPage() {
           item.name === result.name)
     );
 
-    upsertInvestmentWatchItem({
-      id: existing?.id,
-      name: result.name,
-      code: result.code,
-      platform: existing?.platform || '东方财富',
-      tags: existing?.tags?.length
-        ? Array.from(
-            new Set([tf('investments.watchlist.stockFallback', '个股'), ...existing.tags])
-          ).slice(0, 8)
-        : [tf('investments.watchlist.stockFallback', '个股'), '东方财富'],
-      note:
-        existing?.note ||
-        [result.securityTypeName, result.market ? `市场 ${result.market}` : '', result.secId]
-          .filter(Boolean)
-          .join(' · '),
-      lastVerdict: existing?.lastVerdict || '已加入个股自选',
-      lastSummary: existing?.lastSummary || '手动添加的个股自选，可在卡片中记录持有份额。',
-      investmentAdvice: existing?.investmentAdvice || '先观察行情与异动，再决定是否建仓。',
-      adviceReasons: existing?.adviceReasons || [],
-      riskNotes: existing?.riskNotes || [],
-      nextActions: existing?.nextActions || [],
-      holdingShares: existing?.holdingShares,
-      // 存成字段:取个股行情要用它(以前只拼进 note,所以永远取不到价)
-      secId: result.secId || existing?.secId,
-      // 顺手取一次最新价 —— 否则要等用户手动点刷新才看得到数值
-      lastPrice: await fetchStockPriceForWatch(secIdForStock),
-      lastAnalysisAt: existing?.lastAnalysisAt || new Date().toISOString()
-    });
+    try {
+      upsertInvestmentWatchItem({
+        id: existing?.id,
+        name: result.name,
+        code: result.code,
+        platform: existing?.platform || '东方财富',
+        tags: existing?.tags?.length
+          ? Array.from(
+              new Set([tf('investments.watchlist.stockFallback', '个股'), ...existing.tags])
+            ).slice(0, 8)
+          : [tf('investments.watchlist.stockFallback', '个股'), '东方财富'],
+        note:
+          existing?.note ||
+          [result.securityTypeName, result.market ? `市场 ${result.market}` : '', result.secId]
+            .filter(Boolean)
+            .join(' · '),
+        lastVerdict: existing?.lastVerdict || '已加入个股自选',
+        lastSummary: existing?.lastSummary || '手动添加的个股自选，可在卡片中记录持有份额。',
+        investmentAdvice: existing?.investmentAdvice || '先观察行情与异动，再决定是否建仓。',
+        adviceReasons: existing?.adviceReasons || [],
+        riskNotes: existing?.riskNotes || [],
+        nextActions: existing?.nextActions || [],
+        holdingShares: existing?.holdingShares,
+        // 存成字段:取个股行情要用它(以前只拼进 note,所以永远取不到价)
+        secId: result.secId || existing?.secId,
+        // 顺手取一次最新价 —— 否则要等用户手动点刷新才看得到数值
+        lastPrice: (await fetchStockPriceForWatch(secIdForStock)) ?? existing?.lastPrice,
+        lastAnalysisAt: existing?.lastAnalysisAt || new Date().toISOString()
+      });
 
-    setSelectedWatchCategoryId('stock');
-    setStockLookupResults((current) => current.filter((stock) => stock.code !== result.code));
-    setStockLookupQuery('');
-    setToastState(`已关注“${result.name}”。`);
+      setSelectedWatchCategoryId('stock');
+      if (requestId === stockLookupRequestRef.current) changeStockQuery('');
+      setToastState(
+        tf('investments.watchlist.stockAdded', '已将「{{name}}」加入自选。').replace(
+          '{{name}}',
+          result.name
+        )
+      );
+    } finally {
+      setAddingStockCode(null);
+    }
   }
 
   async function handleFundLookupSubmit(event: FormEvent<HTMLFormElement>) {
@@ -5522,64 +5586,51 @@ export function InvestmentsPage() {
         className="investments-ai-context-bar"
         aria-label={tf('investments.aiBarAria', 'AI 投资助手入口')}
       >
-        <span className="investments-ai-context-orb" aria-hidden="true">
-          <ChatSparklesIcon className="chat-svg-icon" />
-        </span>
-        <div className="investments-ai-context-copy">
-          <strong>
-            {tf('investments.aiBarTitle', 'AI 投资助手已接入这页数据')}
-            <em className="investment-chat-agent-badge">
-              {tf('investmentAi.agentBadge', 'Agent')}
-            </em>
-          </strong>
-          <span>
-            {tf('investments.stat.positionCount', '{count} 笔持仓').replace(
-              '{count}',
-              String(activePositions.length)
-            )}{' '}
-            ·{' '}
-            {tf('investments.stat.watchCount', '{count} 只自选').replace(
-              '{count}',
-              String(investmentWatchlist.length)
-            )}{' '}
-            · {tf('investments.marketIndexPrefix', '大盘')}{' '}
-            {formatMarketPercent(averageMarketChange)} · {tf('investments.marketPrefix', '行情')}{' '}
-            {formatMarketClock(marketOverview?.updatedAt, language) ||
-              tf('investments.refreshPending', '待刷新')}
-          </span>
-        </div>
-        <div className="investments-ai-context-actions">
-          <button
-            type="button"
-            onClick={() =>
-              askInvestmentAi(
-                '请帮我做一次持仓体检：看整体盈亏、仓位集中度、风险暴露和目标缺口，告诉我最优先要调整的一到两项，并给出具体金额或比例。',
-                { type: 'position', label: tf('investments.tab.checkup', '持仓体检') }
-              )
-            }
-          >
-            {tf('investments.tab.checkup', '持仓体检')}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              askInvestmentAi(
-                buildInvestmentMarketAskPrompt({
-                  marketChange: averageMarketChange,
-                  themes: marketThemeBoards
-                    .slice()
-                    .sort((a, b) => (b.changePercent || 0) - (a.changePercent || 0))
-                    .slice(0, 3)
-                    .map((item) => item.name),
-                  news: marketNews[0]?.title
-                }),
-                { type: 'market', label: tf('investments.ask.review', '今日行情复盘') }
-              )
-            }
-          >
-            {tf('investments.tab.review', '今日复盘')}
-          </button>
-        </div>
+        <InvestmentChatPanel
+          showHero={false}
+          floating
+          defaultWebEnabled
+          contextNote={marketContextSummary}
+          focus={aiFocus}
+          requestedPrompt={aiPromptRequest}
+        />
+        <details className="investment-quick-actions">
+          <summary>
+            {tf('investments.tab.checkup', '持仓体检')} / {tf('investments.tab.review', '今日复盘')}
+          </summary>
+          <div className="investments-ai-context-actions">
+            <button
+              type="button"
+              onClick={() =>
+                askInvestmentAi(
+                  '请帮我做一次持仓体检：看整体盈亏、仓位集中度、风险暴露和目标缺口，告诉我最优先要调整的一到两项，并给出具体金额或比例。',
+                  { type: 'position', label: tf('investments.tab.checkup', '持仓体检') }
+                )
+              }
+            >
+              {tf('investments.tab.checkup', '持仓体检')}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                askInvestmentAi(
+                  buildInvestmentMarketAskPrompt({
+                    marketChange: averageMarketChange,
+                    themes: marketThemeBoards
+                      .slice()
+                      .sort((a, b) => (b.changePercent || 0) - (a.changePercent || 0))
+                      .slice(0, 3)
+                      .map((item) => item.name),
+                    news: marketNews[0]?.title
+                  }),
+                  { type: 'market', label: tf('investments.ask.review', '今日行情复盘') }
+                )
+              }
+            >
+              {tf('investments.tab.review', '今日复盘')}
+            </button>
+          </div>
+        </details>
       </section>
 
       <nav
@@ -5785,6 +5836,7 @@ export function InvestmentsPage() {
                 <div className="investments-fund-lookup-row">
                   <input
                     id="investment-stock-query"
+                    ref={stockInputRef}
                     type="search"
                     autoComplete="off"
                     value={stockLookupQuery}
@@ -5792,26 +5844,42 @@ export function InvestmentsPage() {
                       'investments.watchlist.addStockPlaceholder',
                       tf('investments.watchlist.addStockPlaceholder', '搜索股票名、代码或拼音')
                     )}
-                    onChange={(event) => {
-                      setStockLookupQuery(event.target.value);
-                      if (stockLookupError) setStockLookupError('');
-                      if (stockLookupStatus === 'error') setStockLookupStatus('idle');
-                    }}
-                    disabled={stockLookupStatus === 'loading'}
+                    onChange={(event) => changeStockQuery(event.target.value)}
                   />
+                  {stockLookupQuery ? (
+                    <button
+                      type="button"
+                      className="investments-stock-lookup-clear"
+                      aria-label={tf('investments.watchlist.clearStockQuery', '清除股票搜索')}
+                      title={tf('investments.watchlist.clearStockQuery', '清除股票搜索')}
+                      onClick={() => {
+                        changeStockQuery('');
+                        stockInputRef.current?.focus();
+                      }}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  ) : null}
                   <button
                     type="submit"
                     className="button-with-icon primary"
                     disabled={stockLookupStatus === 'loading' || !stockLookupQuery.trim()}
                   >
-                    <img src={INFO_ICON_URL} alt="" aria-hidden="true" />
+                    <Search size={15} aria-hidden="true" />
                     {stockLookupStatus === 'loading'
                       ? tf('investments.watchlist.stockSearching', '搜索中')
                       : tf('investments.watchlist.searchStock', '搜索个股')}
                   </button>
                 </div>
                 {stockLookupError ? (
-                  <p className="investments-fund-lookup-error" role="alert">
+                  <p
+                    className={
+                      stockLookupStatus === 'error'
+                        ? 'investments-fund-lookup-message is-error'
+                        : 'investments-fund-lookup-message'
+                    }
+                    role={stockLookupStatus === 'error' ? 'alert' : 'status'}
+                  >
                     {stockLookupError}
                   </p>
                 ) : null}
@@ -5828,6 +5896,8 @@ export function InvestmentsPage() {
                         key={result.secId}
                         type="button"
                         className="investments-stock-lookup-result"
+                        disabled={addingStockCode !== null}
+                        aria-busy={addingStockCode === result.code}
                         onClick={() => handleAddStockWatchItem(result)}
                       >
                         <span>
@@ -5845,7 +5915,7 @@ export function InvestmentsPage() {
                 ) : null}
               </form>
 
-              {investmentWatchlist.length === 0 ? (
+              {investmentWatchlist.length === 0 && stockLookupResults.length === 0 ? (
                 <div className="investments-watchlist-empty">
                   <strong>{tf('investments.watchlist.emptyTitle', '还没有自选基金或个股')}</strong>
                   <p>
@@ -6294,16 +6364,6 @@ export function InvestmentsPage() {
             </aside>
           </section>
         ) : null}
-
-        <InvestmentChatPanel
-          showHero={false}
-          floating
-          floatingPosition="bottom-right"
-          defaultWebEnabled
-          contextNote={marketContextSummary}
-          focus={aiFocus}
-          requestedPrompt={aiPromptRequest}
-        />
       </section>
 
       <Toast

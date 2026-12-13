@@ -1,179 +1,38 @@
 .theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  padding: 0;
-  border-radius: var(--radius-full);
+  position: relative;
+}
+.theme-switcher button {
+  background: transparent;
   border: 0;
-  background: transparent;
-  overflow: hidden;
-  transition:
-    gap var(--transition-base),
-    border-color var(--transition-fast),
-    background var(--transition-fast),
-    box-shadow var(--transition-fast);
 }
-
-@media (hover: hover) {
-  .theme-switcher:hover {
-    gap: 4px;
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-  }
-}
-.theme-switcher:has(.theme-icon-btn:focus-visible) {
-  gap: 4px;
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-.theme-icon-btn {
-  min-width: 0;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+.theme-switcher .theme-icon-btn {
+  width: 40px;
+  height: 44px;
   padding: 0;
-  border-radius: var(--radius-full);
-  border: 1px solid transparent;
-  background: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  overflow: hidden;
-  transition:
-    width var(--transition-base),
-    flex-basis var(--transition-base),
-    opacity var(--transition-fast),
-    transform var(--transition-fast),
-    background var(--transition-fast),
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
-  font-size: 14px;
 }
-
-.theme-switcher:not(:hover):not(:has(.theme-icon-btn:focus-visible)) .theme-icon-btn:not(.active) {
-  width: 0;
-  flex-basis: 0;
-  border-width: 0;
-  opacity: 0;
-  transform: scale(0.72);
-  pointer-events: none;
+.theme-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  min-width: 164px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-dropdown);
+  background: var(--color-bg-elevated);
 }
-
-@media (hover: hover) {
-  .theme-icon-btn:hover {
-    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-  }
+.theme-options button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: start;
+  gap: 10px;
+  padding: 8px 10px;
 }
-
-.theme-icon {
-  display: block;
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  object-fit: contain;
+.theme-options button[aria-checked='true'] {
+  background: var(--color-primary-bg);
+  color: var(--color-primary-text);
 }
-
-.theme-icon-btn.active {
-  border-color: transparent;
-  background: transparent;
-  color: var(--color-primary);
-  box-shadow: none;
-}
-
-.theme-icon-btn.active .theme-icon {
-  filter: none;
-}
-
-@media (max-width: 768px) {
-  .theme-switcher {
-    width: auto;
-    height: 44px;
-    min-height: 44px;
-    max-height: 44px;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 0;
-    padding: 0;
-    border-radius: var(--radius-full);
-    background: transparent;
-    overflow: visible;
-  }
-
-  @media (hover: hover) {
-    .theme-switcher:hover {
-      width: auto;
-      gap: 2px;
-    }
-  }
-  .theme-switcher:has(.theme-icon-btn:focus-visible),
-  .theme-switcher[data-expanded='true'] {
-    width: auto;
-    gap: 2px;
-  }
-
-  .theme-icon-btn {
-    position: relative;
-    width: 44px;
-    min-width: 44px;
-    max-width: 44px;
-    height: 44px;
-    min-height: 44px;
-    max-height: 44px;
-    flex: 0 0 44px;
-    padding: 0;
-    border-radius: 999px;
-  }
-
-  /*
-   * 折叠成「只露当前项」时,**必须**给键盘焦点留一条出口。
-   *
-   * 上面桌面那条(第 57 行)带 `:not(:has(.theme-icon-btn:focus-visible))`,
-   * 所以 Tab 到隐藏项时它们会展开回 30px;这一段漏了同样的例外,于是 ≤768px 下
-   * 「深色 / 浅色」两个按钮是 0 宽、还能被 Tab 命中 —— 实测聚焦时 box 0x32,
-   * 键盘用户完全看不到焦点停在哪(2.4.7)。窄窗口的笔记本、外接键盘的手机都会踩到。
-   */
-  .theme-switcher:not([data-expanded='true']):not(:has(.theme-icon-btn:focus-visible))
-    .theme-icon-btn:not(.active) {
-    width: 0;
-    min-width: 0;
-    max-width: 0;
-    flex-basis: 0;
-    border-width: 0;
-    opacity: 0;
-    transform: scale(0.72);
-    pointer-events: none;
-  }
-
-  .theme-switcher[data-expanded='true'] .theme-icon-btn:not(.active),
-  .theme-switcher[data-expanded='true']:not(:hover):not(:has(.theme-icon-btn:focus-visible))
-    .theme-icon-btn:not(.active) {
-    width: 44px;
-    min-width: 44px;
-    max-width: 44px;
-    flex-basis: 44px;
-    border-width: 1px;
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-
-  .theme-icon {
-    width: 16px;
-    height: 16px;
-  }
-
-  .theme-icon-btn.active {
-    border-color: transparent;
-    background: transparent;
-    color: var(--color-primary);
-    box-shadow: none;
-  }
-
-  .theme-icon-btn.active .theme-icon {
-    filter: none;
-  }
+.theme-options .lucide-check {
+  margin-left: auto;
 }

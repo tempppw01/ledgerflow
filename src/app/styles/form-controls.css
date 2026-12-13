@@ -32,3 +32,63 @@
 :is(input, select, textarea):not([type='checkbox']):not([type='radio']) {
   border-color: var(--color-border-control);
 }
+
+.field {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:where(.field, .vi-field, .quick-add-meta-field) > :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  font-family: inherit;
+  border-radius: var(--radius-control);
+}
+
+:where(.field, .vi-field, .quick-add-meta-field)
+  > :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select) {
+  min-height: var(--vi-control-height);
+}
+
+:is(input, textarea)::placeholder {
+  color: var(--color-text-placeholder);
+  opacity: 1;
+}
+
+[data-theme='dark']
+  :is(select, input[type='date'], input[type='datetime-local'], input[type='time']) {
+  color-scheme: dark;
+}
+
+:is(input, select, textarea):not([type='checkbox']):not([type='radio']):focus {
+  border-color: var(--color-primary-text);
+}
+
+:is(input, select, textarea):not([type='checkbox']):not([type='radio'])[aria-invalid='true'] {
+  border-color: var(--color-danger-text);
+  box-shadow: 0 0 0 3px var(--color-danger-bg);
+}
+
+:is(input, select, textarea):disabled {
+  cursor: not-allowed;
+}
+
+.field .error,
+.quick-add-main .error,
+.transaction-edit-form .error {
+  color: var(--color-danger-text);
+  font-size: var(--font-sm);
+  margin: 0;
+}
+
+@media (max-width: 768px) {
+  :is(.field, .vi-field, .quick-add-meta-field)
+    > :is(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+      select,
+      textarea
+    ) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

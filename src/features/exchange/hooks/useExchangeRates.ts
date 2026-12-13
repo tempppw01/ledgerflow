@@ -51,16 +51,21 @@ export function useExchangeRates(initialBase = 'CNY'): UseExchangeRatesReturn {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fromCache, setFromCache] = useState(false);
-  const mountedRef = useRef(true);
+  const requestId = useRef<symbol | null>(null);
   const latestRatesMapRef = useRef<Record<string, number>>({});
 
   const load = useCallback(
     async (forceRefresh = false) => {
+      const id = Symbol();
+      requestId.current = id;
       setLoading(true);
       setError(null);
 
       // 1. 先读缓存用于秒开，同时继续后台拉取最新数据，避免“看起来没跟互联网同步”。
       if (!forceRefresh) {
+        setRates([]);
+        setDate('');
+        setFromCache(false);
         const cached = readCache(base);
         if (cached) {
           latestRatesMapRef.current = cached.rates;
@@ -73,14 +78,14 @@ export function useExchangeRates(initialBase = 'CNY'): UseExchangeRatesReturn {
       // 2. 请求 API（无论是否命中缓存，都尝试刷新）
       try {
         const data = await fetchLatestRates(base);
-        if (!mountedRef.current) return;
+        if (id !== requestId.current) return;
         writeCache(base, data.date, data.rates);
         setRates(toSortedRates(data.rates, latestRatesMapRef.current));
         latestRatesMapRef.current = data.rates;
         setDate(data.date);
         setFromCache(false);
       } catch (err) {
-        if (!mountedRef.current) return;
+        if (id !== requestId.current) return;
         // 3. 离线回退：尝试缓存
         const stale = readCache(base);
         if (stale) {
@@ -96,18 +101,17 @@ export function useExchangeRates(initialBase = 'CNY'): UseExchangeRatesReturn {
           );
         }
       } finally {
-        if (mountedRef.current) setLoading(false);
+        if (id === requestId.current) setLoading(false);
       }
     },
     [base]
   );
 
   useEffect(() => {
-    mountedRef.current = true;
     latestRatesMapRef.current = {};
     void load();
     return () => {
-      mountedRef.current = false;
+      requestId.current = null;
     };
   }, [load]);
 

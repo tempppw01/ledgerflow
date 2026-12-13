@@ -20,6 +20,27 @@ import {
 const at = (iso: string) => new Date(iso);
 
 describe('resolveUsExtendedView', () => {
+  it('23/5: Sunday 21 ET through Friday 20 ET with daily breaks', () => {
+    for (const [time, session] of [
+      ['2026-12-07T02:00Z', 'overnight'],
+      ['2026-12-07T08:59Z', 'overnight'],
+      ['2026-12-07T09:00Z', 'pre'],
+      ['2026-12-08T01:00Z', null],
+      ['2026-12-08T02:00Z', 'overnight'],
+      ['2026-12-12T02:00Z', null]
+    ] as const)
+      expect(resolveUsExtendedView(at(time)).activeSession).toBe(session);
+    expect(resolveUsExtendedView(at('2026-12-07T02:00Z'), false).activeSession).toBeNull();
+    expect(resolveUsExtendedView(at('2026-12-08T01:30Z')).overnight?.countdownMs).toBe(1800000);
+  });
+  it('counts elapsed hours across DST weekends', () => {
+    expect(resolveUsExtendedView(at('2027-03-13T01:00Z')).overnight?.countdownMs).toBe(
+      48 * 3600000
+    );
+    expect(resolveUsExtendedView(at('2027-11-06T00:00Z')).overnight?.countdownMs).toBe(
+      50 * 3600000
+    );
+  });
   it('盘前时段:盘前进行中,盘后还是「今天」', () => {
     // 周五 05:00 ET
     const view = resolveUsExtendedView(at('2026-11-27T10:00:00Z'));

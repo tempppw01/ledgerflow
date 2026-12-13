@@ -2,6 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDialogFocus } from '../../../shared/lib/useDialogFocus';
 import { createPortal } from 'react-dom';
 import {
+  X,
+  ChartPie,
+  ListChecks,
+  Eye,
+  EyeOff,
+  SlidersHorizontal,
+  ListFilter,
+  Plus
+} from 'lucide-react';
+import {
   TransactionDatePreset,
   TransactionFilterState,
   TransactionSourceFilter,
@@ -15,14 +25,7 @@ import {
   MAX_COLUMN_WIDTH
 } from '../model/transactionColumns';
 import { BillImportMode } from '../../../shared/lib/billImport';
-import {
-  ARCHIVE_ICON_URL,
-  CALENDAR_ICON_URL,
-  DASHBOARD_ICON_URL,
-  EYE_ICON_URL,
-  EYE_OFF_ICON_URL,
-  SETTINGS_ICON_URL
-} from '../../../shared/config/brandAssets';
+import { CALENDAR_ICON_URL } from '../../../shared/config/brandAssets';
 import { DatePicker } from '../../../shared/ui/DatePicker';
 import { useTFallback } from '../../../shared/lib/useTFallback';
 
@@ -59,6 +62,9 @@ interface TransactionFiltersProps {
   onTogglePrivacy: () => void;
   sidePanelVisible: boolean;
   onToggleSidePanel: () => void;
+  columnFiltersOpen?: boolean;
+  columnFiltersActive?: boolean;
+  onToggleColumnFilters?: () => void;
 }
 
 export function TransactionFilters({
@@ -91,7 +97,10 @@ export function TransactionFilters({
   privacyMode,
   onTogglePrivacy,
   sidePanelVisible,
-  onToggleSidePanel
+  onToggleSidePanel,
+  columnFiltersOpen,
+  columnFiltersActive,
+  onToggleColumnFilters
 }: TransactionFiltersProps) {
   const tf = useTFallback();
   /*
@@ -111,6 +120,7 @@ export function TransactionFilters({
     return ordered;
   }, [columnOptions, columnOrder]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const keywordRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const filterDialogRef = useRef<HTMLDivElement | null>(null);
   // 筛选面板是 aria-modal 的弹层:焦点收进来、Tab 留在里面、关闭后还给「筛选设置」按钮。
@@ -121,7 +131,11 @@ export function TransactionFilters({
   );
   const advancedChangeCount =
     (filters.source !== 'all' ? 1 : 0) +
-    (hiddenColumnCount > 0 ? 1 : 0) +
+    (columnOptions.some(
+      ({ key }) => visibleColumns[key] !== (key !== 'orderNo' && key !== 'merchantOrderNo')
+    )
+      ? 1
+      : 0) +
     (importMode !== 'incremental' ? 1 : 0);
 
   useEffect(() => {
@@ -178,15 +192,29 @@ export function TransactionFilters({
           style={{ marginBottom: 0 }}
         >
           <label htmlFor="tx-filter-keyword">{tf('transactions.filters.keyword', '关键词')}</label>
-          <input
-            id="tx-filter-keyword"
-            placeholder={tf(
-              'transactions.filters.keywordPlaceholder',
-              tf('transactions.filters.keywordPlaceholder', '搜索备注或标签')
-            )}
-            value={filters.keyword}
-            onChange={(event) => onKeywordChange(event.target.value)}
-          />
+          <div className="transaction-filter-keyword-control">
+            <input
+              id="tx-filter-keyword"
+              ref={keywordRef}
+              placeholder={tf('transactions.filters.keywordPlaceholder', '搜索备注或标签')}
+              value={filters.keyword}
+              onChange={(event) => onKeywordChange(event.target.value)}
+            />
+            {filters.keyword ? (
+              <button
+                type="button"
+                className="transaction-filter-keyword-clear"
+                aria-label={tf('transactions.filters.clearKeyword', '清除关键词')}
+                title={tf('transactions.filters.clearKeyword', '清除关键词')}
+                onClick={() => {
+                  onKeywordChange('');
+                  keywordRef.current?.focus();
+                }}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
         </div>
 
         <div className="field transaction-filter-field" style={{ marginBottom: 0 }}>
@@ -251,7 +279,7 @@ export function TransactionFilters({
               {tf('transactions.filters.quickAdd', '记一笔')}
             </span>
             <span className="transaction-filters-quick-add-plus" aria-hidden="true">
-              +
+              <Plus size={17} />
             </span>
           </button>
         </div>
@@ -348,12 +376,7 @@ export function TransactionFilters({
               : tf('transactions.filters.viewInsights', '查看洞察')
           }
         >
-          <img
-            className="transaction-filter-trigger-icon"
-            src={DASHBOARD_ICON_URL}
-            alt=""
-            aria-hidden="true"
-          />
+          <ChartPie size={16} aria-hidden="true" />
           <span className="transaction-filter-trigger-label">
             <span className="transaction-filter-trigger-label-full">
               {sidePanelVisible
@@ -390,12 +413,7 @@ export function TransactionFilters({
                 : tf('transactions.filters.bulk', '批量操作')
             }
           >
-            <img
-              className="transaction-filter-trigger-icon"
-              src={ARCHIVE_ICON_URL}
-              alt=""
-              aria-hidden="true"
-            />
+            <ListChecks size={16} aria-hidden="true" />
             <span className="transaction-filter-trigger-label">
               <span className="transaction-filter-trigger-label-full">
                 {bulkSelectionEnabled
@@ -423,12 +441,11 @@ export function TransactionFilters({
                 : tf('transactions.filters.privacy', '隐私模式')
             }
           >
-            <img
-              className="transaction-filter-trigger-icon"
-              src={privacyMode ? EYE_OFF_ICON_URL : EYE_ICON_URL}
-              alt=""
-              aria-hidden="true"
-            />
+            {privacyMode ? (
+              <EyeOff size={16} aria-hidden="true" />
+            ) : (
+              <Eye size={16} aria-hidden="true" />
+            )}
             <span className="transaction-filter-trigger-label">
               <span className="transaction-filter-trigger-label-full">
                 {privacyMode
@@ -442,6 +459,19 @@ export function TransactionFilters({
           </button>
         </div>
 
+        {onToggleColumnFilters && (
+          <button
+            type="button"
+            className={`transaction-filter-trigger tx-column-toggle ${columnFiltersOpen || columnFiltersActive ? 'active' : ''}`}
+            aria-expanded={columnFiltersOpen}
+            onClick={onToggleColumnFilters}
+          >
+            <ListFilter size={16} aria-hidden="true" />
+            {columnFiltersActive
+              ? tf('transactions.filters.columnsActive', '列筛选中')
+              : tf('transactions.filters.columnsToggle', '按列筛选')}
+          </button>
+        )}
         <div ref={menuRef} className={`transaction-filter-popover ${menuOpen ? 'open' : ''}`}>
           <button
             type="button"
@@ -458,12 +488,7 @@ export function TransactionFilters({
               tf('transactions.filters.settings', '筛选设置')
             )}
           >
-            <img
-              className="transaction-filter-trigger-icon"
-              src={SETTINGS_ICON_URL}
-              alt=""
-              aria-hidden="true"
-            />
+            <SlidersHorizontal size={16} aria-hidden="true" />
             <span className="transaction-filter-trigger-label">
               <span className="transaction-filter-trigger-label-full">
                 {tf('transactions.filters.settings', '筛选设置')}
@@ -580,7 +605,10 @@ export function TransactionFilters({
                         </div>
                         <div className="transaction-column-check-grid">
                           {orderedColumnOptions.map((option, index) => (
-                            <div key={`filter-col-${option.key}`} className="transaction-column-check-row">
+                            <div
+                              key={`filter-col-${option.key}`}
+                              className="transaction-column-check-row"
+                            >
                               <label>
                                 <input
                                   type="checkbox"
@@ -603,10 +631,10 @@ export function TransactionFilters({
                                     'transactions.filters.moveColumnUp',
                                     '上移 {label}'
                                   ).replace('{label}', option.label)}
-                                  title={tf('transactions.filters.moveColumnUp', '上移 {label}').replace(
-                                    '{label}',
-                                    option.label
-                                  )}
+                                  title={tf(
+                                    'transactions.filters.moveColumnUp',
+                                    '上移 {label}'
+                                  ).replace('{label}', option.label)}
                                   onClick={() =>
                                     onColumnReorder(option.key, orderedColumnOptions[index - 1].key)
                                   }
@@ -650,17 +678,17 @@ export function TransactionFilters({
                                     'transactions.filters.narrowColumn',
                                     '收窄 {label}'
                                   ).replace('{label}', option.label)}
-                                  title={tf('transactions.filters.narrowColumn', '收窄 {label}').replace(
-                                    '{label}',
-                                    option.label
-                                  )}
+                                  title={tf(
+                                    'transactions.filters.narrowColumn',
+                                    '收窄 {label}'
+                                  ).replace('{label}', option.label)}
                                   onClick={() =>
                                     onColumnResize(
                                       option.key,
                                       clampColumnWidth(
                                         option.key,
-                                        (columnWidths[option.key] ?? getMinColumnWidth(option.key)) -
-                                          COLUMN_KEYBOARD_STEP
+                                        (columnWidths[option.key] ??
+                                          getMinColumnWidth(option.key)) - COLUMN_KEYBOARD_STEP
                                       )
                                     )
                                   }
@@ -678,17 +706,17 @@ export function TransactionFilters({
                                     'transactions.filters.widenColumn',
                                     '加宽 {label}'
                                   ).replace('{label}', option.label)}
-                                  title={tf('transactions.filters.widenColumn', '加宽 {label}').replace(
-                                    '{label}',
-                                    option.label
-                                  )}
+                                  title={tf(
+                                    'transactions.filters.widenColumn',
+                                    '加宽 {label}'
+                                  ).replace('{label}', option.label)}
                                   onClick={() =>
                                     onColumnResize(
                                       option.key,
                                       clampColumnWidth(
                                         option.key,
-                                        (columnWidths[option.key] ?? getMinColumnWidth(option.key)) +
-                                          COLUMN_KEYBOARD_STEP
+                                        (columnWidths[option.key] ??
+                                          getMinColumnWidth(option.key)) + COLUMN_KEYBOARD_STEP
                                       )
                                     )
                                   }

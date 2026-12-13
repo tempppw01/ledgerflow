@@ -1,4 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  BusFront,
+  CreditCard,
+  House,
+  HeartPulse,
+  PiggyBank,
+  ReceiptText,
+  ShoppingBag,
+  Ticket,
+  Utensils,
+  Wallet,
+  RotateCcw,
+  Ellipsis
+} from 'lucide-react';
 import { useMenuKeyboard } from '../../../shared/lib/useMenuKeyboard';
 import { createPortal } from 'react-dom';
 import { TransactionItem, TransactionStatus } from '../../../entities/transaction/types';
@@ -28,6 +44,25 @@ import {
 } from '../../../shared/config/brandAssets';
 
 const NOTE_MAX_LENGTH = 22;
+const categoryIcons = [
+  [/餐|饮|食品|外卖|food|dining/i, Utensils],
+  [/交通|出行|打车|transport/i, BusFront],
+  [/居|房|租|水电|rent|home/i, House],
+  [/购物|日用|服饰|shop/i, ShoppingBag],
+  [/医|健康|health/i, HeartPulse],
+  [/娱乐|休闲|电影|entertain/i, Ticket],
+  [/工资|薪|收入|salary|income/i, Wallet]
+] as const;
+
+function CategoryLabel({ name }: { name: string }) {
+  const Icon = categoryIcons.find(([pattern]) => pattern.test(name))?.[1] ?? ReceiptText;
+  return (
+    <span className="tx-category">
+      <Icon size={16} aria-hidden="true" />
+      <span>{name}</span>
+    </span>
+  );
+}
 const ALIPAY_ACCOUNT_PATTERN = /(支付宝|alipay)/i;
 const WECHAT_ACCOUNT_PATTERN = /(微信|wechat|weixin)/i;
 const BANK_ACCOUNT_PATTERN =
@@ -232,6 +267,7 @@ interface TransactionTableProps {
    * 为了首屏聚焦流水，默认由外层决定是否展示。
    */
   showTaskSummary?: boolean;
+  showColumnFilters?: boolean;
   selectedIds: string[];
   bulkSelectionEnabled: boolean;
   canSelectAllOnPage: boolean;
@@ -309,6 +345,7 @@ export function TransactionTable({
   highlightId,
   privacyMode = false,
   showTaskSummary = true,
+  showColumnFilters = true,
   selectedIds,
   bulkSelectionEnabled,
   canSelectAllOnPage,
@@ -379,9 +416,7 @@ export function TransactionTable({
    */
   const [rovingRowId, setRovingRowId] = useState<string | null>(null);
   /* 列宽手柄聚焦时量到的真实宽度(没手动调过的列没有 columnWidths 记录)。 */
-  const [resizerMeasure, setResizerMeasure] = useState<{ key: string; width: number } | null>(
-    null
-  );
+  const [resizerMeasure, setResizerMeasure] = useState<{ key: string; width: number } | null>(null);
   const dragColumnRef = useRef<TransactionColumnKey | null>(null);
   const resizeStateRef = useRef<{
     key: TransactionColumnKey;
@@ -427,7 +462,7 @@ export function TransactionTable({
               ? tf('transactions.table.type.repayment', '还款')
               : tf('transactions.table.type.expense', '支出');
       case 'category':
-        return categoryName;
+        return <CategoryLabel name={categoryName} />;
       case 'status':
         return formatTransactionStatus(item.status, tf);
       case 'account':
@@ -559,10 +594,7 @@ export function TransactionTable({
       const { key, startX, startWidth } = resizeStateRef.current;
       const next = Math.min(
         MAX_COLUMN_WIDTH,
-        Math.max(
-          getMinColumnWidth(key),
-          Math.round(startWidth + (event.clientX - startX))
-        )
+        Math.max(getMinColumnWidth(key), Math.round(startWidth + (event.clientX - startX)))
       );
       onColumnResize(key, next);
     };
@@ -907,7 +939,7 @@ export function TransactionTable({
                     );
                   })}
                 </tr>
-                <tr className="transaction-filter-row">
+                <tr className="transaction-filter-row" hidden={!showColumnFilters}>
                   {bulkSelectionEnabled ? <th className="transaction-select-col" /> : null}
                   {orderedColumns.map((column) => {
                     if (!visibleColumns[column.key]) return null;
@@ -1117,17 +1149,15 @@ export function TransactionTable({
                         /* roving tabindex:整张表只有一行进 Tab 顺序(没操作过时是第一行),
                            ↓/↑ 换行,Enter/空格 开详情。行内还有其他可聚焦控件(复选框等),
                            所以这里只解决"整行点开详情"这一个动作的键盘可达性。 */
-                        tabIndex={
-                          (rovingRowId ?? rows[0]?.item.id) === item.id ? 0 : -1
-                        }
+                        tabIndex={(rovingRowId ?? rows[0]?.item.id) === item.id ? 0 : -1}
                         onFocus={() => setRovingRowId(item.id)}
                         onKeyDown={(event) => {
                           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                             event.preventDefault();
                             const all = Array.from(
-                              event.currentTarget.parentElement?.querySelectorAll<
-                                HTMLTableRowElement
-                              >('tr.transaction-row-clickable') ?? []
+                              event.currentTarget.parentElement?.querySelectorAll<HTMLTableRowElement>(
+                                'tr.transaction-row-clickable'
+                              ) ?? []
                             );
                             const at = all.indexOf(event.currentTarget);
                             all[at + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
@@ -1141,9 +1171,7 @@ export function TransactionTable({
                         className={`transaction-row-clickable ${
                           highlightId === item.id ? 'transaction-row-highlight' : ''
                         } ${
-                          isTransactionRefundLike(item)
-                            ? 'transaction-row-refund-like'
-                            : ''
+                          isTransactionRefundLike(item) ? 'transaction-row-refund-like' : ''
                         }`.trim()}
                         onClick={(event) => {
                           event.currentTarget.focus();
@@ -1180,41 +1208,15 @@ export function TransactionTable({
                               categoryName,
                               accountName
                             });
-                            const typeBadgeMap: Record<
-                              TransactionItem['type'],
-                              { short: string; label: string }
-                            > = {
-                              income: {
-                                short: tf('transactions.table.badge.income', '收'),
-                                label: tf('transactions.table.type.income', '收入')
-                              },
-                              expense: {
-                                short: tf('transactions.table.badge.expense', '支'),
-                                label: tf('transactions.table.type.expense', '支出')
-                              },
-                              budget: {
-                                short: tf('transactions.table.badge.budget', '预'),
-                                label: tf('transactions.table.type.budget', '预算')
-                              },
-                              repayment: {
-                                short: tf('transactions.table.badge.repayment', '还'),
-                                label: tf('transactions.table.type.repayment', '还款')
-                              }
-                            };
                             const isAdjustment = isTransactionRefundLike(item);
-                            const badge =
-                              isAdjustment && item.adjustmentKind
-                                ? {
-                                    short:
-                                      item.adjustmentKind === 'refund'
-                                        ? tf('transactions.table.badge.refund', '退')
-                                        : tf('transactions.table.badge.reversal', '冲'),
-                                    label:
-                                      item.adjustmentKind === 'refund'
-                                        ? tf('transactions.table.type.refund', '退款')
-                                        : tf('transactions.table.type.reversal', '冲正')
-                                  }
-                                : typeBadgeMap[item.type];
+                            const DirectionIcon = isAdjustment
+                              ? RotateCcw
+                              : {
+                                  income: ArrowDownLeft,
+                                  expense: ArrowUpRight,
+                                  budget: PiggyBank,
+                                  repayment: CreditCard
+                                }[item.type];
                             const badgeTone = isAdjustment
                               ? getTransactionDirection(item) === 'inflow'
                                 ? 'income'
@@ -1230,16 +1232,16 @@ export function TransactionTable({
                               ? `${tf('txPage.table.anomalyHintHead', `该笔金额明显高于当前均值（均值约 `)}${formatCurrencyAuto(expenseAverage)}${tf('txPage.table.anomalyHintTail', `）。建议检查是否重复记账。`)}`
                               : '';
 
-                            if (badge) {
+                            if (DirectionIcon && typeof typeLabel === 'string') {
                               return (
                                 <td key={`${item.id}-${column.key}`}>
                                   <div className="transaction-type-cell">
                                     <span
                                       className={`transaction-type-badge transaction-type-badge-${badgeTone}`}
-                                      aria-label={badge.label}
-                                      title={badge.label}
+                                      aria-label={typeLabel}
+                                      title={typeLabel}
                                     >
-                                      {badge.short}
+                                      <DirectionIcon size={16} aria-hidden="true" />
                                     </span>
                                     {isAiSource ? (
                                       <span className="transaction-inline-tag transaction-inline-tag-ai">
@@ -1471,6 +1473,11 @@ export function TransactionTable({
                                 : 'transaction-amount-expense'
                             }`}
                           >
+                            {getTransactionDirection(item) === 'inflow' ? (
+                              <ArrowDownLeft aria-hidden="true" size={16} />
+                            ) : (
+                              <ArrowUpRight aria-hidden="true" size={16} />
+                            )}
                             {privacyMode ? maskAmount() : formatCurrencyAuto(item.amount)}
                           </strong>
                         </div>
@@ -1520,7 +1527,7 @@ export function TransactionTable({
                               });
                             }}
                           >
-                            ⋯
+                            <Ellipsis size={18} aria-hidden="true" />
                           </button>
                         ) : null}
                       </header>
@@ -1539,7 +1546,8 @@ export function TransactionTable({
                         </small>
                       ) : null}
                       <small>
-                        {formatDate(item.date)} · {categoryName} · {renderAccountLabel(accountName)}
+                        {formatDate(item.date)} · <CategoryLabel name={categoryName} /> ·{' '}
+                        {renderAccountLabel(accountName)}
                       </small>
                     </div>
                     <button
@@ -1617,32 +1625,16 @@ export function TransactionTable({
                   名字里并不含屏幕上的字 —— 语音控制用户喊「首页」匹配不到。
                   现在不写 aria-label,让可见文字直接当可访问名(与 GOV.UK 等设计系统做法一致)。 */}
               <div className="transaction-page-nav">
-                <button
-                  type="button"
-                  disabled={page === 1}
-                  onClick={onFirstPage}
-                >
+                <button type="button" disabled={page === 1} onClick={onFirstPage}>
                   {tf('transactions.table.pager.shortFirst', '首页')}
                 </button>
-                <button
-                  type="button"
-                  disabled={page === 1}
-                  onClick={onPrevPage}
-                >
+                <button type="button" disabled={page === 1} onClick={onPrevPage}>
                   {tf('transactions.table.pager.shortPrev', '上页')}
                 </button>
-                <button
-                  type="button"
-                  disabled={page === pages}
-                  onClick={onNextPage}
-                >
+                <button type="button" disabled={page === pages} onClick={onNextPage}>
                   {tf('transactions.table.pager.shortNext', '下页')}
                 </button>
-                <button
-                  type="button"
-                  disabled={page === pages}
-                  onClick={onLastPage}
-                >
+                <button type="button" disabled={page === pages} onClick={onLastPage}>
                   {tf('transactions.table.pager.shortLast', '末页')}
                 </button>
               </div>

@@ -184,8 +184,8 @@ const DEFAULT_VISIBLE_COLUMNS: Record<TransactionColumnKey, boolean> = {
   category: true,
   account: true,
   amount: true,
-  orderNo: true,
-  merchantOrderNo: true,
+  orderNo: false,
+  merchantOrderNo: false,
   note: true
 };
 
@@ -525,6 +525,7 @@ export function TransactionsPage() {
   const [shareIncludeAccount, setShareIncludeAccount] = useState(true);
 
   const [quickFilters, setQuickFilters] = useState<TransactionQuickFilters>(DEFAULT_QUICK_FILTERS);
+  const [columnFiltersOpen, setColumnFiltersOpen] = useState(false);
 
   useEffect(() => {
     const note = searchParams.get('note') ?? '';
@@ -1251,6 +1252,13 @@ export function TransactionsPage() {
     const validation = validateQuickAddDraft(draft);
     if (!validation.ok) {
       setQuickAddErrorKey(QUICK_ADD_ERROR_KEYS[validation.reason].key);
+      if (validation.reason === 'invalidAmount') quickAddAmountInputRef.current?.focus();
+      else
+        document
+          .getElementById(
+            validation.reason === 'selectCategory' ? 'quick-add-category' : 'quick-add-account'
+          )
+          ?.focus();
       return;
     }
 
@@ -2721,6 +2729,9 @@ export function TransactionsPage() {
           onTogglePrivacy={() => setPrivacyMode((prev) => !prev)}
           sidePanelVisible={sidePanelVisible}
           onToggleSidePanel={() => setSidePanelVisible((prev) => !prev)}
+          columnFiltersOpen={columnFiltersOpen}
+          columnFiltersActive={hasQuickFilters}
+          onToggleColumnFilters={() => setColumnFiltersOpen((open) => !open)}
         />
       </div>
 
@@ -2804,6 +2815,7 @@ export function TransactionsPage() {
           }
         >
           <TransactionTable
+            showColumnFilters={columnFiltersOpen}
             showTaskSummary={false}
             onImportBill={(source) => openImport(source)}
             pageSize={pageSize}
@@ -3222,13 +3234,17 @@ export function TransactionsPage() {
                     <textarea
                       id="quick-add-expression"
                       ref={quickAddAmountInputRef}
+                      aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.invalidAmount.key}
                       autoFocus
                       inputMode="decimal"
                       placeholder="0"
                       rows={1}
                       value={quickAddExpression}
                       style={{ fontSize: `${getQuickAddAmountFontSize(quickAddExpression)}px` }}
-                      onChange={(event) => setQuickAddExpression(event.target.value)}
+                      onChange={(event) => {
+                        setQuickAddExpression(event.target.value);
+                        setQuickAddErrorKey('');
+                      }}
                       aria-describedby="quick-add-budget-hint"
                     />
                   </div>
@@ -3297,7 +3313,11 @@ export function TransactionsPage() {
                     <select
                       id="quick-add-category"
                       value={quickAddCategoryId}
-                      onChange={(event) => setQuickAddCategoryId(event.target.value)}
+                      aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectCategory.key}
+                      onChange={(event) => {
+                        setQuickAddCategoryId(event.target.value);
+                        setQuickAddErrorKey('');
+                      }}
                     >
                       {quickAddCategoryOptions.map((item) => (
                         <option key={item.id} value={item.id}>
@@ -3313,7 +3333,11 @@ export function TransactionsPage() {
                     <select
                       id="quick-add-account"
                       value={quickAddAccountId}
-                      onChange={(event) => setQuickAddAccountId(event.target.value)}
+                      aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectAccount.key}
+                      onChange={(event) => {
+                        setQuickAddAccountId(event.target.value);
+                        setQuickAddErrorKey('');
+                      }}
                     >
                       {accounts.map((item) => (
                         <option key={item.id} value={item.id}>
@@ -3342,7 +3366,11 @@ export function TransactionsPage() {
                   </div>
                 </div>
 
-                {quickAddErrorKey ? <small className="error">{t(quickAddErrorKey)}</small> : null}
+                {quickAddErrorKey ? (
+                  <small className="error" role="alert">
+                    {t(quickAddErrorKey)}
+                  </small>
+                ) : null}
               </section>
 
               <section

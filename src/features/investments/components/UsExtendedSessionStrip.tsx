@@ -23,20 +23,30 @@ import './us-extended-session.css';
  *   · 正在交易那一段带一个小圆点标记,但那只是视觉提示;状态本身用文字写着
  *     「进行中」,不靠颜色或圆点传达。
  */
-export function UsExtendedSessionStrip({ now }: { now: Date }) {
+export function UsExtendedSessionStrip({
+  now,
+  includeNight = true,
+  onChange
+}: {
+  now: Date;
+  includeNight?: boolean;
+  onChange?: (value: boolean) => void;
+}) {
   const tf = useTFallback();
   let view: UsExtendedView;
   try {
-    view = resolveUsExtendedView(now);
+    view = resolveUsExtendedView(now, includeNight);
   } catch {
     // Intl 在极端环境(缺少时区数据)下会抛。倒计时是锦上添花,不能因此把整个行情页打挂。
     return null;
   }
 
   const nameOf = (session: UsExtendedSlot['session']) =>
-    session === 'pre'
-      ? tf('investments.usExtended.pre', '盘前')
-      : tf('investments.usExtended.after', '盘后');
+    session === 'overnight'
+      ? tf('investments.usExtended.night', '夜盘')
+      : session === 'pre'
+        ? tf('investments.usExtended.pre', '盘前')
+        : tf('investments.usExtended.after', '盘后');
 
   const labelOf = (slot: UsExtendedSlot) => {
     const time = formatCountdown(slot.countdownMs);
@@ -51,6 +61,10 @@ export function UsExtendedSessionStrip({ now }: { now: Date }) {
       .replace('{time}', time);
   };
 
+  const slots = view.overnight ? [view.overnight, view.pre, view.after] : [view.pre, view.after];
+  const next =
+    slots.find((slot) => slot.state === 'active') ??
+    slots.reduce((a, b) => (a.countdownMs < b.countdownMs ? a : b));
   return (
     <section
       className="us-extended"
@@ -58,40 +72,60 @@ export function UsExtendedSessionStrip({ now }: { now: Date }) {
       data-testid="us-extended-session"
       data-active-session={view.activeSession ?? 'none'}
     >
-      <div className="us-extended-head">
-        <span className="us-extended-eyebrow">
-          <span aria-hidden="true">🇺🇸</span>{' '}
-          {tf('investments.usExtended.title', '美股盘前盘后倒计时')}
-        </span>
-        <span className="us-extended-hint">
-          {tf('investments.usExtended.hint', '美东时间 · 盘前 04:00–09:30 · 盘后 16:00–20:00')}
-        </span>
-      </div>
+      <details>
+        <summary>
+          <span className="us-extended-eyebrow">
+            {tf('investments.usExtended.title', '美股扩展时段')} {view.overnight ? '23/5' : ''}
+          </span>
+          <span className="us-extended-hint">
+            {view.inRegularSession
+              ? tf('investments.usExtended.regular', '常规时段')
+              : next.state === 'active'
+                ? nameOf(next.session)
+                : tf('investments.usExtended.closed', '休市')}{' '}
+            · {next.state === 'today' ? `${nameOf(next.session)} ` : ''}
+            {labelOf(next)}
+          </span>
+        </summary>
+        {onChange && (
+          <label className="us-extended-setting">
+            <input
+              type="checkbox"
+              checked={includeNight}
+              onChange={(event) => onChange(event.target.checked)}
+            />
+            {tf('investments.usExtended.enable', '显示美股夜盘（23/5）')}
+          </label>
+        )}
 
-      <ul className="us-extended-slots">
-        {[view.pre, view.after].map((slot) => (
-          <li
-            key={slot.session}
-            className={`us-extended-slot is-${slot.state}`}
-            data-session={slot.session}
-            data-state={slot.state}
-          >
-            <span className="us-extended-slot-head">
-              <strong>{nameOf(slot.session)}</strong>
-              <span className="us-extended-window">
-                {formatWindowMinute(slot.startMinute)}–{formatWindowMinute(slot.endMinute)} ET
+        <ul className="us-extended-slots">
+          {slots.map((slot) => (
+            <li
+              key={slot.session}
+              className={`us-extended-slot is-${slot.state}`}
+              data-session={slot.session}
+              data-state={slot.state}
+            >
+              <span className="us-extended-slot-head">
+                <strong>{nameOf(slot.session)}</strong>
+                <span className="us-extended-window">
+                  {formatWindowMinute(slot.startMinute)}–{formatWindowMinute(slot.endMinute)} ET
+                </span>
               </span>
-            </span>
-            <span className="us-extended-countdown">{labelOf(slot)}</span>
-          </li>
-        ))}
-      </ul>
+              <span className="us-extended-countdown">{labelOf(slot)}</span>
+            </li>
+          ))}
+        </ul>
 
-      {view.nextTradingDay ? (
         <p className="us-extended-note">
-          {tf('investments.usExtended.weekendNote', '周末休市,两个倒计时都指向下个交易日')}
+          {tf('investments.usExtended.hint', '美东参考时段，非实时报价。')}
         </p>
-      ) : null}
+        {view.nextTradingDay && !view.overnight ? (
+          <p className="us-extended-note">
+            {tf('investments.usExtended.weekendNote', '周末休市,两个倒计时都指向下个交易日')}
+          </p>
+        ) : null}
+      </details>
     </section>
   );
 }

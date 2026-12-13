@@ -16,6 +16,7 @@ import {
 } from './transactionDraft';
 import { roundMoney } from '../../shared/lib/money';
 import { isBalanceAffectingStatus } from '../../shared/lib/localDate';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 
 interface RecognitionSuggestion {
   merchant: string;
@@ -292,6 +293,7 @@ export function TransactionEditPage() {
   const [draftStatus, setDraftStatus] = useState(
     initialDraft ? tf('transactions.edit.draftRestored', '已恢复未完成草稿') : ''
   );
+  const [clearLearningOpen, setClearLearningOpen] = useState(false);
 
   const draftHasContent = Boolean(
     amount.trim() ||
@@ -382,7 +384,12 @@ export function TransactionEditPage() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        clearLearningOpen ||
+        document.querySelector('[aria-modal="true"], [role="menu"]')
+      ) {
         return;
       }
       event.preventDefault();
@@ -391,7 +398,7 @@ export function TransactionEditPage() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleBack]);
+  }, [clearLearningOpen, handleBack]);
 
   useEffect(() => {
     if (!quickMode || id) {
@@ -485,23 +492,27 @@ export function TransactionEditPage() {
       setFormError(
         tf('transactions.edit.error.categoryRequired', '分类不能为空，请先选择或新建分类。')
       );
+      document.getElementById('tx-category')?.focus();
       return;
     }
 
     if (!accountId) {
       setFormError(tf('transactions.edit.error.accountRequired', '请先选择账户。'));
+      document.getElementById('tx-account')?.focus();
       return;
     }
 
     const amountResult = validateAmount(amount, tf);
     if (!amountResult.ok) {
       setAmountError(amountResult.message);
+      amountInputRef.current?.focus();
       return;
     }
 
     const dateResult = validateDate(date, tf);
     if (!dateResult.ok) {
       setDateError(dateResult.message);
+      document.getElementById('tx-date')?.focus();
       return;
     }
 
@@ -564,9 +575,6 @@ export function TransactionEditPage() {
         >
           {tf('transactions.edit.back', '← 返回')}
         </button>
-        <small style={{ color: 'var(--color-text-secondary)' }}>
-          {tf('transactions.edit.escHint', '按 Esc 快速返回')}
-        </small>
       </div>
       <h2>
         {id
@@ -575,14 +583,6 @@ export function TransactionEditPage() {
             ? tf('transactions.edit.titleQuick', '秒速记账')
             : tf('transactions.edit.titleNew', '新增账目')}
       </h2>
-      {quickMode && !id ? (
-        <small style={{ color: 'var(--color-text-secondary)', display: 'block', marginBottom: 10 }}>
-          {tf(
-            'transactions.edit.quickHint',
-            '快速模式：仅需填写金额与必要字段，保存后自动返回交易页。'
-          )}
-        </small>
-      ) : null}
       {!id ? (
         <small
           style={{ color: 'var(--color-text-secondary)', display: 'block', marginBottom: 10 }}
@@ -592,7 +592,7 @@ export function TransactionEditPage() {
         </small>
       ) : null}
       <form onSubmit={handleSubmit} className="transaction-edit-form">
-        <div className="transaction-edit-layout">
+        <div className={`transaction-edit-layout${quickMode ? ' is-quick' : ''}`}>
           <div className="transaction-edit-main">
             <section
               className="transaction-edit-group"
@@ -755,6 +755,8 @@ export function TransactionEditPage() {
                 <label htmlFor="tx-date">{tf('transactions.edit.dateTime', '日期时间')}</label>
                 <input
                   id="tx-date"
+                  aria-invalid={dateError ? true : undefined}
+                  aria-describedby={dateError ? 'tx-date-error' : undefined}
                   aria-label={tf('transactions.edit.dateAria', '交易日期时间')}
                   value={date}
                   onChange={(e) => {
@@ -767,7 +769,11 @@ export function TransactionEditPage() {
                   min={MIN_DATE}
                   max={MAX_DATE}
                 />
-                {dateError ? <small className="error">{dateError}</small> : null}
+                {dateError ? (
+                  <small className="error" id="tx-date-error" role="alert">
+                    {dateError}
+                  </small>
+                ) : null}
               </div>
 
               <div className="field">
@@ -842,7 +848,7 @@ export function TransactionEditPage() {
                     {tf('transactions.edit.suggestionPrefix', '建议:商户「')}
                     {suggestion.merchant || tf('transactions.edit.unrecognized', '未识别')}
                     {tf('transactions.edit.suggestionMiddle', '」\uFF0C分类「')}
-                    {suggestion.category || tf('transactions.edit.unrecognized', '未识别')}"
+                    {suggestion.category || tf('transactions.edit.unrecognized', '未识别')}
                     {tf('transactions.edit.suggestionSuffix', '」。')}
                     <button
                       type="button"
@@ -904,7 +910,7 @@ export function TransactionEditPage() {
               </p>
             ) : null}
 
-            <button className="primary" type="submit">
+            <button className="primary transaction-edit-save" type="submit">
               {tf('common.save', '保存')}
             </button>
           </div>
@@ -948,7 +954,7 @@ export function TransactionEditPage() {
           <button
             type="button"
             onClick={() => {
-              clearCategoryLearning();
+              setClearLearningOpen(true);
             }}
           >
             {tf('transactions.edit.clearLearning', '清空历史学习记录')}
@@ -957,10 +963,25 @@ export function TransactionEditPage() {
         <small style={{ color: 'var(--color-text-secondary)' }}>
           {tf(
             'transactions.edit.categoryLearningPaused',
-            '分类学习自动推荐已临时停用（先止血）。手动分类和 AI 重分类功能不受影响。'
+            '自动推荐已暂停，仍可手动选择分类或使用 AI 重新分类。'
           )}
         </small>
       </section>
+      <ConfirmDialog
+        open={clearLearningOpen}
+        title={tf('transactions.edit.clearLearningTitle', '清空分类学习记录？')}
+        description={tf(
+          'transactions.edit.clearLearningDescription',
+          '这会删除已保存的分类学习规则，之后需要重新建立。'
+        )}
+        confirmText={tf('transactions.edit.clearLearningConfirm', '清空记录')}
+        danger
+        onCancel={() => setClearLearningOpen(false)}
+        onConfirm={() => {
+          clearCategoryLearning();
+          setClearLearningOpen(false);
+        }}
+      />
     </section>
   );
 }

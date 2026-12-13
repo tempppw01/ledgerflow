@@ -41,6 +41,7 @@ export const DEMO_USER: AuthUser = {
 
 export interface DemoModeContextValue {
   isDemo: boolean;
+  setNoticeHost: (host: HTMLDivElement | null) => void;
   /** 用户主动进演示(登录卡 / 初始化页上的按钮)。 */
   enterDemo: () => void;
   /** 「未登录且这台实例已经有账号」时自动进演示;用户表达过要用真账号就不进。 */

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Table2, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import {
   CLOUD_SYNC_ICON_URL,
   GLOBE_ICON_URL,
@@ -84,6 +86,22 @@ export function ExchangeRateTable({
   });
   const [page, setPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
+  const [floating, setFloating] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  function closeTable() {
+    setFloating(false);
+    launcher.current?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    if (!floating) return;
+    close.current?.focus();
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') closeTable();
+    }
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [floating]);
 
   const toggleFavorite = (code: string) => {
     setFavorites((prev) => {
@@ -109,6 +127,13 @@ export function ExchangeRateTable({
     (item) => favorites.includes(item.code) || COMMON_CODES.includes(item.code)
   );
   const displayRows = showAll ? sorted : defaultVisible;
+  const miniCodes = Array.from(
+    new Set([...favorites, 'USD', 'EUR', 'CNY', 'HKD', 'JPY', 'GBP', ...rates.map((r) => r.code)])
+  ).filter((code) => code !== base);
+  const miniRows = miniCodes
+    .flatMap((code) => rates.find((r) => r.code === code) ?? [])
+    .slice(0, 5);
+  const miniTitle = tf('exchange.mini', '汇率浮窗');
 
   const totalPages = Math.max(1, Math.ceil(displayRows.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -129,6 +154,55 @@ export function ExchangeRateTable({
   return (
     <div>
       <div className="exchange-toolbar">
+        <button
+          ref={launcher}
+          type="button"
+          className="exchange-mini-toggle"
+          title={miniTitle}
+          aria-label={miniTitle}
+          aria-expanded={floating}
+          onClick={() => setFloating(!floating)}
+        >
+          <Table2 size={18} />
+        </button>
+        {floating &&
+          createPortal(
+            <aside role="dialog" aria-label={miniTitle} className="exchange-mini">
+              <header>
+                <strong>
+                  {miniTitle} · 1 {base}
+                </strong>
+                <button
+                  type="button"
+                  ref={close}
+                  aria-label={tf('common.close', '关闭')}
+                  onClick={closeTable}
+                >
+                  <X size={16} />
+                </button>
+              </header>
+              <small>
+                {fromCache ? tf('exchange.table.fromCache', '缓存') : null} {date}
+              </small>
+              {miniRows.length ? (
+                <table aria-label={miniTitle}>
+                  <tbody>
+                    {miniRows.map((row) => (
+                      <tr key={row.code}>
+                        <th scope="row">
+                          {getCurrencyFlag(row.code)} {row.code}
+                        </th>
+                        <td>{row.rate.toFixed(row.rate < 1 ? 6 : 4)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p>{error || emptyText}</p>
+              )}
+            </aside>,
+            document.body
+          )}
         <input
           className="exchange-search"
           aria-label={tf('exchange.table.searchPlaceholder', '搜索货币代码或名称…')}
@@ -154,7 +228,11 @@ export function ExchangeRateTable({
             />
             {fromCache
               ? tf('exchange.table.fromCache', '缓存')
-              : tf('exchange.table.synced', '已同步最新')}
+              : loading
+                ? tf('exchange.table.loading', '加载中…')
+                : error
+                  ? tf('exchange.table.offline', '更新失败')
+                  : tf('exchange.table.synced', '已同步最新')}
           </span>
         </span>
         <button
@@ -202,7 +280,9 @@ export function ExchangeRateTable({
       <table className="exchange-table">
         <thead>
           <tr>
-            <th scope="col" style={{ width: 40 }}>★</th>
+            <th scope="col" style={{ width: 40 }}>
+              ★
+            </th>
             <th scope="col">{tf('exchange.table.columnCode', '货币')}</th>
             <th scope="col">{tf('exchange.table.columnName', '货币名称')}</th>
             <th scope="col" style={{ textAlign: 'right' }}>

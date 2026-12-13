@@ -159,7 +159,7 @@ describe('AuthGate', () => {
       </DemoModeProvider>
     );
     await screen.findByRole('heading', { name: '登录 LedgerFlow' });
-    await actor.click(screen.getByRole('button', { name: '忘记密码?' }));
+    await actor.click(screen.getByRole('button', { name: '忘记密码？' }));
     expect(await screen.findByRole('heading', { name: '找回密码' })).toBeInTheDocument();
 
     await actor.type(screen.getByLabelText('邮箱'), 'owner@example.com');
@@ -307,7 +307,7 @@ describe('AuthGate 的演示模式', () => {
     expect(await screen.findByRole('heading', { name: '创建第一个账号' })).toBeInTheDocument();
     expect(screen.queryByText('账本内容')).not.toBeInTheDocument();
     // 但入口仍然在:不想注册的人可以直接试
-    expect(screen.getByRole('button', { name: '先不登录,进入演示模式' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '进入演示模式' })).toBeInTheDocument();
   });
 
   it('在登录卡上点演示入口就能进去,再从角标回到登录卡', async () => {
@@ -328,7 +328,7 @@ describe('AuthGate 的演示模式', () => {
     );
     await screen.findByRole('heading', { name: '创建第一个账号' });
 
-    await actor.click(screen.getByRole('button', { name: '先不登录,进入演示模式' }));
+    await actor.click(screen.getByRole('button', { name: '进入演示模式' }));
     expect(await screen.findByText('账本内容')).toBeInTheDocument();
 
     await actor.click(screen.getByRole('button', { name: '登录以使用你的账本' }));

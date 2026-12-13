@@ -17,16 +17,21 @@
  * 这种自相矛盾。所以这里与既有口径保持一致:周一~周五视为交易日。
  */
 
-import { getZonedClock } from './marketClock';
+import { getTimeZoneOffsetMinutes, getZonedClock, type ZonedClock } from './marketClock';
+
+// Nasdaq DN2026-8: planned Sunday night start. Reference hours, not a quote feed.
+export const US_OVERNIGHT_START = Date.parse('2026-12-07T02:00:00Z');
+const zone = 'America/New_York';
 
 /** 全部是美东时间的「当天第几分钟」 */
 export const US_EXTENDED_WINDOWS = {
+  overnight: { start: -180, end: 240 }, // relative to the following trading day
   pre: { start: 4 * 60, end: 9 * 60 + 30 },
   regular: { start: 9 * 60 + 30, end: 16 * 60 },
   after: { start: 16 * 60, end: 20 * 60 }
 } as const;
 
-export type UsExtendedSessionId = 'pre' | 'after';
+export type UsExtendedSessionId = 'pre' | 'after' | 'overnight';
 
 /**
  * - `active`:这一段正在进行,倒计时数到**结束**
@@ -53,94 +58,54 @@ export interface UsExtendedView {
   inRegularSession: boolean;
   /** 周五收盘之后、或周六周日:两个倒计时都指向下一个交易日 */
   nextTradingDay: boolean;
+  overnight: UsExtendedSlot | null;
   pre: UsExtendedSlot;
   after: UsExtendedSlot;
 }
 
-/** 从某天算到「下一个交易日」要跨几天(周五 → 3,周六 → 2,周日 → 1,其余 → 1) */
-function daysToNextTradingDay(weekday: number): number {
-  if (weekday === 5) return 3;
-  if (weekday === 6) return 2;
-  if (weekday === 0) return 1;
-  return 1;
-}
-
-function resolveSlot(
-  session: UsExtendedSessionId,
-  startMinute: number,
-  endMinute: number,
-  minutes: number,
-  weekday: number,
-  isTradingDay: boolean
-): UsExtendedSlot {
-  if (isTradingDay && minutes >= startMinute && minutes < endMinute) {
-    return {
-      session,
-      startMinute,
-      endMinute,
-      state: 'active',
-      countdownMs: (endMinute - minutes) * 60_000
-    };
-  }
-
-  if (isTradingDay && minutes < startMinute) {
-    return {
-      session,
-      startMinute,
-      endMinute,
-      state: 'today',
-      countdownMs: (startMinute - minutes) * 60_000
-    };
-  }
-
-  /*
-   * 已经过去了(或今天不交易):数到下一个交易日这一段的开始。
-   * 跨日数必须按「周五收盘后要等三天」算,否则周五晚上会显示「距盘前 8 小时」——
-   * 那是周六凌晨 4 点,市场根本没开。
-   */
-  const days = daysToNextTradingDay(weekday);
+function resolveSlot(session: UsExtendedSessionId, now: Date, clock: ZonedClock): UsExtendedSlot {
+  const { start, end } = US_EXTENDED_WINDOWS[session];
+  let days = clock.minutes >= end ? 1 : 0;
+  while ([0, 6].includes((clock.weekday + days) % 7)) days++;
+  const startAt = days * 1440 + start;
+  const active = clock.minutes >= startAt;
+  const target = active ? days * 1440 + end : startAt;
+  // Use the target's UTC offset, since the weekend may contain a DST change.
+  const wall = Date.UTC(clock.year, clock.month - 1, clock.day, 0, target);
+  const offset = getTimeZoneOffsetMinutes(new Date(wall + 4 * 3600000), zone);
   return {
     session,
-    startMinute,
-    endMinute,
-    state: 'later',
-    countdownMs: (days * 1440 + startMinute - minutes) * 60_000
+    startMinute: (start + 1440) % 1440,
+    endMinute: end,
+    state: active ? 'active' : startAt < 1440 ? 'today' : 'later',
+    countdownMs: wall - offset * 60000 - now.getTime()
   };
 }
 
-export function resolveUsExtendedView(now: Date): UsExtendedView {
-  const clock = getZonedClock(now, 'America/New_York');
+export function resolveUsExtendedView(now: Date, includeNight = true): UsExtendedView {
+  const clock = getZonedClock(now, zone);
   const { minutes, weekday } = clock;
-  // 周五 20:00 之后到周一 04:00 之前,市场是关着的,两个倒计时都指向下个交易日
   const isTradingDay = weekday >= 1 && weekday <= 5;
   const inRegularSession =
     isTradingDay &&
     minutes >= US_EXTENDED_WINDOWS.regular.start &&
     minutes < US_EXTENDED_WINDOWS.regular.end;
-  const pre = resolveSlot(
-    'pre',
-    US_EXTENDED_WINDOWS.pre.start,
-    US_EXTENDED_WINDOWS.pre.end,
-    minutes,
-    weekday,
-    isTradingDay
-  );
-  const after = resolveSlot(
-    'after',
-    US_EXTENDED_WINDOWS.after.start,
-    US_EXTENDED_WINDOWS.after.end,
-    minutes,
-    weekday,
-    isTradingDay
-  );
-
-  const activeSession = pre.state === 'active' ? 'pre' : after.state === 'active' ? 'after' : null;
+  const pre = resolveSlot('pre', now, clock);
+  const after = resolveSlot('after', now, clock);
+  const overnight =
+    includeNight && now.getTime() >= US_OVERNIGHT_START
+      ? resolveSlot('overnight', now, clock)
+      : null;
+  const activeSession =
+    [overnight, pre, after].find((slot) => slot?.state === 'active')?.session ?? null;
 
   return {
     weekday,
     activeSession,
     inRegularSession,
-    nextTradingDay: pre.state === 'later' && after.state === 'later',
+    nextTradingDay:
+      !activeSession && ((weekday === 5 && minutes >= 1200) || weekday === 6 || weekday === 0),
+    overnight,
     pre,
     after
   };

@@ -41,11 +41,11 @@
     "checkingStatus": "正在检查账号状态...",
     "statusFailed": "无法连接账号服务。",
     "operationFailed": "账号操作失败。",
-    "kicker": "LEDGERFLOW ACCOUNT",
+    "loginPasswordPlaceholder": "请输入密码",
     "registerTitle": "创建第一个账号",
     "loginTitle": "登录 LedgerFlow",
     "registerDescription": "该账号将安全接管当前默认账本，原有数据不会被删除。",
-    "loginDescription": "登录后只会加载属于你的账户、交易和财务资料。",
+    "loginDescription": "登录后查看你的账户、交易和财务分析。",
     "displayName": "显示名称",
     "displayNamePlaceholder": "例如：我的账本",
     "email": "邮箱",
@@ -57,9 +57,9 @@
     "switchToLogin": "已有账号？去登录",
     "createFirstAccount": "创建第一个账号",
     "switchToRegister": "没有账号？去注册",
-    "registrationClosed": "当前实例未开放自助注册，请使用已有账号登录。",
+    "registrationClosed": "暂不开放注册，请使用已有账号登录。",
     "retry": "重新检查账号服务",
-    "forgotButton": "忘记密码?",
+    "forgotButton": "忘记密码？",
     "forgotTitle": "找回密码",
     "forgotDescription": "输入注册邮箱，我们会发送一个 30 分钟内有效的一次性重置链接。",
     "sendResetEmail": "发送重置邮件",
@@ -79,13 +79,13 @@
     "resetSucceeded": "密码已重置，请使用新密码登录。",
     "networkUnreachable": "连接不上账号服务,请检查网络后重试。",
     "serviceUnavailable": "账号服务暂时不可用,请稍后再试。",
-    "enterDemo": "先不登录,进入演示模式",
-    "enterDemoHint": "演示模式不写入数据库,数据只留在当前页面。"
+    "enterDemo": "进入演示模式",
+    "enterDemoHint": "无需登录，演示数据仅保留到刷新或关闭页面前。"
   },
   "demo": {
     "label": "演示模式",
     "loadSample": "载入示例账本",
-    "badge": "演示模式:数据不会写入数据库,刷新或登录后会清空。",
+    "badge": "演示数据将在刷新或登录后清空。",
     "signIn": "登录以使用你的账本",
     "dismiss": "我知道了",
     "expandActions": "展开演示模式操作",
@@ -703,7 +703,7 @@
   "about": {
     "kicker": "关于 LedgerFlow",
     "title": "关于 LedgerFlow",
-    "intro": "把日常收支、长期规划和需要行动的建议，放进一个更轻、更稳的财务工作台。",
+    "intro": "个人记账、预算与投资管理。",
     "version": {
       "title": "版本信息",
       "current": "当前版本",
@@ -783,7 +783,7 @@
       "6": "夜间用深色更顺眼,顶栏右上角可切"
     },
     "ui": {
-      "welcomeSubtitle": "本月的收支、结余和去向,一屏看完。",
+      "welcomeSubtitle": "本月收支概览",
       "corePanel": "今日财务看板",
       "emptyTitle": "还没有任何账目记录",
       "emptyDesc": "开始记第一笔交易，也可以让 AI 助手帮你自动识别。",
@@ -824,9 +824,12 @@
       "topTransactions": "大额交易",
       "uncategorized": "未分类",
       "noNote": "没写备注",
-      "greetingFormat": "{{greeting}},{{action}}",
+      "greetingFormat": "{{greeting}}，{{action}}",
       "statusBadge": "今天记了吗",
       "monthlyBalance": "本月结余",
+      "monthlyIncome": "本月收入",
+      "monthlyExpense": "本月支出",
+      "viewFinancialAnalysis": "查看资产分析",
       "netAssets": "当前净资产",
       "netWorth": "净资产",
       "netWorthBreakdown": "净资产构成",
@@ -834,11 +837,11 @@
       "account": "账户",
       "investments": "投资",
       "liabilities": "负债",
-      "welcomeSummaryAria": "首页欢迎摘要",
+      "welcomeSummaryAria": "本月收入与支出",
       "collapseWelcome": "收起欢迎横幅",
       "expandWelcome": "展开欢迎横幅",
       "addTransaction": "记一笔",
-      "askAi": "去问 AI 助手",
+      "askAi": "AI 助手",
       "weekLabel": "{{month}}第{{week}}周",
       "weekShort": "第{{week}}周",
       "categoryShareThisMonth": "本月占比",
@@ -932,7 +935,7 @@
         "forecastOutOfRangeAction": "切到 12 个月"
       },
       "monthBalance": "本月结余",
-      "traceMonth": "点击追溯本月交易",
+      "traceMonth": "查看本月交易",
       "densityTitle": "首页显示",
       "chartEmptyCta": "记第一笔"
     },
@@ -1038,6 +1041,7 @@
       "title": "交易记录",
       "keyword": "关键词",
       "keywordPlaceholder": "搜索备注或标签",
+      "clearKeyword": "清除关键词",
       "type": "类型",
       "typeAria": "按交易类型筛选",
       "optionAll": "全部",
@@ -1057,6 +1061,8 @@
       "dateFrom": "筛选开始日期",
       "dateTo": "筛选结束日期",
       "viewInsights": "查看洞察",
+      "columnsToggle": "按列筛选",
+      "columnsActive": "列筛选中",
       "hideInsights": "收起洞察",
       "quickToggles": "快捷开关",
       "bulkOn": "批量已开",
@@ -1222,7 +1228,7 @@
       "back": "← 返回",
       "escHint": "按 Esc 快速返回",
       "titleEdit": "编辑账目",
-      "titleQuick": "秒速记账",
+      "titleQuick": "快速记账",
       "titleNew": "新增账目",
       "quickHint": "快速模式：仅需填写金额与必要字段，保存后自动返回交易页。",
       "draftHint": "输入内容会自动保存为草稿",
@@ -1234,8 +1240,11 @@
         "noteTags": "备注与标签"
       },
       "categoryLearning": "分类学习",
-      "categoryLearningPaused": "分类学习自动推荐已临时停用（先止血）。手动分类和 AI 重分类功能不受影响。",
+      "categoryLearningPaused": "自动推荐已暂停，仍可手动选择分类或使用 AI 重新分类。",
       "clearLearning": "清空历史学习记录",
+      "clearLearningTitle": "清空分类学习记录？",
+      "clearLearningDescription": "这会删除已保存的分类学习规则，之后需要重新建立。",
+      "clearLearningConfirm": "清空记录",
       "dateTime": "日期时间",
       "tagsLabel": "标签（逗号分隔）",
       "typeAria": "交易类型",
@@ -1290,29 +1299,20 @@
   },
   "finance": {
     "ui": {
-      "title": "同花顺资讯",
-      "subtitle": "市场资讯来自同花顺财经，可按栏目快速浏览最新动态。",
-      "tipTitle": "聚焦市场，不再维护 RSS",
-      "tipBody": "这里仅提供同花顺财经资讯阅读；工资计算、个税测算等工具请前往「工资工具」。",
-      "sourceLabel": "内置资讯来源",
-      "sourceBadge": "单一来源",
-      "sourceTitle": "同花顺财经",
-      "sourceHint": "所有内容均来自同花顺财经要闻栏目，可切换栏目浏览宏观、行业、全球市场等资讯。",
-      "openSource": "打开同花顺财经网站",
-      "sourceSite": "同花顺",
+      "title": "市场资讯",
       "categories": "资讯栏目",
       "marketPulse": "市场脉搏",
-      "loading": "正在同步同花顺资讯...",
+      "loading": "正在获取市场资讯…",
       "refresh": "刷新",
       "refreshing": "刷新中...",
-      "noNews": "暂时没有读到同花顺资讯，稍后再刷新看看。",
-      "loadFailed": "同花顺资讯暂时无法更新，已尽量展示上次缓存内容。",
-      "readerTitle": "同花顺资讯阅读器",
-      "todayFocus": "今日焦点 · {{source}}",
+      "noNews": "该栏目暂无资讯。",
+      "loadFailed": "暂时无法更新资讯。",
+      "todayFocus": "{{source}}",
       "noSummary": "这条资讯没有摘要，请点击下方链接阅读原文。",
       "openOriginal": "打开原文",
       "dailyIdeaTitle": "今日金融小建议",
-      "cachedNews": "当前显示 {{time}} 的缓存内容,可能不是最新。"
+      "cachedNews": "当前显示 {{time}} 的缓存内容,可能不是最新。",
+      "brief": "AI 速览 · 以原文为准"
     },
     "category": {
       "yaowen": "财经要闻",
@@ -1468,7 +1468,7 @@
   },
   "help": {
     "eyebrow": "LedgerFlow 使用指南",
-    "title": "从记清每一笔，到看懂自己的钱",
+    "title": "使用指南",
     "description": "这里按实际使用顺序整理。先完成眼前的一步，其他信息随时可以再补。",
     "jumpNavAria": "帮助章节",
     "faqLink": "常见问题",
@@ -1478,7 +1478,7 @@
     "startAction": "开始记账",
     "sections": {
       "flow": {
-        "title": "从一笔流水开始",
+        "title": "记账与导入",
         "description": "先把真实发生的收支记下来，分类和账户不必一次填得完美。",
         "action": "新增一笔交易",
         "steps": {
@@ -1488,7 +1488,7 @@
         }
       },
       "accounts": {
-        "title": "让账户余额可信",
+        "title": "账户与分类",
         "description": "账户是现金、银行卡、支付账户的容器；分类则解释钱花在了哪里。",
         "action": "管理账户与分类",
         "steps": {
@@ -1498,7 +1498,7 @@
         }
       },
       "plan": {
-        "title": "把未来支出放进计划",
+        "title": "预算与还款",
         "description": "预算和还款不是事后统计，而是帮你提前看见压力。",
         "action": "查看还款管理",
         "steps": {
@@ -1520,15 +1520,15 @@
     },
     "faq": {
       "eyebrow": "常见问题",
-      "title": "遇到问题时，先从这里看",
-      "databaseStatusQuestion": "为什么会看到“数据库状态检查暂时失败”？",
-      "databaseStatusAnswer": "页面暂时无法连接本地 API 或数据库检查接口时，会沿用上次确认的配置继续展示。请确认服务已启动、数据目录可写，再到备份设置中重试检查。",
+      "title": "常见问题",
+      "databaseStatusQuestion": "数据库检查失败怎么办？",
+      "databaseStatusAnswer": "确认后端已启动、数据目录可写，再到「数据与备份」重试。",
       "sqliteLocationQuestion": "SQLite 数据保存在哪里？",
-      "sqliteLocationAnswer": "容器部署时，SQLite 会写入应用的数据目录。请把该目录挂载到宿主机或持久化卷；只重建容器而未挂载数据目录，数据库文件可能随容器一同丢失。",
-      "aiQuestion": "AI 助手为什么没有回答或无法联网？",
-      "aiAnswer": "请在设置中检查模型地址、模型名称和 API Key。联网检索还需要在“联网”中选择并配置任一搜索服务(如 Tavily、Brave、Serper、Exa、Google CSE);未配置时,AI 仍可基于本地账本提供分析。",
+      "sqliteLocationAnswer": "保存在应用的数据目录。容器部署时请挂载持久化卷，避免重建时丢失数据。",
+      "aiQuestion": "AI 没有回复或无法联网？",
+      "aiAnswer": "检查模型地址、名称和 API Key。联网检索还需在「联网」中配置搜索服务。",
       "shortcutsQuestion": "快捷键会在输入框里触发吗？",
-      "shortcutsAnswer": "不会。光标在输入框、文本框或可编辑内容中时，快捷键会自动失效。可用 N 新增交易、A 打开助手、B 打开智能预算、G 回到首页、H 打开帮助、D 打开备份设置、/ 打开流水检索。"
+      "shortcutsAnswer": "不会。编辑文本时，页面快捷键会暂停。"
     }
   },
   "recycleBin": {
@@ -2341,9 +2341,9 @@
     "tab": {
       "checkup": "持仓体检",
       "review": "今日复盘",
-      "overview": "今日总览 & 大盘行情",
+      "overview": "行情总览",
       "boards": "板块监控",
-      "watchlist": "基金自选",
+      "watchlist": "自选",
       "news": "市场快讯"
     },
     "ask": {
@@ -2426,28 +2426,32 @@
       "now": "现在",
       "summaryAria": "折叠的全球市场时间轴",
       "timelineTitle": "交易时间轴",
-      "timelineHint": "常规交易时段 · 已换算当前时区 · 美股另标盘前盘后倒计时",
+      "timelineHint": "本地时间 · 浅色为美股扩展时段",
       "allClosed": "当前常规交易时段均已休市",
       "tradingSuffix": "正在交易",
       "nameSeparator": "、"
     },
     "usExtended": {
-      "title": "美股盘前盘后倒计时",
-      "hint": "美东时间 · 盘前 04:00–09:30 · 盘后 16:00–20:00",
+      "title": "美股扩展时段",
+      "hint": "美东时间，常规时段 09:30–16:00。23/5 自周日 21:00 至周五 20:00，每日 20:00–21:00 暂停。仅供参考，不含夜盘报价；节假日及标的支持以交易所和券商为准。",
       "pre": "盘前",
       "after": "盘后",
       "active": "进行中 · 剩余 {time}",
       "pendingToday": "距开始 {time}",
       "pendingNext": "距下个{name} {time}",
-      "weekendNote": "周末休市,两个倒计时都指向下个交易日"
+      "weekendNote": "周末休市,两个倒计时都指向下个交易日",
+      "night": "夜盘",
+      "regular": "常规时段",
+      "closed": "休市",
+      "enable": "显示美股夜盘（23/5）"
     },
     "notice": {
       "holidayEyebrow": "休市公告",
       "holidayTitleSuffix": " · 今日主要市场休市",
       "weekendEyebrow": "休市提醒",
-      "weekendTitle": "周末休市 · 暂无实时行情",
+      "weekendTitle": "周末 · 常规时段休市",
       "noOpenEyebrow": "交易时段提醒",
-      "noOpenTitle": "当前没有市场处于交易中",
+      "noOpenTitle": "当前不在常规交易时段",
       "noOpenDetail": "按当地交易日历开闭市;休市期间不刷新价格。",
       "weekendDetail": "展示最近收盘数据,下个交易日自动更新。",
       "holidayDetail": "{date} 为{holiday},展示最近收盘数据。"
@@ -2552,7 +2556,7 @@
       "topIndicesTurnover": "四大指数成交额",
       "selectedIndex": "选中指数",
       "previousClose": "昨收",
-      "historyToggle": "查看历史走势与定投模拟",
+      "historyToggle": "走势与定投",
       "historyToggleHint": "按需展开，不打断当前行情判断",
       "indexNameFallback": "大盘指数",
       "closeSuffix": " 收盘",
@@ -2748,6 +2752,9 @@
       "addStockPlaceholder": "搜索股票名、代码或拼音",
       "stockSearching": "搜索中",
       "searchStock": "搜索个股",
+      "clearStockQuery": "清除股票搜索",
+      "stockAdded": "已将「{{name}}」加入自选。",
+      "stockNoResults": "没有搜到匹配个股，换个名称或代码试试。",
       "stockResultsAria": "个股搜索结果",
       "stockFallback": "个股",
       "emptyTitle": "还没有自选基金或个股",
@@ -2879,9 +2886,9 @@
     "imagesAria": "待分析图片",
     "clearImages": "清空图片",
     "manage": "投资资料与管理",
-    "noKeyHint": "尚未配置 AI 模型 Key，配置后才能生成投资分析。",
+    "noKeyHint": "配置 API Key 后可生成分析。",
     "goSettings": "去设置",
-    "inputPlaceholder": "输入基金问题，Enter 发送",
+    "inputPlaceholder": "输入投资问题",
     "inputAria": "基金分析输入框",
     "suggestionsAria": "AI 联想提问",
     "uploadAria": "上传基金截图",
@@ -2951,7 +2958,7 @@
     "attachedImageAlt": "附带图片 {index}",
     "attachedImagesNote": "附带 {count} 张图片",
     "emptyCompactAria": "投资理财空状态",
-    "emptyCompactTitle": "先丢一个基金问题给我",
+    "emptyCompactTitle": "想了解哪项投资？",
     "emptyCompactHint": "例如：这只基金现在适合继续定投吗？",
     "starterHeader": "投资助手",
     "clearDialogTitle": "清空聊天上下文",
@@ -3811,6 +3818,7 @@
       "basePrefix": "基准:",
       "fromCache": "缓存",
       "synced": "已同步最新",
+      "offline": "更新失败",
       "collapseTitle": "仅显示常见货币（含收藏）",
       "expandTitle": "展开显示全部货币",
       "collapse": "收起非常见货币",
@@ -3868,7 +3876,8 @@
     "error": {
       "apiRequest": "汇率 API 请求失败",
       "loadFailed": "获取汇率失败"
-    }
+    },
+    "mini": "汇率浮窗"
   },
   "salaryTools": {
     "title": "工资估算",

@@ -5318,6 +5318,11 @@
   font: inherit;
 }
 
+.investments-stock-lookup input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .investments-fund-lookup button {
   min-height: 32px;
   padding: 0 9px;
@@ -5338,8 +5343,40 @@
   line-height: 1.45;
 }
 
-.investments-fund-lookup-error {
+.investments-fund-lookup-error,
+.investments-fund-lookup-message.is-error {
   color: var(--color-danger-text) !important;
+}
+
+.investments-stock-lookup-clear {
+  display: grid;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  place-items: center;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--color-text-tertiary);
+}
+
+@media (hover: hover) {
+  .investments-stock-lookup-clear:hover {
+    background: var(--color-bg-hover) !important;
+    color: var(--color-text-primary);
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+.investments-stock-lookup-clear:focus-visible {
+  color: var(--color-text-primary);
+}
+
+.investments-stock-lookup .investments-fund-lookup-row:has(.investments-stock-lookup-clear) {
+  grid-template-columns: minmax(0, 1fr) 32px auto;
 }
 
 .investments-stock-lookup {
@@ -5367,6 +5404,11 @@
   background: color-mix(in srgb, var(--color-bg-elevated) 88%, var(--color-primary-bg));
   color: var(--color-text-primary);
   cursor: pointer;
+}
+
+.investments-stock-lookup-result:disabled {
+  cursor: wait;
+  opacity: 0.68;
 }
 
 .investments-stock-lookup-result span {

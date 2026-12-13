@@ -154,7 +154,7 @@
 
 :root {
   /* ---- 颜色 ---- */
-  --color-bg: #f3f5f9;
+  --color-bg: #f7f8fa;
   --color-bg-elevated: #ffffff;
   --color-bg-subtle: #eef1f6;
   --color-bg-hover: #e8edf5;
@@ -175,7 +175,7 @@
    * 注意:回退后 21 条路由的对比度会重新不合格,这个取舍是明确的。
    */
   --color-text-tertiary: #5b6878;
-  --color-text-placeholder: #b0b5bc;
+  --color-text-placeholder: #657083;
 
   --color-border: #d9dfeb;
   --color-border-light: #e6eaf3;
@@ -296,8 +296,8 @@
   );
 
   /* ---- 字号 ---- */
-  --font-xs: 11px;
-  --font-sm: 12px;
+  --font-xs: 12px;
+  --font-sm: 13px;
   --font-base: 14px;
   --font-md: 15px;
   --font-lg: 17px;
@@ -308,10 +308,10 @@
    * 页面主标题档位:全站只有这一档,见 page-titles.css。
    * 之前每个页面各自写 17/20/21/24/28/32px,切页时标题大小会跳。
    */
-  --page-title-size: 28px;
-  --page-title-size-compact: 22px;
+  --page-title-size: 24px;
+  --page-title-size-compact: 20px;
   --page-title-weight: 700;
-  --page-title-tracking: -0.02em;
+  --page-title-tracking: 0;
   --page-title-leading: 1.15;
 
   /* ---- 行高 ---- */
@@ -322,9 +322,9 @@
   /* ---- 圆角 ---- */
   --radius-xs: 4px;
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
   --radius-full: 999px;
 
   /* ---- 布局层级：页面不再默认用卡片包住卡片 ---- */
@@ -510,7 +510,7 @@
   --color-text: #f0eeea;
   --color-text-secondary: #cbc6bd;
   --color-text-tertiary: #928c83;
-  --color-text-placeholder: #716b63;
+  --color-text-placeholder: #a9a59e;
 
   --color-border: #303030;
   --color-border-light: #3a3a3a;

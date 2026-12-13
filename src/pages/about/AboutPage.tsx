@@ -183,7 +183,6 @@ export function AboutPage() {
     <section className="about-page vi-page">
       <header className="about-console-header">
         <div>
-          <p className="about-console-eyebrow">{t('about.kicker')}</p>
           <div className="about-product-title">
             <img src={APP_LOGO_URL} alt="" />
             <h2>LedgerFlow</h2>
@@ -192,17 +191,6 @@ export function AboutPage() {
         </div>
         <div className="about-console-stat">
           <strong>v{APP_VERSION}</strong>
-          <span>{t('about.version.current')}</span>
-        </div>
-      </header>
-
-      <section className="about-workspace" aria-labelledby="about-product-heading">
-        <div className="about-workspace-head">
-          <div>
-            <p className="about-section-label">{t('about.version.title')}</p>
-            <h2 id="about-product-heading">{t('about.title')}</h2>
-            <p>{t('about.update.idle')}</p>
-          </div>
           <button
             type="button"
             className="about-update-button"
@@ -214,25 +202,22 @@ export function AboutPage() {
               : t('about.update.check')}
           </button>
         </div>
-
-        {updateMessage ? (
-          <div className={`about-update-result ${updateResult.status}`} role="status">
-            <p>{updateMessage}</p>
-            {updateResult.status === 'update-available' && updateResult.latestUrl ? (
-              <a href={updateResult.latestUrl} target="_blank" rel="noreferrer">
-                {t('about.update.goLatest', { version: updateResult.latestVersion })}
-              </a>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-
+      </header>
+      {updateMessage ? (
+        <div className={`about-update-result ${updateResult.status}`} role="status">
+          <p>{updateMessage}</p>
+          {updateResult.status === 'update-available' && updateResult.latestUrl ? (
+            <a href={updateResult.latestUrl} target="_blank" rel="noreferrer">
+              {t('about.update.goLatest', { version: updateResult.latestVersion })}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
       <section
         className="about-content-section about-releases"
         aria-labelledby="about-releases-heading"
       >
         <div className="about-releases-head">
-          <p className="about-section-label">{t('about.releases.label')}</p>
           <h2 id="about-releases-heading">{t('about.releases.title')}</h2>
           <a
             className="about-releases-all"
@@ -258,9 +243,10 @@ export function AboutPage() {
         ) : null}
         {releaseStatus === 'ready' && releases.length > 0 ? (
           <ol className="about-release-list">
-            {releases.slice(0, showAllReleases ? releases.length : 2).map((release) => (
+            {releases.slice(0, showAllReleases ? releases.length : 2).map((release, index) => (
               <li key={release.version} className="about-release-item">
                 <div className="about-release-meta">
+                  {index === 0 && <img src="/pwa-512.png" alt="" width="108" height="108" />}
                   <span className="about-release-version">v{release.version}</span>
                   {release.version === APP_VERSION ? (
                     <span className="about-release-badge">{t('about.releases.current')}</span>

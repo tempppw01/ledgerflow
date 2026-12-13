@@ -3,36 +3,32 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(
-      circle at 15% 15%,
-      color-mix(in srgb, var(--color-primary) 16%, transparent),
-      transparent 34%
-    ),
-    var(--color-bg);
+  min-height: 100dvh;
+  background: var(--color-bg);
 }
 
 .auth-card {
-  width: min(100%, 480px);
+  width: min(100%, 448px);
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
-  gap: 22px;
+  gap: 18px;
   padding: 28px;
   border: 1px solid var(--color-border);
-  border-radius: 24px;
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .auth-card-head {
   display: flex;
-  gap: 16px;
-  align-items: flex-start;
+  gap: 12px;
+  align-items: center;
 }
 
 .auth-logo {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
 }
 
 .auth-card-head h1,
@@ -41,22 +37,24 @@
 }
 
 .auth-card-head h1 {
-  margin-top: 4px;
   color: var(--color-text-primary);
-  font-size: clamp(24px, 5vw, 32px);
+  font-size: var(--page-title-size);
+  line-height: 1.3;
+  letter-spacing: 0;
 }
 
 .auth-card-head > div > p:last-child {
-  margin-top: 8px;
+  margin-top: 4px;
   color: var(--color-text-secondary);
+  font-size: var(--font-sm);
   line-height: 1.6;
 }
 
-.auth-kicker {
-  color: var(--color-primary-text);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+.auth-demo {
+  display: grid;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-divider);
 }
 
 .auth-form {
@@ -66,7 +64,10 @@
 
 .auth-form .field {
   display: grid;
-  gap: 8px;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--font-sm);
+  font-weight: 550;
 }
 
 .auth-field-head {
@@ -78,6 +79,28 @@
 
 .auth-form input {
   width: 100%;
+  min-height: 44px;
+  border-radius: var(--radius-control);
+  font-weight: 400;
+}
+
+.auth-form .password-input-row {
+  display: flex;
+  position: relative;
+}
+
+.auth-form .password-input-row input {
+  min-width: 0;
+  padding-right: 48px;
+}
+
+.auth-form .password-input-toggle {
+  position: absolute;
+  right: 1px;
+  min-height: 40px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .auth-submit {
@@ -433,6 +456,16 @@
 
   .auth-card {
     padding: 20px;
+  }
+
+  .auth-card-head h1 {
+    font-size: var(--page-title-size-compact);
+  }
+  .auth-form input {
+    font-size: 16px;
+  }
+  .auth-demo button {
+    min-height: 44px;
   }
 
   .topbar-account-trigger {
