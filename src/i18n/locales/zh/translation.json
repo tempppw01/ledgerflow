@@ -1024,8 +1024,7 @@
       "widenTablePanel": "加宽表格区",
       "narrowTablePanel": "收窄表格区",
       "currentBillChartView": "当前交易图表视图",
-      "currentBillView": "当前交易视图",
-      "currentBillOverview": "当前交易概览",
+      "currentBillOverview": "交易概览",
       "periodIncome": "本期收入",
       "periodExpense": "本期支出",
       "periodNet": "本期结余",
@@ -4319,9 +4318,9 @@
       "typeAll": "全部",
       "typeExpense": "支出",
       "typeIncome": "收入",
-      "pieTitle": "分类占比饼图（当前列表）",
+      "pieTitle": "分类占比",
       "noData": "暂无数据",
-      "curveTitle": "累计净额曲线（当前列表）"
+      "curveTitle": "累计净额"
     },
     "copy": {
       "note": "备注已复制",

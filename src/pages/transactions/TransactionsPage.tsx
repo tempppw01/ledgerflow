@@ -1,3 +1,4 @@
+import { Plus, FileUp, FilterX, ChevronRight } from 'lucide-react';
 import {
   ChangeEvent,
   useCallback,
@@ -354,7 +355,7 @@ function detectSource(
 
 function getQuickAddAmountFontSize(value: string) {
   const characterCount = value.replace(/\s/g, '').length;
-  return Math.max(32, Math.min(76, 76 - Math.max(0, characterCount - 10) * 1.8));
+  return Math.max(20, Math.min(48, Math.floor(340 / Math.max(1, characterCount))));
 }
 
 function inferCategoryIdByTransaction(
@@ -2961,9 +2962,24 @@ export function TransactionsPage() {
               className="transactions-split-side panel"
               aria-label={t('transactions.ui.currentBillChartView')}
             >
-              <h3 style={{ marginTop: 0 }}>{t('transactions.ui.currentBillView')}</h3>
-              <div className="transactions-side-chart-card transactions-current-bill-panel">
-                <h4>{t('transactions.ui.currentBillOverview')}</h4>
+              <div className="transactions-current-bill-panel">
+                <div className="transactions-insight-head">
+                  <h3>{t('transactions.ui.currentBillOverview')}</h3>
+                  <div className="transactions-current-bill-actions">
+                    <button type="button" className="primary" onClick={openQuickAddDrawer}>
+                      <Plus size={15} aria-hidden="true" />
+                      {t('transactions.ui.addTransaction')}
+                    </button>
+                    <button type="button" onClick={() => openImport('alipay')}>
+                      <FileUp size={15} aria-hidden="true" />
+                      {t('transactions.ui.importBill')}
+                    </button>
+                    <button type="button" onClick={clearAllFilters}>
+                      <FilterX size={15} aria-hidden="true" />
+                      {t('transactions.ui.clearFilters')}
+                    </button>
+                  </div>
+                </div>
                 <div className="transactions-current-bill-grid">
                   <div>
                     <small>{t('transactions.ui.periodIncome')}</small>
@@ -2983,18 +2999,6 @@ export function TransactionsPage() {
                   </div>
                 </div>
 
-                <div className="transactions-current-bill-actions">
-                  <button type="button" className="primary" onClick={openQuickAddDrawer}>
-                    {t('transactions.ui.addTransaction')}
-                  </button>
-                  <button type="button" onClick={() => openImport('alipay')}>
-                    {t('transactions.ui.importBill')}
-                  </button>
-                  <button type="button" onClick={clearAllFilters}>
-                    {t('transactions.ui.clearFilters')}
-                  </button>
-                </div>
-
                 <div
                   className="transactions-side-quick-filters"
                   aria-label={tf('txPage.insights.quickFiltersAria', '洞察侧栏快速筛选')}
@@ -3004,6 +3008,7 @@ export function TransactionsPage() {
                     <div className="transactions-side-quick-filter-buttons">
                       <button
                         type="button"
+                        aria-pressed={filters.datePreset === 'all'}
                         className={filters.datePreset === 'all' ? 'active' : ''}
                         onClick={() => setDatePreset('all')}
                       >
@@ -3011,6 +3016,7 @@ export function TransactionsPage() {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={filters.datePreset === 'thisMonth'}
                         className={filters.datePreset === 'thisMonth' ? 'active' : ''}
                         onClick={() => setDatePreset('thisMonth')}
                       >
@@ -3018,6 +3024,7 @@ export function TransactionsPage() {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={filters.datePreset === 'last30'}
                         className={filters.datePreset === 'last30' ? 'active' : ''}
                         onClick={() => setDatePreset('last30')}
                       >
@@ -3031,6 +3038,7 @@ export function TransactionsPage() {
                     <div className="transactions-side-quick-filter-buttons">
                       <button
                         type="button"
+                        aria-pressed={filters.type === 'all'}
                         className={filters.type === 'all' ? 'active' : ''}
                         onClick={() => setType('all')}
                       >
@@ -3038,6 +3046,7 @@ export function TransactionsPage() {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={filters.type === 'expense'}
                         className={filters.type === 'expense' ? 'active' : ''}
                         onClick={() => setType('expense')}
                       >
@@ -3045,6 +3054,7 @@ export function TransactionsPage() {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={filters.type === 'income'}
                         className={filters.type === 'income' ? 'active' : ''}
                         onClick={() => setType('income')}
                       >
@@ -3062,55 +3072,64 @@ export function TransactionsPage() {
                   >
                     {t('transactions.ui.maxExpense')}: {currentBillSummary.maxExpense.categoryName}{' '}
                     · {formatCurrencyAuto(currentBillSummary.maxExpense.item.amount)}
+                    <ChevronRight size={15} aria-hidden="true" />
                   </button>
                 ) : (
                   <small className="muted">{t('transactions.ui.noExpenseData')}</small>
                 )}
               </div>
 
-              <div className="transactions-side-chart-card">
-                <h4>{tf('txPage.insights.pieTitle', `分类占比饼图（当前列表）`)}</h4>
-                <div className="transactions-pie-wrap">
-                  <div
-                    className="transactions-pie"
-                    style={{
-                      background: pieGradient !== 'none' ? pieGradient : pieFallbackColor,
-                      opacity: pieOpacity
-                    }}
-                  />
-                  <div className="transactions-pie-legend">
-                    {categoryPieData.length === 0 ? (
-                      <p className="muted">{tf('txPage.insights.noData', `暂无数据`)}</p>
-                    ) : null}
-                    {categoryPieData.map((item) => (
-                      <p key={item.name}>
-                        <span style={{ color: item.color }}>●</span> {item.name} ·{' '}
-                        {item.percent.toFixed(1)}% · {formatCurrencyAuto(item.amount)}
-                      </p>
-                    ))}
+              <div className="transactions-insight-charts">
+                <div className="transactions-side-chart-card">
+                  <h4>{tf('txPage.insights.pieTitle', `分类占比`)}</h4>
+                  <div className="transactions-pie-wrap">
+                    <div
+                      className="transactions-pie"
+                      style={{
+                        background: pieGradient !== 'none' ? pieGradient : pieFallbackColor,
+                        opacity: pieOpacity
+                      }}
+                    />
+                    <div className="transactions-pie-legend">
+                      {categoryPieData.length === 0 ? (
+                        <p className="muted">{tf('txPage.insights.noData', `暂无数据`)}</p>
+                      ) : null}
+                      {categoryPieData.map((item) => (
+                        <p key={item.name}>
+                          <i style={{ background: item.color }} />
+                          <span>{item.name}</span>
+                          <small>{item.percent.toFixed(1)}%</small>
+                          <strong>{formatCurrencyAuto(item.amount)}</strong>
+                        </p>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="transactions-side-chart-card">
-                <h4>{tf('txPage.insights.curveTitle', `累计净额曲线（当前列表）`)}</h4>
-                <div className="transactions-curve-list">
-                  {curveData.length === 0 ? (
-                    <p className="muted">{tf('txPage.insights.noData', `暂无数据`)}</p>
-                  ) : null}
-                  {curveData.map((point, index) => (
-                    <div key={`${point.label}-${index}`} className="transactions-curve-row">
-                      <span>{point.label}</span>
-                      <div>
-                        <i
-                          style={{
-                            width: `${(Math.abs(point.value) / curveMaxAbs) * 100}%`
-                          }}
-                        />
+                <div className="transactions-side-chart-card">
+                  <h4>{tf('txPage.insights.curveTitle', `累计净额`)}</h4>
+                  <div className="transactions-curve-list">
+                    {curveData.length === 0 ? (
+                      <p className="muted">{tf('txPage.insights.noData', `暂无数据`)}</p>
+                    ) : null}
+                    {curveData.map((point, index) => (
+                      <div
+                        key={`${point.label}-${index}`}
+                        className="transactions-curve-row"
+                        data-negative={point.value < 0}
+                      >
+                        <span>{point.label}</span>
+                        <div>
+                          <i
+                            style={{
+                              width: `${(Math.abs(point.value) / curveMaxAbs) * 100}%`
+                            }}
+                          />
+                        </div>
+                        <strong>{formatCurrencyAuto(point.value)}</strong>
                       </div>
-                      <strong>{formatCurrencyAuto(point.value)}</strong>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
             </aside>
@@ -3209,61 +3228,28 @@ export function TransactionsPage() {
 
             <div className="quick-add-body">
               <section className="quick-add-main">
-                <div className="quick-add-amount-stage">
-                  <div
-                    className="quick-add-type-tabs"
-                    role="group"
-                    aria-label={tf('txPage.quickAdd.typeGroupAria', '账目类型')}
+                <div
+                  className="quick-add-type-tabs"
+                  role="group"
+                  aria-label={tf('txPage.quickAdd.typeGroupAria', '账目类型')}
+                >
+                  <button
+                    type="button"
+                    className={quickAddType === 'expense' ? 'is-active' : ''}
+                    aria-pressed={quickAddType === 'expense'}
+                    onClick={() => setQuickAddType('expense')}
                   >
-                    <button
-                      type="button"
-                      className={quickAddType === 'expense' ? 'is-active' : ''}
-                      aria-pressed={quickAddType === 'expense'}
-                      onClick={() => setQuickAddType('expense')}
-                    >
-                      {tf('txPage.quickAdd.expense', `支出`)}
-                    </button>
-                    <button
-                      type="button"
-                      className={quickAddType === 'income' ? 'is-active' : ''}
-                      aria-pressed={quickAddType === 'income'}
-                      onClick={() => setQuickAddType('income')}
-                    >
-                      {tf('txPage.quickAdd.income', `收入`)}
-                    </button>
-                  </div>
-                  <label htmlFor="quick-add-expression">
-                    {tf('txPage.quickAdd.amount', `金额`)}
-                  </label>
-                  <div className="quick-add-amount-input">
-                    <span aria-hidden="true">¥</span>
-                    <textarea
-                      id="quick-add-expression"
-                      ref={quickAddAmountInputRef}
-                      aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.invalidAmount.key}
-                      autoFocus
-                      inputMode="decimal"
-                      placeholder="0"
-                      rows={1}
-                      value={quickAddExpression}
-                      style={{ fontSize: `${getQuickAddAmountFontSize(quickAddExpression)}px` }}
-                      onChange={(event) => {
-                        setQuickAddExpression(event.target.value);
-                        setQuickAddErrorKey('');
-                      }}
-                      aria-describedby="quick-add-budget-hint"
-                    />
-                  </div>
-                  {quickAddExpression &&
-                  quickAddCalculatedAmount !== null &&
-                  quickAddExpression !== String(quickAddCalculatedAmount) ? (
-                    <small>
-                      {tf('txPage.quickAdd.total', `合计 ¥`)}
-                      {quickAddCalculatedAmount}
-                    </small>
-                  ) : null}
+                    {tf('txPage.quickAdd.expense', `支出`)}
+                  </button>
+                  <button
+                    type="button"
+                    className={quickAddType === 'income' ? 'is-active' : ''}
+                    aria-pressed={quickAddType === 'income'}
+                    onClick={() => setQuickAddType('income')}
+                  >
+                    {tf('txPage.quickAdd.income', `收入`)}
+                  </button>
                 </div>
-
                 <div className="quick-add-budget-hint" id="quick-add-budget-hint">
                   {quickAddBudgetSummary.dailyBudget === null ? (
                     <span>
@@ -3396,6 +3382,38 @@ export function TransactionsPage() {
                 role="group"
                 aria-label={tf('txPage.quickAdd.keypadAria', '金额键盘')}
               >
+                <div className="quick-add-amount-stage">
+                  <label htmlFor="quick-add-expression">
+                    {tf('txPage.quickAdd.amount', `金额`)}
+                  </label>
+                  <div className="quick-add-amount-input">
+                    <span aria-hidden="true">¥</span>
+                    <textarea
+                      id="quick-add-expression"
+                      ref={quickAddAmountInputRef}
+                      aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.invalidAmount.key}
+                      autoFocus
+                      inputMode="decimal"
+                      placeholder="0"
+                      rows={1}
+                      value={quickAddExpression}
+                      style={{ fontSize: `${getQuickAddAmountFontSize(quickAddExpression)}px` }}
+                      onChange={(event) => {
+                        setQuickAddExpression(event.target.value);
+                        setQuickAddErrorKey('');
+                      }}
+                      aria-describedby="quick-add-budget-hint"
+                    />
+                  </div>
+                  {quickAddExpression &&
+                  quickAddCalculatedAmount !== null &&
+                  quickAddExpression !== String(quickAddCalculatedAmount) ? (
+                    <small>
+                      {tf('txPage.quickAdd.total', `合计 ¥`)}
+                      {quickAddCalculatedAmount}
+                    </small>
+                  ) : null}
+                </div>
                 <AmountKeypad onKey={handleQuickAddKeypadInput} />
               </section>
             </div>

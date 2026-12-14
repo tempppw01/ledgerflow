@@ -2164,6 +2164,8 @@ button.danger {
 }
 
 .transactions-split-side {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 320px;
   align-self: start;
   position: sticky;
@@ -2313,65 +2315,124 @@ button.danger {
   font-size: var(--font-md);
 }
 
-.transactions-current-bill-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.transactions-insight-head,
+.transactions-current-bill-actions,
+.transactions-side-quick-filters,
+.transactions-side-quick-filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
-
-.transactions-current-bill-actions button {
-  width: 100%;
+.transactions-insight-head {
+  justify-content: space-between;
+  margin-bottom: 6px;
 }
-
+.transactions-insight-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.transactions-current-bill-actions button,
+.transactions-side-quick-filter-buttons button,
+.transactions-current-bill-panel .transactions-current-bill-max {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-xs);
+  min-height: 32px;
+  padding: 4px 9px;
+  border-radius: 6px;
+}
 .transactions-side-quick-filters {
-  display: grid;
-  gap: 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--color-border-light);
-  border-radius: 0;
-  background: transparent;
+  border-top: 1px solid var(--color-divider);
+  padding-top: 12px;
+  column-gap: 24px;
 }
-
-.transactions-side-quick-filter-row {
-  display: grid;
-  gap: 6px;
-}
-
 .transactions-side-quick-filter-buttons {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  padding: 2px;
+  background: var(--color-bg-subtle);
+  border-radius: 7px;
 }
-
 .transactions-side-quick-filter-buttons button {
-  padding: 6px 10px;
-  font-size: var(--font-xs);
-  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 0;
+  box-shadow: none;
 }
-
 .transactions-side-quick-filter-buttons button.active {
-  border-color: var(--color-primary);
   color: var(--color-primary-text);
   background: var(--color-primary-bg);
+  font-weight: 650;
 }
-
-.transactions-current-bill-max {
-  text-align: left;
+.transactions-current-bill-panel .transactions-current-bill-max {
+  justify-self: start;
   border: 0;
-  background: transparent;
+  background: var(--color-bg-subtle);
   color: var(--color-text);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.transactions-current-bill-panel .transactions-current-bill-max:hover {
+  color: var(--color-primary-text);
+}
+.transactions-insight-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.transactions-current-bill-grid strong,
+.transactions-insight-charts strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.transactions-current-bill-grid > :first-child strong {
+  color: var(--color-income-text);
+}
+.transactions-current-bill-grid > :nth-child(2) strong {
+  color: var(--color-danger-text);
+}
+@container (min-width: 580px) {
+  .transactions-current-bill-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-bottom: 6px;
+  }
+}
+@container (min-width: 740px) {
+  .transactions-insight-charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .transactions-insight-charts .transactions-pie-wrap {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+  .transactions-insight-charts .transactions-pie {
+    width: 112px;
+    height: 112px;
+  }
+}
+@container (min-width: 800px) {
+  .transactions-current-bill-panel {
+    grid-template-columns: 1fr auto;
+  }
+  .transactions-insight-head,
+  .transactions-current-bill-grid {
+    grid-column: 1 / -1;
+  }
+  .transactions-current-bill-panel .transactions-current-bill-max {
+    align-self: end;
+    margin-bottom: 2px;
+    max-width: 250px;
+  }
+  .transactions-side-quick-filters {
+    border: none;
+    padding-top: 0;
+  }
 }
 
 .transactions-side-chart-card h4 {
   margin: 0 0 var(--space-2) 0;
 }
 
-/*
- * 侧栏图表卡净宽只有约 281px。原来 120px 饼图 + 149px 图例并排,
- * 「购物日用 · 34.2% · ¥390.55」这类条目在 149px 里放不下,
- * 图例就一条一条折行,而且折行位置各不相同 —— 看起来参差不齐、像没对齐。
- * 改成上下排:饼图居中,图例占满整卡宽,每条都能排成一行。
- */
 .transactions-pie-wrap {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2394,11 +2455,29 @@ button.danger {
 }
 
 .transactions-pie-legend p {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto minmax(68px, auto);
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
   margin: 0 0 6px 0;
   font-size: var(--font-sm);
 }
 
+.transactions-pie-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.transactions-pie-legend strong {
+  text-align: right;
+}
+.transactions-pie-legend small {
+  color: var(--color-text-secondary);
+}
 .transactions-curve-list {
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
   display: grid;
   gap: 8px;
   max-height: 360px;
@@ -2407,11 +2486,17 @@ button.danger {
 
 .transactions-curve-row {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) auto;
+  grid-template-columns: 86px minmax(0, 1fr) 82px;
   gap: 8px;
   align-items: center;
 }
 
+.transactions-curve-row strong {
+  text-align: right;
+}
+.transactions-curve-row[data-negative='true'] > div i {
+  background: var(--color-danger);
+}
 .transactions-curve-row > div {
   height: 8px;
   border-radius: 999px;
@@ -2422,7 +2507,7 @@ button.danger {
 .transactions-curve-row > div i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--color-primary), var(--color-success));
+  background: var(--color-success);
 }
 
 .transactions-split-resizing,
@@ -8030,11 +8115,16 @@ input[type='date']:focus {
 
 .quick-add-amount-stage {
   display: flex;
-  min-height: 128px;
+  min-width: 0;
+  min-height: 96px;
+  padding: 10px 12px;
+  background: var(--color-bg-subtle);
+  border-radius: 8px;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 4px;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .quick-add-amount-stage > label {
@@ -8047,6 +8137,7 @@ input[type='date']:focus {
 }
 
 .quick-add-type-tabs {
+  justify-self: start;
   display: inline-flex;
   gap: 2px;
   padding: 2px;
@@ -8084,15 +8175,15 @@ input[type='date']:focus {
 .quick-add-amount-input > span {
   color: var(--color-text-secondary);
   font-family: var(--font-number);
-  font-size: clamp(36px, 6vw, 56px);
+  font-size: 24px;
   font-weight: 700;
 }
 
 .quick-add-amount-input input,
 .quick-add-amount-input textarea {
-  width: min(100%, 390px);
-  min-width: 120px;
-  min-height: 74px;
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
   max-height: 196px;
   padding: 0;
   border: 0;
@@ -8101,11 +8192,11 @@ input[type='date']:focus {
   box-shadow: none;
   color: var(--color-text-primary);
   font-family: var(--font-number);
-  font-size: clamp(52px, 9vw, 76px);
+  font-size: 48px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
-  text-align: center;
+  text-align: right;
   overflow-wrap: anywhere;
   resize: none;
 }
@@ -8273,9 +8364,6 @@ input[type='date']:focus {
     gap: 6px;
     padding: 0 4px;
   }
-  .quick-add-body .quick-add-keypad-panel {
-    align-content: center;
-  }
 }
 .quick-add-meta-grid {
   display: grid;
@@ -8314,7 +8402,8 @@ input[type='date']:focus {
 
 .quick-add-keypad-panel {
   display: grid;
-  align-content: end;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
   gap: 10px;
   min-width: 0;
   padding-left: var(--space-5);
@@ -12338,7 +12427,7 @@ body.categories-accounts-resizing {
     }
 
     .quick-add-amount-stage {
-      min-height: 116px;
+      min-height: 72px;
     }
 
     .quick-add-keypad-panel .amount-keypad {

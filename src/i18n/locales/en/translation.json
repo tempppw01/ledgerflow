@@ -1024,8 +1024,7 @@
       "widenTablePanel": "Widen the table panel",
       "narrowTablePanel": "Narrow the table panel",
       "currentBillChartView": "Current transaction chart view",
-      "currentBillView": "Current transaction view",
-      "currentBillOverview": "Current transaction overview",
+      "currentBillOverview": "Transaction overview",
       "periodIncome": "Period income",
       "periodExpense": "Period expense",
       "periodNet": "Period net",
@@ -4328,9 +4327,9 @@
       "typeAll": "All",
       "typeExpense": "Expense",
       "typeIncome": "Income",
-      "pieTitle": "Category share (current list)",
+      "pieTitle": "Category share",
       "noData": "No data",
-      "curveTitle": "Cumulative net curve (current list)"
+      "curveTitle": "Cumulative net balance"
     },
     "copy": {
       "note": "Note copied",
