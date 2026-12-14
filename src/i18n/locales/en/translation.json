@@ -850,7 +850,6 @@
       "densityFull": "Full analysis",
       "chartEmptyTitle": "Add a transaction and trends will appear",
       "chartEmptyDesc": "Once there is real income and spending, the pacing and category mix show up here.",
-      "densityHint": "Full trend and category analysis are shown; switch to Core to collapse the secondary charts.",
       "cashflow": {
         "aria": "Cash flow and financial tasks for the next 30 days",
         "title": "Upcoming & To Do",
@@ -2405,7 +2404,6 @@
     },
     "briefing": {
       "aria": "Today’s market briefing",
-      "title": "Today’s market, in plain words",
       "aiAria": "Ask AI to review today’s market",
       "aiAction": "AI review",
       "lead": {

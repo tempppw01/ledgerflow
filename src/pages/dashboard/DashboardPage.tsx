@@ -35,8 +35,6 @@ import { useAppPreferences } from '../../shared/store/useAppPreferences';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { useTFallback } from '../../shared/lib/useTFallback';
 
-const DASHBOARD_DENSITY_KEY = 'dashboard_density_v1';
-
 export function DashboardPage() {
   const { t, i18n } = useTranslation();
   // 分类名与汇总桶的文案需要中文兜底(单测里没有初始化 i18n)
@@ -80,21 +78,7 @@ export function DashboardPage() {
   const [cashflowView, setCashflowView] = useState<'expense' | 'income' | 'net'>('expense');
   const [selectedCategoryName, setSelectedCategoryName] = useState<string | null>(null);
   const [simulationMonths, setSimulationMonths] = useState<1 | 3 | 6 | 12>(1);
-  const [dashboardDensity, setDashboardDensity] = useState<'core' | 'full'>(() => {
-    try {
-      return localStorage.getItem(DASHBOARD_DENSITY_KEY) === 'full' ? 'full' : 'core';
-    } catch {
-      return 'core';
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(DASHBOARD_DENSITY_KEY, dashboardDensity);
-    } catch {
-      // ignore preference storage errors
-    }
-  }, [dashboardDensity]);
+  const dashboardDensity = useAppPreferences((s) => s.dashboardDensity);
 
   const now = new Date();
   const currentMonth = now.getMonth();
@@ -501,30 +485,6 @@ export function DashboardPage() {
         onNavigateToAssistant={() => navigate('/assistant')}
       />
 
-      <div
-        className="dashboard-density-control"
-        role="group"
-        aria-label={tFallback('dashboard.ui.densityLabel', '首页信息密度')}
-      >
-        <span>{tFallback('dashboard.ui.densityTitle', '首页显示')}</span>
-        <button
-          type="button"
-          className={dashboardDensity === 'core' ? 'is-active' : ''}
-          aria-pressed={dashboardDensity === 'core'}
-          onClick={() => setDashboardDensity('core')}
-        >
-          {tFallback('dashboard.ui.densityCore', '核心信息')}
-        </button>
-        <button
-          type="button"
-          className={dashboardDensity === 'full' ? 'is-active' : ''}
-          aria-pressed={dashboardDensity === 'full'}
-          onClick={() => setDashboardDensity('full')}
-        >
-          {tFallback('dashboard.ui.densityFull', '完整分析')}
-        </button>
-      </div>
-
       {/*
        * 引导卡放在 hero 之后、所有数据面板之前。
        *
@@ -670,14 +630,6 @@ export function DashboardPage() {
               </button>
             </div>
           )
-        ) : null}
-        {dashboardDensity === 'full' ? (
-          <p className="dashboard-density-hint">
-            {tFallback(
-              'dashboard.ui.densityHint',
-              '已显示完整趋势与分类分析；切换到“核心信息”可收起次要图表。'
-            )}
-          </p>
         ) : null}
       </section>
 

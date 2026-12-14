@@ -58,6 +58,8 @@ interface AppPreferencesState {
   baseCurrency: LedgerBaseCurrency;
   /** 打开应用时默认进入的路径;空字符串表示用首页。**仅本地**(设备级偏好,像主题一样)。 */
   defaultLandingPath: string;
+  dashboardDensity: 'core' | 'full';
+  setDashboardDensity: (density: 'core' | 'full') => void;
   rssSubscriptions: RssSubscription[];
   investmentPositions: InvestmentPosition[];
   investmentPositionHistory: InvestmentPositionHistoryEntry[];
@@ -663,6 +665,14 @@ function createSubscriptionId(url: string): string {
   return `rss-${normalized || 'custom'}-${Date.now()}`;
 }
 
+function legacyDashboardDensity() {
+  try {
+    return localStorage.getItem('dashboard_density_v1') === 'full' ? 'full' : 'core';
+  } catch {
+    return 'core';
+  }
+}
+
 export const useAppPreferences = create<AppPreferencesState>()(
   persist(
     (set, get) => ({
@@ -670,6 +680,8 @@ export const useAppPreferences = create<AppPreferencesState>()(
       accentTheme: 'amber',
       baseCurrency: 'CNY',
       defaultLandingPath: '',
+      dashboardDensity: legacyDashboardDensity(),
+      setDashboardDensity: (dashboardDensity) => set({ dashboardDensity }),
       rssSubscriptions: DEFAULT_RSS_SUBSCRIPTIONS,
       investmentPositions: [],
       investmentPositionHistory: [],
@@ -684,7 +696,7 @@ export const useAppPreferences = create<AppPreferencesState>()(
       setTheme: (theme) => set({ theme }),
       setAccentTheme: (accentTheme) => set({ accentTheme }),
       setBaseCurrency: (currency) => set({ baseCurrency: currency }),
-      setDefaultLandingPath: (path) => set({ defaultLandingPath: String(path || "") }),
+      setDefaultLandingPath: (path) => set({ defaultLandingPath: String(path || '') }),
       setMonthlyIncome: (income) => set({ monthlyIncome: Number.isFinite(income) ? income : 0 }),
       setRepaymentState: ({ debts, monthlyIncome }) =>
         set({
@@ -965,8 +977,7 @@ export const useAppPreferences = create<AppPreferencesState>()(
                 ...payload,
                 balanceBefore: payload.balanceBefore ?? debtBefore?.balance,
                 paidPeriodsBefore: payload.paidPeriodsBefore ?? debtBefore?.paidPeriods,
-                remainingMonthsBefore:
-                  payload.remainingMonthsBefore ?? debtBefore?.remainingMonths,
+                remainingMonthsBefore: payload.remainingMonthsBefore ?? debtBefore?.remainingMonths,
                 id,
                 createdAt
               },
@@ -1003,10 +1014,7 @@ export const useAppPreferences = create<AppPreferencesState>()(
             if (hasSnapshot) {
               return {
                 ...debt,
-                balance: Math.max(
-                  0,
-                  Number(record.balanceBefore ?? debt.balance + amount) || 0
-                ),
+                balance: Math.max(0, Number(record.balanceBefore ?? debt.balance + amount) || 0),
                 paidPeriods: record.paidPeriodsBefore ?? debt.paidPeriods,
                 remainingMonths: record.remainingMonthsBefore ?? debt.remainingMonths
               };
@@ -1086,24 +1094,33 @@ export const useAppPreferences = create<AppPreferencesState>()(
       partialize: (state) => ({
         theme: state.theme,
         accentTheme: state.accentTheme,
+        dashboardDensity: state.dashboardDensity,
         defaultLandingPath: state.defaultLandingPath
       }),
       merge: (persisted, current) => {
         const source = (persisted || {}) as Partial<
-          Pick<AppPreferencesState, 'theme' | 'accentTheme' | 'defaultLandingPath'>
+          Pick<
+            AppPreferencesState,
+            'theme' | 'accentTheme' | 'defaultLandingPath' | 'dashboardDensity'
+          >
         >;
         return {
           ...current,
           theme: source.theme === 'dark' || source.theme === 'light' ? source.theme : current.theme,
           accentTheme: source.accentTheme || current.accentTheme,
+          dashboardDensity:
+            source.dashboardDensity === 'full' || source.dashboardDensity === 'core'
+              ? source.dashboardDensity
+              : current.dashboardDensity,
           defaultLandingPath:
-            typeof source.defaultLandingPath === 'string' ? source.defaultLandingPath : current.defaultLandingPath
+            typeof source.defaultLandingPath === 'string'
+              ? source.defaultLandingPath
+              : current.defaultLandingPath
         };
       }
     }
   )
 );
-
 
 /**
  * 把偏好里的本位币同步进格式化模块(模块级状态,业务代码不传参)。

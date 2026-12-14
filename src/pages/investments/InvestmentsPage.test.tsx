@@ -403,7 +403,7 @@ describe('InvestmentsPage', () => {
     expect(screen.getByRole('navigation', { name: '投资理财板块' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '今日持仓' })).toBeInTheDocument();
     expect(screen.getByText('今日市场估算')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '今天的市场，说人话' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '今日行情播报' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '今日行情播报' })).toBeInTheDocument();
 
     await openInvestmentWorkspace('大盘行情');

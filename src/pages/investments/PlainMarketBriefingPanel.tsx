@@ -35,7 +35,7 @@ function toneClass(value: number | null | undefined) {
 }
 
 /**
- * 「今天的市场,说人话」。
+ * 今日行情播报。
  *
  * 这一版是重构过的,改动集中在三件事(原因见 `features/investments/model/plainBriefing.ts`):
  *
@@ -79,13 +79,12 @@ export function PlainMarketBriefingPanel({
   const aiSuggestions = (insight?.suggestions || []).slice(0, 2);
 
   /*
-   * 顶上那句:AI 有 headline 时用它,否则用**本地读数拼出来**的那句。
+   * AI 只提供标题，行情导语始终反映当前读数。
    *
    * 本地这句在任何一种数据缺失下都不会硬凑:没有指数就不提指数,没有板块就不提板块,
    * 只有一句「大盘涨跌 + 板块涨跌家数」再加上由两者共同支撑的结论。
    */
   const leadText = (() => {
-    if (insight?.headline) return insight.headline;
     if (!lead.hasIndex && !lead.hasBoards) {
       return tf('investments.briefing.lead.unknown', '行情数据还没到，先别下结论。');
     }
@@ -185,7 +184,11 @@ export function PlainMarketBriefingPanel({
       aria-label={tf('investments.briefing.aria', '今日行情播报')}
     >
       <div className="investments-today-panel-head">
-        <h2>{tf('investments.briefing.title', '今天的市场，说人话')}</h2>
+        {insightStatus === 'ready' && insight?.headline.trim() ? (
+          <h2>{insight.headline}</h2>
+        ) : (
+          <span aria-hidden="true" />
+        )}
         <div className="investments-panel-head-actions">
           <button
             type="button"

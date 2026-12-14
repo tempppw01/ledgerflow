@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatCurrencyAuto } from '../../../shared/lib/format';
@@ -68,6 +69,7 @@ export function AssetLiabilitySimulationPanel({
 }) {
   const { t, i18n } = useTranslation();
   const [calendarMode, setCalendarMode] = useState<'balance' | 'assets'>('balance');
+  const [formOpen, setFormOpen] = useState(false);
   const [billName, setBillName] = useState('');
   const [billAmount, setBillAmount] = useState('');
   const [billDate, setBillDate] = useState(() => toLocalDateKey(new Date()));
@@ -145,6 +147,10 @@ export function AssetLiabilitySimulationPanel({
   const unreachableCount = forecastWindow.unreachableIds.length;
 
   const resetForecastForm = () => {
+    setFormOpen(false);
+    setBillDate(toLocalDateKey(new Date()));
+    setBillRepeat('once');
+    setBillDirection('expense');
     setEditingBillId('');
     setBillName('');
     setBillAmount('');
@@ -153,6 +159,7 @@ export function AssetLiabilitySimulationPanel({
   };
 
   const beginEditForecastBill = (bill: ForecastBill) => {
+    setFormOpen(true);
     setEditingBillId(bill.id);
     setBillName(bill.name);
     setBillAmount(String(bill.amount));
@@ -419,88 +426,103 @@ export function AssetLiabilitySimulationPanel({
               </span>
             </div>
           ) : null}
+          {!formOpen && (
+            <button
+              type="button"
+              className="dashboard-forecast-open"
+              onClick={() => setFormOpen(true)}
+            >
+              <Plus size={16} aria-hidden="true" />
+              {t('dashboard.ui.simulation.forecastAdd')}
+            </button>
+          )}
         </div>
-        <form
-          className="dashboard-forecast-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submitForecastBill();
-          }}
-        >
-          <input
-            className="dashboard-forecast-input"
-            type="text"
-            value={billName}
-            maxLength={24}
-            placeholder={t('dashboard.ui.simulation.forecastNamePlaceholder')}
-            aria-label={t('dashboard.ui.simulation.forecastNamePlaceholder')}
-            onChange={(event) => setBillName(event.target.value)}
-          />
-          <input
-            className="dashboard-forecast-input is-amount"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            value={billAmount}
-            placeholder={t('dashboard.ui.simulation.forecastAmountPlaceholder')}
-            aria-label={t('dashboard.ui.simulation.forecastAmountPlaceholder')}
-            {...(billErrorField === 'amount'
-              ? { 'aria-invalid': true as const, 'aria-describedby': FORECAST_BILL_ERROR_ID }
-              : {})}
-            onChange={(event) => setBillAmount(event.target.value)}
-          />
-          <input
-            className="dashboard-forecast-input is-date"
-            type="date"
-            value={billDate}
-            aria-label={t('dashboard.ui.simulation.forecastDateLabel')}
-            {...(billErrorField === 'date'
-              ? { 'aria-invalid': true as const, 'aria-describedby': FORECAST_BILL_ERROR_ID }
-              : {})}
-            onChange={(event) => setBillDate(event.target.value)}
-          />
-          <div
-            className="dashboard-forecast-toggle"
-            role="group"
-            aria-label={t('dashboard.ui.simulation.forecastDirectionAria')}
+        {formOpen && (
+          <form
+            key={editingBillId}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') resetForecastForm();
+            }}
+            className="dashboard-forecast-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitForecastBill();
+            }}
           >
+            <input
+              className="dashboard-forecast-input"
+              type="text"
+              autoFocus
+              value={billName}
+              maxLength={24}
+              placeholder={t('dashboard.ui.simulation.forecastNamePlaceholder')}
+              aria-label={t('dashboard.ui.simulation.forecastNamePlaceholder')}
+              onChange={(event) => setBillName(event.target.value)}
+            />
+            <input
+              className="dashboard-forecast-input is-amount"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.01"
+              value={billAmount}
+              placeholder={t('dashboard.ui.simulation.forecastAmountPlaceholder')}
+              aria-label={t('dashboard.ui.simulation.forecastAmountPlaceholder')}
+              {...(billErrorField === 'amount'
+                ? { 'aria-invalid': true as const, 'aria-describedby': FORECAST_BILL_ERROR_ID }
+                : {})}
+              onChange={(event) => setBillAmount(event.target.value)}
+            />
+            <input
+              className="dashboard-forecast-input is-date"
+              type="date"
+              value={billDate}
+              aria-label={t('dashboard.ui.simulation.forecastDateLabel')}
+              {...(billErrorField === 'date'
+                ? { 'aria-invalid': true as const, 'aria-describedby': FORECAST_BILL_ERROR_ID }
+                : {})}
+              onChange={(event) => setBillDate(event.target.value)}
+            />
+            <div
+              className="dashboard-forecast-toggle"
+              role="group"
+              aria-label={t('dashboard.ui.simulation.forecastDirectionAria')}
+            >
+              <button
+                type="button"
+                className={billDirection === 'expense' ? 'is-active' : ''}
+                aria-pressed={billDirection === 'expense'}
+                onClick={() => setBillDirection('expense')}
+              >
+                {t('dashboard.ui.simulation.forecastExpense')}
+              </button>
+              <button
+                type="button"
+                className={billDirection === 'income' ? 'is-active' : ''}
+                aria-pressed={billDirection === 'income'}
+                onClick={() => setBillDirection('income')}
+              >
+                {t('dashboard.ui.simulation.forecastIncome')}
+              </button>
+            </div>
             <button
               type="button"
-              className={billDirection === 'expense' ? 'is-active' : ''}
-              aria-pressed={billDirection === 'expense'}
-              onClick={() => setBillDirection('expense')}
+              className="dashboard-forecast-repeat"
+              aria-pressed={billRepeat === 'monthly'}
+              onClick={() => setBillRepeat(billRepeat === 'monthly' ? 'once' : 'monthly')}
             >
-              {t('dashboard.ui.simulation.forecastExpense')}
+              {t('dashboard.ui.simulation.forecastMonthly')}
             </button>
-            <button
-              type="button"
-              className={billDirection === 'income' ? 'is-active' : ''}
-              aria-pressed={billDirection === 'income'}
-              onClick={() => setBillDirection('income')}
-            >
-              {t('dashboard.ui.simulation.forecastIncome')}
+            <button type="submit" className="dashboard-forecast-submit">
+              {editingBillId
+                ? t('dashboard.ui.simulation.forecastSave')
+                : t('dashboard.ui.simulation.forecastAdd')}
             </button>
-          </div>
-          <button
-            type="button"
-            className="dashboard-forecast-repeat"
-            aria-pressed={billRepeat === 'monthly'}
-            onClick={() => setBillRepeat(billRepeat === 'monthly' ? 'once' : 'monthly')}
-          >
-            {t('dashboard.ui.simulation.forecastMonthly')}
-          </button>
-          <button type="submit" className="dashboard-forecast-submit">
-            {editingBillId
-              ? t('dashboard.ui.simulation.forecastSave')
-              : t('dashboard.ui.simulation.forecastAdd')}
-          </button>
-          {editingBillId ? (
             <button type="button" className="dashboard-forecast-cancel" onClick={resetForecastForm}>
               {t('dashboard.ui.simulation.forecastCancel')}
             </button>
-          ) : null}
-        </form>
+          </form>
+        )}
 
         {billError ? (
           <p id={FORECAST_BILL_ERROR_ID} className="dashboard-forecast-error" role="alert">

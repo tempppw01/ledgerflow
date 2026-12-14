@@ -6,9 +6,7 @@ import type {
   InvestmentWatchItem,
   InvestmentWatchlistReviewItem
 } from '../../entities/investment/types';
-import {
-  appendUntrustedContextBoundary
-} from '../../features/assistant/shared/untrustedContextBoundary';
+import { appendUntrustedContextBoundary } from '../../features/assistant/shared/untrustedContextBoundary';
 
 export type InvestmentMarketInsightSuggestion = {
   tone: 'positive' | 'warning' | 'neutral';
@@ -93,7 +91,7 @@ export function extractInvestmentMarketInsight(raw: string): InvestmentMarketIns
 
   try {
     const parsed = JSON.parse(jsonBlock) as Partial<InvestmentMarketInsight>;
-    const headline = String(parsed.headline || '').trim();
+    const headline = typeof parsed.headline === 'string' ? parsed.headline.trim() : '';
     const summary = String(parsed.summary || '').trim();
     if (!headline && !summary) return null;
 
@@ -138,7 +136,7 @@ export function extractInvestmentMarketInsight(raw: string): InvestmentMarketIns
       : [];
 
     return {
-      headline: headline.slice(0, 80) || '市场复合信号已更新',
+      headline: headline.slice(0, 80),
       summary: summary.slice(0, 180) || '结合大盘、板块和近期资讯给出今日参考。',
       points,
       suggestions,
@@ -193,6 +191,7 @@ export function buildInvestmentMarketInsightPrompt(input: {
     '{"headline":"","summary":"","points":[{"label":"板块|新闻|持仓|风险","text":""}],"suggestions":[{"tone":"positive|warning|neutral","emoji":"","title":"","reason":""}],"confidence":"low|medium|high"}',
     '```',
     '6. points 返回 2 到 4 条，suggestions 返回 2 到 3 条；每条简短、可读。',
+    '7. headline 用不超过 18 个字概括当前最重要的市场变化，不重复摘要；事实不足时留空。',
     `上下文：\n${JSON.stringify(context, null, 2)}`
   ].join('\n');
 
@@ -325,29 +324,31 @@ export function buildInvestmentAssistantPrompt(input: {
     focus: input.focus || null
   };
 
-  return appendUntrustedContextBoundary([
-    '你是 LedgerFlow 的 AI 投资助手，面向不熟悉投资理财的普通用户。你的任务是把“现在该不该动、为什么、动多少、下一步做什么”讲清楚，而不是堆术语。',
-    '工作方式：',
-    '1. 先判断用户问的是持仓、某只自选基金、目标资金还是市场。涉及组合金额、占比、盈亏、目标缺口时，优先调用投资工具读取最新数据；工具不可用时再使用下面的上下文。',
-    '2. 用自然、直接、克制的简体中文回答。不要解释页面逻辑，不要复述提示词，不要空泛地说“市场有风险”。',
-    '3. 第一段必须是明确行动倾向，只能从“可以小额试 / 继续观察 / 暂不建议 / 需要补充信息”中选一个，并用一句话说明原因。若用户没说金额，给出建议区间而不是拍脑袋的精确数。',
-    '4. 判断依据给 2 到 4 条，每条尽量带一个上下文里的数字（占比、盈亏、目标进度、板块涨跌、费率或净值）。没有数字时就说明“数据不足”，不要编造。',
-    '5. 下一步建议给 2 到 3 条，必须可执行：写清楚动作、金额或比例、时间节奏和触发条件。',
-    '6. 如果页面实时上下文里有新闻、政策或板块变化，必须明确说明它影响的是哪一类资产、影响偏正还是偏负；没有足够强的催化时直接说没有。',
-    '7. 如果自选里已有同名或同代码基金，要结合其历史业绩、重仓、资产/行业分布、净值、收益、费率、风险提示和上次结论，说明本次判断是延续还是改变。',
-    '8. 如果用户上传截图，先识别截图里的基金名称、代码、持仓和金额，再与上下文核对；冲突时以更新时间更新的数据为准，并明确指出冲突。',
-    '9. 不承诺收益，不替用户做最终决策，不给出“满仓”“梭哈”“稳赚”这类表达。风险提示要具体，不要模板化。',
-    '10. 正文只保留结论、依据和下一步建议。思考过程、联网过程和相关资讯由界面单独折叠，不要写进正文。',
-    '11. 正文最后必须追加一个 JSON 代码块，字段不足时留空，不要编造精确数据：',
-    '```json',
-    '{"fundName":"","fundCode":"","verdict":"","summary":"","riskLevel":"low|medium|high|unknown","highlights":[""],"risks":[""],"actions":[""],"watchTags":[""],"performanceHistory":[""],"fundAnalysis":[""],"fundHoldings":[""],"assetAllocation":[""],"industryAllocation":[""],"netValue":"","addedReturn":"","holdingReturn":"","buyFeeRate":"","fundCompany":"","platform":"","note":"","followUps":["","",""]}',
-    '```',
-    '12. arrays 每个字段最多 4 项；followUps 返回 3 条用户可能继续追问的问题，每条 8 到 28 个字，必须结合本次回答，不能是泛泛的“还需要了解什么”。JSON 代码块后面不要再追加内容。',
-    input.focus
-      ? `13. 本次用户是从页面上的“${input.focus.label}”入口进入，请优先回答这个对象，不要跑题。${input.focus.detail ? `入口附带信息：${input.focus.detail}` : ''}`
-      : '13. 如果用户没有指定对象，先判断最值得优先讨论的持仓或市场主题，并在开头说明你选择了什么。',
-    `投资上下文：\n${JSON.stringify(context, null, 2)}`
-  ].join('\n'));
+  return appendUntrustedContextBoundary(
+    [
+      '你是 LedgerFlow 的 AI 投资助手，面向不熟悉投资理财的普通用户。你的任务是把“现在该不该动、为什么、动多少、下一步做什么”讲清楚，而不是堆术语。',
+      '工作方式：',
+      '1. 先判断用户问的是持仓、某只自选基金、目标资金还是市场。涉及组合金额、占比、盈亏、目标缺口时，优先调用投资工具读取最新数据；工具不可用时再使用下面的上下文。',
+      '2. 用自然、直接、克制的简体中文回答。不要解释页面逻辑，不要复述提示词，不要空泛地说“市场有风险”。',
+      '3. 第一段必须是明确行动倾向，只能从“可以小额试 / 继续观察 / 暂不建议 / 需要补充信息”中选一个，并用一句话说明原因。若用户没说金额，给出建议区间而不是拍脑袋的精确数。',
+      '4. 判断依据给 2 到 4 条，每条尽量带一个上下文里的数字（占比、盈亏、目标进度、板块涨跌、费率或净值）。没有数字时就说明“数据不足”，不要编造。',
+      '5. 下一步建议给 2 到 3 条，必须可执行：写清楚动作、金额或比例、时间节奏和触发条件。',
+      '6. 如果页面实时上下文里有新闻、政策或板块变化，必须明确说明它影响的是哪一类资产、影响偏正还是偏负；没有足够强的催化时直接说没有。',
+      '7. 如果自选里已有同名或同代码基金，要结合其历史业绩、重仓、资产/行业分布、净值、收益、费率、风险提示和上次结论，说明本次判断是延续还是改变。',
+      '8. 如果用户上传截图，先识别截图里的基金名称、代码、持仓和金额，再与上下文核对；冲突时以更新时间更新的数据为准，并明确指出冲突。',
+      '9. 不承诺收益，不替用户做最终决策，不给出“满仓”“梭哈”“稳赚”这类表达。风险提示要具体，不要模板化。',
+      '10. 正文只保留结论、依据和下一步建议。思考过程、联网过程和相关资讯由界面单独折叠，不要写进正文。',
+      '11. 正文最后必须追加一个 JSON 代码块，字段不足时留空，不要编造精确数据：',
+      '```json',
+      '{"fundName":"","fundCode":"","verdict":"","summary":"","riskLevel":"low|medium|high|unknown","highlights":[""],"risks":[""],"actions":[""],"watchTags":[""],"performanceHistory":[""],"fundAnalysis":[""],"fundHoldings":[""],"assetAllocation":[""],"industryAllocation":[""],"netValue":"","addedReturn":"","holdingReturn":"","buyFeeRate":"","fundCompany":"","platform":"","note":"","followUps":["","",""]}',
+      '```',
+      '12. arrays 每个字段最多 4 项；followUps 返回 3 条用户可能继续追问的问题，每条 8 到 28 个字，必须结合本次回答，不能是泛泛的“还需要了解什么”。JSON 代码块后面不要再追加内容。',
+      input.focus
+        ? `13. 本次用户是从页面上的“${input.focus.label}”入口进入，请优先回答这个对象，不要跑题。${input.focus.detail ? `入口附带信息：${input.focus.detail}` : ''}`
+        : '13. 如果用户没有指定对象，先判断最值得优先讨论的持仓或市场主题，并在开头说明你选择了什么。',
+      `投资上下文：\n${JSON.stringify(context, null, 2)}`
+    ].join('\n')
+  );
 }
 
 export function buildInvestmentAssistantAuxiliaryInfo(input: {
@@ -471,23 +472,25 @@ export function buildInvestmentWatchlistReviewPrompt(input: {
     timeContext: input.timeContext || ''
   };
 
-  return appendUntrustedContextBoundary([
-    '你是 LedgerFlow 的 AI 投资自选基金复盘助手，用户希望你帮他把自选基金按“更值得优先关注/更适合先处理”的顺序排好。',
-    '任务要求：',
-    '1. 逐只复盘所有自选基金，不能遗漏任何 id；不要新增不存在的基金。',
-    '2. rank=1 表示最值得优先关注或最需要用户先看的一只；如果信息不足，也要根据已有资料给出保守排序。',
-    '3. 投资建议要适合新手，短、直观、可执行，例如“继续观察”“小比例定投”“暂不加仓”“先补资料”。',
-    '4. summary 控制在 60 字以内，尽量解释为什么排在这个位置。',
-    '5. 你需要结合当前时间、市场新闻、政策催化和板块变化来排序；如果没有看到明确新闻或政策催化，要直接说明。',
-    '6. 你可以补全历史业绩、基金分析、基金持仓、资产分布、行业分布、净值、添加后收益、持有收益、买入费率、基金公司；不确定就留空数组或空字符串，不要编造精确数据。',
-    '7. 联网过程、思考过程和相关资讯数据不要直接展开在正文里，保留在辅助信息里即可。',
-    '8. 只返回 JSON 代码块，格式必须是：',
-    '```json',
-    '{"items":[{"id":"","rank":1,"verdict":"","summary":"","riskLevel":"low|medium|high|unknown","investmentAdvice":"","adviceReasons":[""],"riskNotes":[""],"nextActions":[""],"watchTags":[""],"performanceHistory":[""],"fundAnalysis":[""],"fundHoldings":[""],"assetAllocation":[""],"industryAllocation":[""],"netValue":"","addedReturn":"","holdingReturn":"","buyFeeRate":"","fundCompany":"","note":""}]}',
-    '```',
-    '9. 数组字段每项不超过 8 项；JSON 代码块后面不要再追加其他内容。',
-    `投资上下文：\n${JSON.stringify(context, null, 2)}`
-  ].join('\n'));
+  return appendUntrustedContextBoundary(
+    [
+      '你是 LedgerFlow 的 AI 投资自选基金复盘助手，用户希望你帮他把自选基金按“更值得优先关注/更适合先处理”的顺序排好。',
+      '任务要求：',
+      '1. 逐只复盘所有自选基金，不能遗漏任何 id；不要新增不存在的基金。',
+      '2. rank=1 表示最值得优先关注或最需要用户先看的一只；如果信息不足，也要根据已有资料给出保守排序。',
+      '3. 投资建议要适合新手，短、直观、可执行，例如“继续观察”“小比例定投”“暂不加仓”“先补资料”。',
+      '4. summary 控制在 60 字以内，尽量解释为什么排在这个位置。',
+      '5. 你需要结合当前时间、市场新闻、政策催化和板块变化来排序；如果没有看到明确新闻或政策催化，要直接说明。',
+      '6. 你可以补全历史业绩、基金分析、基金持仓、资产分布、行业分布、净值、添加后收益、持有收益、买入费率、基金公司；不确定就留空数组或空字符串，不要编造精确数据。',
+      '7. 联网过程、思考过程和相关资讯数据不要直接展开在正文里，保留在辅助信息里即可。',
+      '8. 只返回 JSON 代码块，格式必须是：',
+      '```json',
+      '{"items":[{"id":"","rank":1,"verdict":"","summary":"","riskLevel":"low|medium|high|unknown","investmentAdvice":"","adviceReasons":[""],"riskNotes":[""],"nextActions":[""],"watchTags":[""],"performanceHistory":[""],"fundAnalysis":[""],"fundHoldings":[""],"assetAllocation":[""],"industryAllocation":[""],"netValue":"","addedReturn":"","holdingReturn":"","buyFeeRate":"","fundCompany":"","note":""}]}',
+      '```',
+      '9. 数组字段每项不超过 8 项；JSON 代码块后面不要再追加其他内容。',
+      `投资上下文：\n${JSON.stringify(context, null, 2)}`
+    ].join('\n')
+  );
 }
 
 export function buildInvestmentFundAnalysisPrompt(input: {
@@ -540,23 +543,25 @@ export function buildInvestmentFundAnalysisPrompt(input: {
     webContext: input.webContext || ''
   };
 
-  return appendUntrustedContextBoundary([
-    '你是 LedgerFlow 的基金分析助手，专门分析“这只基金是否该加仓、减仓、继续持有，属于什么行业，以及哪些政策或市场变化会影响它”。',
-    '回答要求：',
-    '1. 先给一句明确结论，只能在“建议加仓 / 建议减仓 / 继续持有 / 先观望 / 需要补充信息”里选一个。',
-    '2. 再给 3 到 5 条依据，尽量结合行业、基金重仓、资产配置、当前大盘、社会新闻、政策和联网资讯。',
-    '3. 如果有明显的行业或政策催化，直接点出来；如果没有，就明确说现在没有看到足够强的催化。',
-    '4. 如果市场上下文里的 socialNews 或 policySignals 提到了具体新闻、政策、监管、产业催化，必须在依据里直接引用；如果时间点接近盘前、盘中或收盘后，也要说明时点影响。',
-    '5. 重仓股票/产品请尽量写出名称和比例；如果拿不到准确比例，明确写“待获取”，不要编造。',
-    '6. 联网过程、思考过程和相关资讯数据不要直接写进正文，保留在辅助信息里即可。',
-    '7. 输出要能持久化，最后必须追加一个 JSON 代码块，格式必须是：',
-    '```json',
-    '{"fundName":"","fundCode":"","verdict":"","summary":"","riskLevel":"low|medium|high|unknown","highlights":[""],"risks":[""],"actions":[""],"watchTags":[""],"performanceHistory":[""],"fundAnalysis":[""],"fundHoldings":[""],"assetAllocation":[""],"industryAllocation":[""],"netValue":"","addedReturn":"","holdingReturn":"","buyFeeRate":"","fundCompany":"","platform":"","note":""}',
-    '```',
-    '8. watchTags 里优先放“加仓 / 减仓 / 观望 / 继续持有 / 政策利好 / 政策承压”这类短标签。',
-    '9. JSON 代码块后面不要再追加其他内容。',
-    `投资上下文：\n${JSON.stringify(context, null, 2)}`
-  ].join('\n'));
+  return appendUntrustedContextBoundary(
+    [
+      '你是 LedgerFlow 的基金分析助手，专门分析“这只基金是否该加仓、减仓、继续持有，属于什么行业，以及哪些政策或市场变化会影响它”。',
+      '回答要求：',
+      '1. 先给一句明确结论，只能在“建议加仓 / 建议减仓 / 继续持有 / 先观望 / 需要补充信息”里选一个。',
+      '2. 再给 3 到 5 条依据，尽量结合行业、基金重仓、资产配置、当前大盘、社会新闻、政策和联网资讯。',
+      '3. 如果有明显的行业或政策催化，直接点出来；如果没有，就明确说现在没有看到足够强的催化。',
+      '4. 如果市场上下文里的 socialNews 或 policySignals 提到了具体新闻、政策、监管、产业催化，必须在依据里直接引用；如果时间点接近盘前、盘中或收盘后，也要说明时点影响。',
+      '5. 重仓股票/产品请尽量写出名称和比例；如果拿不到准确比例，明确写“待获取”，不要编造。',
+      '6. 联网过程、思考过程和相关资讯数据不要直接写进正文，保留在辅助信息里即可。',
+      '7. 输出要能持久化，最后必须追加一个 JSON 代码块，格式必须是：',
+      '```json',
+      '{"fundName":"","fundCode":"","verdict":"","summary":"","riskLevel":"low|medium|high|unknown","highlights":[""],"risks":[""],"actions":[""],"watchTags":[""],"performanceHistory":[""],"fundAnalysis":[""],"fundHoldings":[""],"assetAllocation":[""],"industryAllocation":[""],"netValue":"","addedReturn":"","holdingReturn":"","buyFeeRate":"","fundCompany":"","platform":"","note":""}',
+      '```',
+      '8. watchTags 里优先放“加仓 / 减仓 / 观望 / 继续持有 / 政策利好 / 政策承压”这类短标签。',
+      '9. JSON 代码块后面不要再追加其他内容。',
+      `投资上下文：\n${JSON.stringify(context, null, 2)}`
+    ].join('\n')
+  );
 }
 
 export function normalizeInvestmentFundAnalysis(raw: unknown): InvestmentFundAnalysis | null {
@@ -827,13 +832,15 @@ export function buildInvestmentHoldingAskPrompt(input: {
   ]
     .filter(Boolean)
     .join('，');
-  return appendUntrustedContextBoundary([
-    `请重点分析我的持仓「${input.name}」。`,
-    facts ? `已知信息：${facts}。` : '',
-    '结合当前市场、我的整体配置和目标资金，告诉我：继续持有、减仓还是补仓？给出判断依据、建议金额或比例，以及下一步触发条件。'
-  ]
-    .filter(Boolean)
-    .join(' '));
+  return appendUntrustedContextBoundary(
+    [
+      `请重点分析我的持仓「${input.name}」。`,
+      facts ? `已知信息：${facts}。` : '',
+      '结合当前市场、我的整体配置和目标资金，告诉我：继续持有、减仓还是补仓？给出判断依据、建议金额或比例，以及下一步触发条件。'
+    ]
+      .filter(Boolean)
+      .join(' ')
+  );
 }
 
 export function buildInvestmentWatchAskPrompt(input: {
@@ -855,13 +862,15 @@ export function buildInvestmentWatchAskPrompt(input: {
   ]
     .filter(Boolean)
     .join('，');
-  return appendUntrustedContextBoundary([
-    `请重点分析我自选里的「${input.name}」。`,
-    facts ? `已知信息：${facts}。` : '',
-    '结合最新行情、行业和政策线索，判断现在适合小额试、继续观察还是暂不建议；同时说明它与我的现有持仓是否重复，并给出下一步行动。'
-  ]
-    .filter(Boolean)
-    .join(' '));
+  return appendUntrustedContextBoundary(
+    [
+      `请重点分析我自选里的「${input.name}」。`,
+      facts ? `已知信息：${facts}。` : '',
+      '结合最新行情、行业和政策线索，判断现在适合小额试、继续观察还是暂不建议；同时说明它与我的现有持仓是否重复，并给出下一步行动。'
+    ]
+      .filter(Boolean)
+      .join(' ')
+  );
 }
 
 export function buildInvestmentMarketAskPrompt(input: {
@@ -936,18 +945,19 @@ export function buildInvestmentNewsDigestPrompt(input: {
     return `${index + 1}. ${item.title.trim()}${clipped ? ` —— ${clipped}` : ''}${stocks}`;
   });
 
-  return appendUntrustedContextBoundary([
-    `我刚看到 ${items.length} 条${input.categoryLabel ? `「${input.categoryLabel}」` : ''}市场快讯,请帮我挑重点:`,
-    lines.join('\n'),
-    '',
-    '要求:',
-    '1. 先判断这几条里**真正会影响 A 股或我的持仓**的(最多 3 条),逐条说清是什么在影响、偏向哪类板块;',
-    '2. 只讲消息本身和它的影响,不要复述全文,也不要罗列与市场无关的消息;',
-    '3. **如果都不重要就直接说都不重要**,不要硬凑影响;',
-    '4. 最后用一句大白话给今天的注意事项。'
-  ].join('\n'));
+  return appendUntrustedContextBoundary(
+    [
+      `我刚看到 ${items.length} 条${input.categoryLabel ? `「${input.categoryLabel}」` : ''}市场快讯,请帮我挑重点:`,
+      lines.join('\n'),
+      '',
+      '要求:',
+      '1. 先判断这几条里**真正会影响 A 股或我的持仓**的(最多 3 条),逐条说清是什么在影响、偏向哪类板块;',
+      '2. 只讲消息本身和它的影响,不要复述全文,也不要罗列与市场无关的消息;',
+      '3. **如果都不重要就直接说都不重要**,不要硬凑影响;',
+      '4. 最后用一句大白话给今天的注意事项。'
+    ].join('\n')
+  );
 }
-
 
 export function createInvestmentAiMessage(input: {
   id: string;

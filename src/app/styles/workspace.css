@@ -571,25 +571,6 @@ body:has(.workspace-notice) .workspace {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.dashboard-page .dashboard-density-control {
-  gap: 2px;
-  margin: 0;
-  flex-wrap: wrap;
-  font-size: var(--font-sm);
-}
-.dashboard-density-control span {
-  margin-right: 8px;
-}
-.dashboard-page .dashboard-density-control button {
-  border-color: transparent;
-  border-radius: var(--radius-sm);
-  min-height: 34px;
-  font-size: inherit;
-}
-.dashboard-page .dashboard-density-control .is-active {
-  color: var(--color-primary-text);
-  background: var(--color-primary-bg);
-}
 .dashboard-empty-ledger .empty-state {
   padding: 16px 0;
 }
@@ -812,15 +793,6 @@ body:has(.workspace-notice) .workspace {
   }
   .dashboard-empty-ledger .empty-state-actions button {
     min-height: 44px;
-  }
-  .dashboard-density-control {
-    margin: 4px 0 8px;
-    gap: 6px;
-    font-size: 12px;
-  }
-  .dashboard-density-control button {
-    min-height: 38px;
-    border-radius: 6px;
   }
   .dashboard-overview-workspace {
     gap: 8px;

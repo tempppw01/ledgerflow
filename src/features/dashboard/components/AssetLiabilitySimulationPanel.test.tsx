@@ -59,6 +59,8 @@ describe('AssetLiabilitySimulationPanel 的错误关联到字段', () => {
         onRemoveForecastBill={() => undefined}
       />
     );
+    expect(container.querySelector('.dashboard-forecast-form')).toBeNull();
+    fireEvent.click(container.querySelector('.dashboard-forecast-open')!);
     return {
       container,
       form: container.querySelector('form.dashboard-forecast-form') as HTMLFormElement,
@@ -66,6 +68,19 @@ describe('AssetLiabilitySimulationPanel 的错误关联到字段', () => {
       date: container.querySelector('.dashboard-forecast-input.is-date') as HTMLInputElement
     };
   };
+
+  it('取消清空草稿，提交成功后收起', () => {
+    const { container, form, amount } = renderPanel();
+    fireEvent.change(amount, { target: { value: '100' } });
+    fireEvent.keyDown(form, { key: 'Escape' });
+    expect(form).not.toBeInTheDocument();
+    fireEvent.click(container.querySelector('.dashboard-forecast-open')!);
+    const next = container.querySelector('.is-amount')!;
+    expect(next).toHaveValue(null);
+    fireEvent.change(next, { target: { value: '20' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(container.querySelector('form')).toBeNull();
+  });
 
   it('金额非法时标金额框,日期框不动', () => {
     const { container, form, amount, date } = renderPanel();

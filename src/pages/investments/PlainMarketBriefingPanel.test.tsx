@@ -47,6 +47,7 @@ describe('PlainMarketBriefingPanel', () => {
     );
 
     expect(screen.getByText(/大盘 -0.62%/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.getByText(/8 涨 22 跌/)).toBeInTheDocument();
     expect(screen.getByText(/整体偏弱/)).toBeInTheDocument();
   });
@@ -142,7 +143,8 @@ describe('PlainMarketBriefingPanel', () => {
       />
     );
 
-    expect(screen.getByText(insight.headline)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: insight.headline })).toBeInTheDocument();
+    expect(screen.getAllByText(insight.headline)).toHaveLength(1);
     expect(screen.getByText(insight.summary)).toBeInTheDocument();
     // AI 要点取代本地三条,避免同一件事说两遍
     expect(screen.getByText('题材股走弱')).toBeInTheDocument();

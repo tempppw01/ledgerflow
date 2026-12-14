@@ -284,6 +284,8 @@ export function SettingsPage({
   const { isDemo } = useDemoMode();
   // 偏好里的两项:默认打开页面(仅本地)与本位币(随账本同步)
   const defaultLandingPath = useAppPreferences((state) => state.defaultLandingPath);
+  const dashboardDensity = useAppPreferences((state) => state.dashboardDensity);
+  const setDashboardDensity = useAppPreferences((state) => state.setDashboardDensity);
   const setDefaultLandingPath = useAppPreferences((state) => state.setDefaultLandingPath);
   const baseCurrency = useAppPreferences((state) => state.baseCurrency);
   const accentTheme = useAppPreferences((state) => state.accentTheme);
@@ -905,6 +907,20 @@ export function SettingsPage({
                   ))}
                 </select>
                 <small className="muted">{t('settings.preferences.landingHint')}</small>
+              </label>
+
+              <label className="field">
+                <span>{t('dashboard.ui.densityTitle')}</span>
+                <select
+                  aria-label={t('dashboard.ui.densityLabel')}
+                  value={dashboardDensity}
+                  onChange={(event) =>
+                    setDashboardDensity(event.target.value === 'full' ? 'full' : 'core')
+                  }
+                >
+                  <option value="core">{t('dashboard.ui.densityCore')}</option>
+                  <option value="full">{t('dashboard.ui.densityFull')}</option>
+                </select>
               </label>
 
               <div className="field">

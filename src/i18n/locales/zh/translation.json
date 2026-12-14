@@ -850,7 +850,6 @@
       "densityFull": "完整分析",
       "chartEmptyTitle": "记下一笔，趋势就会开始出现",
       "chartEmptyDesc": "有了真实收支后，这里会展示花钱节奏和分类结构。",
-      "densityHint": "已显示完整趋势与分类分析;切换到“核心信息”可收起次要图表。",
       "cashflow": {
         "aria": "未来三十天现金流与财务待办",
         "title": "未来与待办",
@@ -2396,7 +2395,6 @@
     },
     "briefing": {
       "aria": "今日行情播报",
-      "title": "今天的市场，说人话",
       "aiAria": "让 AI 复盘今日市场",
       "aiAction": "AI 复盘",
       "lead": {
