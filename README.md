@@ -127,21 +127,16 @@ docker compose up -d
 
 要求：**Node.js 22 或更高版本**（仓库运行环境使用 Node 24），npm。
 
-安装依赖并启动前端：
+安装依赖并启动前端和本地 API：
 
 ```bash
 npm install
 npm run dev
 ```
 
-本地全栈开发可使用内置 SQLite 服务：
+`npm run dev` 和构建后的 `npm run preview` 自动读取项目根目录的 `.env`，启动同进程 API（默认 `127.0.0.1:8787`）。首次进入可选择 SQLite 或 MySQL，之后复用 `data/database-provider.json` 与原数据库。SQLite 默认保存在 `data/ledgerflow.sqlite`。请保留整个 data 目录，勿提交数据库或 .env。
 
-```bash
-npm run server:local
-npm run dev:local
-```
-
-本地 API 默认监听 `127.0.0.1:3000`，SQLite 文件默认写入 `data/ledgerflow.sqlite`。API 端口可通过 `LEDGERFLOW_API_PORT` 配置；如修改端口，请将 `LEDGERFLOW_API_PROXY_TARGET` 指向相同地址。
+本地只需设置 `LEDGERFLOW_API_PORT`。连接外部服务时设置 `LEDGERFLOW_API_PROXY_TARGET`，或使用 `npm run dev:web` 单独启动前端。`npm run dev:local` 保留 5175 端口。
 
 ## 开发与验证
 

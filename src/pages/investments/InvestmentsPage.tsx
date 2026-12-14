@@ -1337,6 +1337,7 @@ function getGlobalMarketState(market: GlobalMarketDefinition, now: Date, tf: TfF
   return {
     ...market,
     isOpen: Boolean(activeSession),
+    isLunchBreak,
     label,
     localTime: `${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`
   };
@@ -1494,7 +1495,7 @@ function buildViewerExtendedSegments(
   );
 }
 
-function GlobalMarketClock() {
+function GlobalMarketClock({ onChinaFirst }: { onChinaFirst: (first: boolean) => void }) {
   const tf = useTFallback();
   const [now, setNow] = useState(() => new Date());
   const [timelineExpanded, setTimelineExpanded] = useState(false);
@@ -1510,6 +1511,12 @@ function GlobalMarketClock() {
   const isWeekend = viewerClock.weekday === 0 || viewerClock.weekday === 6;
   const marketStates = GLOBAL_MARKETS.map((market) => getGlobalMarketState(market, now, tf));
   const openMarkets = marketStates.filter((market) => market.isOpen);
+  const chinaFirst = marketStates.some(
+    (market) => market.id === 'cn' && (market.isOpen || market.isLunchBreak)
+  );
+  useEffect(() => {
+    onChinaFirst(chinaFirst);
+  }, [chinaFirst, onChinaFirst]);
   const closureNotice = getMarketClosureNotice(now, marketStates, tf);
   const currentPosition = Math.min(100, Math.max(0, (viewerClock.minutes / 1440) * 100));
   const viewerZoneLabel = new Intl.DateTimeFormat('zh-CN', {
@@ -2467,6 +2474,14 @@ function MarketOverviewPanel({
 }) {
   const tf = useTFallback();
   const quotes = useMemo(() => overview?.quotes || [], [overview?.quotes]);
+  const [chinaFirst, setChinaFirst] = useState(false);
+  const quoteGrid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (quoteGrid.current) quoteGrid.current.scrollLeft = 0;
+  }, [chinaFirst]);
+  const chinaCards = EASTMONEY_MARKET_INDEXES.map((index) => ({ kind: 'china' as const, index }));
+  const globalCards = GLOBAL_MARKET_INDEXES.map((index) => ({ kind: 'global' as const, index }));
+  const cards = chinaFirst ? [...chinaCards, ...globalCards] : [...globalCards, ...chinaCards];
   const quoteBySecId = new Map(quotes.map((quote) => [quote.secId, quote]));
   const activeIndex = EASTMONEY_MARKET_INDEXES.find((item) => item.secId === selectedSecId);
   const selectedQuote =
@@ -2786,7 +2801,7 @@ function MarketOverviewPanel({
         </div>
       </div>
 
-      <GlobalMarketClock />
+      <GlobalMarketClock onChinaFirst={setChinaFirst} />
 
       <div
         className="investments-global-quotes"
@@ -2807,11 +2822,8 @@ function MarketOverviewPanel({
             <small>{globalError || tf('investments.market.updateFailed', '暂时无法更新')}</small>
           ) : null}
         </div>
-        <div className="investments-global-quote-grid">
-          {[
-            ...GLOBAL_MARKET_INDEXES.map((index) => ({ kind: 'global' as const, index })),
-            ...EASTMONEY_MARKET_INDEXES.map((index) => ({ kind: 'china' as const, index }))
-          ].map(({ kind, index }) => {
+        <div className="investments-global-quote-grid" ref={quoteGrid}>
+          {cards.map(({ kind, index }) => {
             if (kind === 'china') {
               const quote = quoteBySecId.get(index.secId);
               const tone = getMarketTone(quote?.changePercent ?? null);

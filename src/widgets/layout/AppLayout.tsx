@@ -173,9 +173,9 @@ export function AppLayout() {
             icon: ReceiptText
           },
           {
-            to: '/categories-accounts',
-            label: tFallback('nav.categoriesAccounts', '账户与分类'),
-            icon: WalletCards
+            to: '/subscriptions',
+            label: tFallback('nav.subscriptions', '订阅管理'),
+            icon: CalendarDays
           },
           {
             to: '/financial-analysis',
@@ -188,16 +188,16 @@ export function AppLayout() {
         title: tFallback('nav.assetsDebt', '资产负债'),
         items: [
           {
+            to: '/categories-accounts',
+            label: tFallback('nav.categoriesAccounts', '账户与分类'),
+            icon: WalletCards
+          },
+          {
             to: '/balance-changes',
             label: tFallback('nav.balanceChanges', '余额变动'),
             icon: History
           },
           { to: '/investments', label: tFallback('nav.investments', '投资理财'), icon: TrendingUp },
-          {
-            to: '/subscriptions',
-            label: tFallback('nav.subscriptions', '订阅管理'),
-            icon: CalendarDays
-          },
           {
             to: '/repayment-management',
             label: tFallback('nav.repayment', '还款管理'),
@@ -221,24 +221,27 @@ export function AppLayout() {
             label: tFallback('nav.salaryTools', '工资工具'),
             icon: BadgeDollarSign
           },
-          { to: '/finance', label: tFallback('nav.finance', '市场资讯'), icon: Newspaper },
-          {
-            to: '/database-settings',
-            label: tFallback('nav.dbSettings', '备份设置'),
-            icon: DatabaseBackup
-          },
-          {
-            to: '/recycle-bin',
-            label: tFallback('nav.recycleBin', '回收站'),
-            icon: hasTrash ? Trash2 : Trash
-          },
-          { to: '/help', label: tFallback('nav.help', '帮助'), icon: CircleHelp },
-          { to: '/about', label: tFallback('nav.about', '关于'), icon: Info }
-        ].filter((item) => !isDemo || item.to !== '/database-settings')
+          { to: '/finance', label: tFallback('nav.finance', '市场资讯'), icon: Newspaper }
+        ]
       }
     ];
     return sections;
-  }, [assistantWorkspaceTitle, hasTrash, isDemo, tFallback]);
+  }, [assistantWorkspaceTitle, tFallback]);
+
+  const accountLinks: NavItem[] = [
+    {
+      to: '/database-settings',
+      label: tFallback('nav.dbSettings', '备份设置'),
+      icon: DatabaseBackup
+    },
+    {
+      to: '/recycle-bin',
+      label: tFallback('nav.recycleBin', '回收站'),
+      icon: hasTrash ? Trash2 : Trash
+    },
+    { to: '/help', label: tFallback('nav.help', '帮助'), icon: CircleHelp },
+    { to: '/about', label: tFallback('nav.about', '关于'), icon: Info }
+  ].filter((item) => !isDemo || item.to !== '/database-settings');
 
   function renderNavIcon(item: NavItem, className: string) {
     return (
@@ -864,6 +867,21 @@ export function AppLayout() {
                     </div>
                   </div>
                   <div className="topbar-account-menu-divider" />
+                  {accountLinks.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      role="menuitem"
+                      className="topbar-account-menu-item"
+                      onClick={() => setAccountMenuOpen(false)}
+                    >
+                      {renderNavIcon(item, 'topbar-account-menu-symbol')}
+                      <span className="topbar-account-menu-item-copy">
+                        <strong>{item.label}</strong>
+                      </span>
+                    </NavLink>
+                  ))}
+                  <div className="topbar-account-menu-divider is-compact" />
                   {(
                     [
                       ['memory', Archive, tFallback('nav.globalMemory', '全局记忆')],

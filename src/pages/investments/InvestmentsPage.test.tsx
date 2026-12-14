@@ -369,6 +369,29 @@ describe('InvestmentsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: visibleLabel }));
   }
 
+  it.each([
+    ['2026-12-14T01:30:00Z', '上证指数'],
+    ['2026-12-14T03:39:00Z', '上证指数'],
+    ['2026-12-14T06:59:00Z', '上证指数'],
+    ['2026-12-14T14:30:00Z', '道琼斯'],
+    ['2026-07-13T13:30:00Z', '道琼斯'],
+    ['2026-12-13T02:00:00Z', '道琼斯']
+  ])('全球指数在 %s 首位显示 %s', (time, first) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(time));
+      render(
+        <MemoryRouter>
+          <InvestmentsPage />
+        </MemoryRouter>
+      );
+      const quotes = screen.getByLabelText('全球主要指数行情');
+      expect(within(quotes).getAllByRole('button')[0]).toHaveTextContent(first);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('应展示今日持仓、通俗行情和规则提示', async () => {
     const { container } = render(
       <MemoryRouter>
