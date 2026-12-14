@@ -97,7 +97,8 @@ import {
   matchesCategoryQuickFilter
 } from '../../features/transactions/model/categoryQuickFilter';
 import { matchesStatusQuickFilter } from '../../features/transactions/model/statusQuickFilter';
-import { buildCategoryLabelIndex } from '../../shared/lib/categoryLabels';
+import { CategoryLabel } from '../../features/transactions/components/CategoryLabel';
+import { buildCategoryLabels, buildCategoryLabelIndex } from '../../shared/lib/categoryLabels';
 import {
   exportTransactionsPdf,
   type BulkPrintTemplate
@@ -1031,6 +1032,10 @@ export function TransactionsPage() {
     );
     return matched.length > 0 ? matched : categories;
   }, [categories, quickAddType]);
+  const quickCategoryLabels = useMemo(
+    () => buildCategoryLabels(quickAddCategoryOptions, tf('txPage.chart.uncategorized', '未分类')),
+    [quickAddCategoryOptions, tf]
+  );
 
   useEffect(() => {
     if (quickAddCategoryOptions.length === 0) {
@@ -1201,6 +1206,7 @@ export function TransactionsPage() {
       }
 
       if (event.key === 'Enter') {
+        if (active?.tagName === 'BUTTON') return;
         event.preventDefault();
         handleQuickAddKeypadInput('=');
         return;
@@ -3293,6 +3299,7 @@ export function TransactionsPage() {
                   )}
                   <i
                     className="quick-add-budget-progress"
+                    hidden={quickAddBudgetSummary.dailyBudget === null}
                     style={{
                       width: `${Math.min(
                         100,
@@ -3305,27 +3312,38 @@ export function TransactionsPage() {
                   />
                 </div>
 
-                <div className="quick-add-meta-grid">
-                  <div className="quick-add-meta-field">
-                    <label htmlFor="quick-add-category">
-                      {tf('txPage.quickAdd.category', `分类`)}
-                    </label>
-                    <select
-                      id="quick-add-category"
-                      value={quickAddCategoryId}
-                      aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectCategory.key}
-                      onChange={(event) => {
-                        setQuickAddCategoryId(event.target.value);
-                        setQuickAddErrorKey('');
-                      }}
-                    >
-                      {quickAddCategoryOptions.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </select>
+                <div
+                  className="quick-category-picker"
+                  role="radiogroup"
+                  aria-label={tf('txPage.quickAdd.category', '分类')}
+                  aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectCategory.key}
+                >
+                  <div className="quick-category-heading">
+                    {tf('txPage.quickAdd.category', '分类')}
+                    <strong>{quickCategoryLabels.get(quickAddCategoryId)}</strong>
                   </div>
+                  <div className="quick-category-options" key={quickAddType}>
+                    {quickAddCategoryOptions.map((item) => {
+                      const name = quickCategoryLabels.get(item.id) || item.name;
+                      return (
+                        <label key={item.id} title={name}>
+                          <input
+                            type="radio"
+                            name="quick-category"
+                            checked={quickAddCategoryId === item.id}
+                            value={item.id}
+                            onChange={() => {
+                              setQuickAddCategoryId(item.id);
+                              setQuickAddErrorKey('');
+                            }}
+                          />
+                          <CategoryLabel name={name} />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="quick-add-meta-grid">
                   <div className="quick-add-meta-field">
                     <label htmlFor="quick-add-account">
                       {tf('txPage.quickAdd.account', `账户`)}

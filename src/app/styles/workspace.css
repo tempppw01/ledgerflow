@@ -46,6 +46,31 @@
   border-radius: var(--radius-sm);
 }
 
+.sidebar-transactions {
+  position: relative;
+}
+.sidebar-transactions .sidebar-link {
+  padding-right: 38px;
+}
+.sidebar-quick-add {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--color-text-secondary);
+}
+.sidebar-link.active + .sidebar-quick-add {
+  color: var(--color-primary-text);
+}
+.sidebar-quick-add:is(:hover, :focus-visible) {
+  background: var(--color-primary-bg);
+  color: var(--color-primary-text);
+}
 .sidebar-link .sidebar-link-icon {
   color: var(--color-text-tertiary);
 }

@@ -8030,7 +8030,7 @@ input[type='date']:focus {
 
 .quick-add-amount-stage {
   display: flex;
-  min-height: 178px;
+  min-height: 128px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -8056,10 +8056,10 @@ input[type='date']:focus {
 }
 
 .quick-add-type-tabs button {
-  min-height: 28px;
-  padding: 0 12px;
+  min-height: 32px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 5px;
+  border-radius: inherit;
   background: transparent;
   color: var(--color-text-secondary);
   font-size: 12px;
@@ -8074,6 +8074,7 @@ input[type='date']:focus {
 
 .quick-add-amount-input {
   display: flex;
+  max-width: 100%;
   gap: 8px;
   align-items: baseline;
   justify-content: center;
@@ -8152,6 +8153,7 @@ input[type='date']:focus {
 
 .quick-add-budget-hint::after {
   content: '';
+  grid-column: 1;
   grid-row: 3;
   height: 4px;
   margin-top: -6px;
@@ -8161,6 +8163,7 @@ input[type='date']:focus {
 
 .quick-add-budget-progress {
   grid-row: 3;
+  grid-column: 1;
   z-index: 1;
 }
 
@@ -8188,6 +8191,92 @@ input[type='date']:focus {
   grid-template-columns: minmax(132px, 0.76fr) minmax(0, 1.24fr);
 }
 
+.quick-add-budget-hint:has(.quick-add-budget-progress[hidden])::after,
+.quick-add-budget-progress[hidden] {
+  display: none;
+}
+
+.quick-category-picker {
+  min-width: 0;
+}
+.quick-category-heading {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-bottom: 6px;
+}
+.quick-category-heading strong {
+  color: var(--color-primary-text);
+  overflow-wrap: anywhere;
+}
+.quick-category-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 194px;
+  scrollbar-width: thin;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.quick-category-options label {
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+}
+.quick-category-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.quick-category-options .tx-category {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 44px;
+  gap: 2px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.quick-category-options .tx-category > span {
+  max-width: 94%;
+}
+.quick-category-options input:not(:checked) + .tx-category svg {
+  color: inherit;
+}
+.quick-category-options label:hover .tx-category {
+  border-color: var(--color-primary-border);
+}
+.quick-category-options input:checked + .tx-category {
+  color: var(--color-primary-text);
+  background: var(--color-primary-bg);
+  border-color: var(--color-primary);
+  font-weight: 700;
+}
+.quick-category-options input:focus-visible + .tx-category {
+  outline: 2px solid var(--color-text);
+  outline-offset: -3px;
+}
+.quick-add-meta-field.is-note {
+  grid-column: 1 / -1;
+}
+@media (min-width: 790px) {
+  .quick-category-options .tx-category {
+    flex-direction: row;
+    gap: 6px;
+    padding: 0 4px;
+  }
+  .quick-add-body .quick-add-keypad-panel {
+    align-content: center;
+  }
+}
 .quick-add-meta-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

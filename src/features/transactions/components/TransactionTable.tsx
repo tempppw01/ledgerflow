@@ -1,17 +1,10 @@
+import { CategoryLabel } from './CategoryLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  BusFront,
   CreditCard,
-  House,
-  HeartPulse,
   PiggyBank,
-  ReceiptText,
-  ShoppingBag,
-  Ticket,
-  Utensils,
-  Wallet,
   RotateCcw,
   Ellipsis
 } from 'lucide-react';
@@ -44,25 +37,6 @@ import {
 } from '../../../shared/config/brandAssets';
 
 const NOTE_MAX_LENGTH = 22;
-const categoryIcons = [
-  [/餐|饮|食品|外卖|food|dining/i, Utensils],
-  [/交通|出行|打车|transport/i, BusFront],
-  [/居|房|租|水电|rent|home/i, House],
-  [/购物|日用|服饰|shop/i, ShoppingBag],
-  [/医|健康|health/i, HeartPulse],
-  [/娱乐|休闲|电影|entertain/i, Ticket],
-  [/工资|薪|收入|salary|income/i, Wallet]
-] as const;
-
-function CategoryLabel({ name }: { name: string }) {
-  const Icon = categoryIcons.find(([pattern]) => pattern.test(name))?.[1] ?? ReceiptText;
-  return (
-    <span className="tx-category">
-      <Icon size={16} aria-hidden="true" />
-      <span>{name}</span>
-    </span>
-  );
-}
 const ALIPAY_ACCOUNT_PATTERN = /(支付宝|alipay)/i;
 const WECHAT_ACCOUNT_PATTERN = /(微信|wechat|weixin)/i;
 const BANK_ACCOUNT_PATTERN =

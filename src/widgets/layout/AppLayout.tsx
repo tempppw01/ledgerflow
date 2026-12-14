@@ -706,7 +706,7 @@ export function AppLayout() {
               )}
               {(collapsed || expandedSections[section.title]) &&
                 section.items.map((item) => {
-                  return (
+                  const link = (
                     <NavLink
                       key={`${section.title}-${item.label}`}
                       to={item.to}
@@ -722,6 +722,25 @@ export function AppLayout() {
                       {renderNavIcon(item, 'sidebar-link-icon')}
                       {collapsed ? null : <span className="sidebar-link-label">{item.label}</span>}
                     </NavLink>
+                  );
+                  if (collapsed || item.to !== '/transactions') return link;
+                  const params = new URLSearchParams(
+                    location.pathname === item.to ? location.search : ''
+                  );
+                  params.set('quickAdd', '1');
+                  return (
+                    <div key={item.to} className="sidebar-transactions">
+                      {link}
+                      <Link
+                        className="sidebar-quick-add"
+                        to={{ pathname: item.to, search: params.toString() }}
+                        replace={location.pathname === item.to}
+                        aria-label={tf('dashboard.ui.addTransaction', '记一笔')}
+                        title={tf('dashboard.ui.addTransaction', '记一笔')}
+                      >
+                        <Plus size={17} aria-hidden="true" />
+                      </Link>
+                    </div>
                   );
                 })}
             </div>
