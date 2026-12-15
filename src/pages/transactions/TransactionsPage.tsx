@@ -2109,11 +2109,13 @@ export function TransactionsPage() {
     };
   }, []);
 
+  const splitDragged = useRef(false);
   const handleSplitDividerMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (splitLayoutStacked) {
       return;
     }
     event.preventDefault();
+    splitDragged.current = false;
     const container = splitLayoutRef.current;
     if (!container) {
       return;
@@ -2126,6 +2128,8 @@ export function TransactionsPage() {
     const maxLeft = Math.max(minLeft, rect.width - minRight - SPLIT_CHROME_WIDTH);
 
     const onMouseMove = (moveEvent: MouseEvent) => {
+      if (!splitDragged.current && Math.abs(moveEvent.clientX - event.clientX) < 4) return;
+      splitDragged.current = true;
       const nextWidth = Math.min(Math.max(moveEvent.clientX - rect.left, minLeft), maxLeft);
       setTablePanelWidth(nextWidth);
     };
@@ -2365,7 +2369,31 @@ export function TransactionsPage() {
     return { min, max };
   }, [transactions]);
 
+  const pieRef = useRef<HTMLDivElement>(null);
+  const curveRef = useRef<HTMLDivElement>(null);
+  const [showPie, setShowPie] = useState(false);
+  const [showCurve, setShowCurve] = useState(false);
+  useEffect(() => {
+    if (!sidePanelVisible) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setShowPie(true);
+      setShowCurve(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        if (entry.target === pieRef.current) setShowPie(true);
+        if (entry.target === curveRef.current) setShowCurve(true);
+        observer.unobserve(entry.target);
+      }
+    });
+    if (pieRef.current) observer.observe(pieRef.current);
+    if (curveRef.current) observer.observe(curveRef.current);
+    return () => observer.disconnect();
+  }, [sidePanelVisible]);
   const categoryPieData = useMemo(() => {
+    if (!showPie) return [];
     const map = new Map<string, number>();
     viewRows.forEach((row) => {
       const amount = Math.abs(Number(row.item.amount) || 0);
@@ -2388,9 +2416,10 @@ export function TransactionsPage() {
       ...item,
       percent: total > 0 ? (item.amount / total) * 100 : 0
     }));
-  }, [tf, viewRows]);
+  }, [tf, viewRows, showPie]);
 
   useEffect(() => {
+    if (!categoryPieData.length) return;
     let raf = 0;
     let start = 0;
     const duration = 420;
@@ -2412,6 +2441,7 @@ export function TransactionsPage() {
   }, [categoryPieData]);
 
   const curveData = useMemo(() => {
+    if (!showCurve) return [];
     let running = 0;
     return [...viewRows]
       .map((row) => row.item)
@@ -2424,7 +2454,7 @@ export function TransactionsPage() {
           value: running
         };
       });
-  }, [viewRows]);
+  }, [viewRows, showCurve]);
 
   const curveMaxAbs = useMemo(() => {
     const values = curveData.map((item) => Math.abs(item.value));
@@ -2890,74 +2920,42 @@ export function TransactionsPage() {
 
         {sidePanelVisible ? (
           <>
-            {/*
-             * WCAG 2.5.7(拖拽移动,AA):这条分隔条原来只有拖拽和方向键。
-             * 方向键解决的是 2.1.1,2.5.7 要的是**单指、非拖拽**的入口 ——
-             * 所以两端各放一个 −/+ 按钮。按钮是分隔条的**兄弟节点**,
-             * 不嵌进 role="separator" 里(焦点顺序和语义都会说不清)。
-             */}
             <div className="transactions-split-divider-wrap">
-              <button
-                type="button"
-                className="transactions-split-step transactions-split-step-start"
-                aria-label={t('transactions.ui.widenTablePanel')}
-                disabled={tablePanelWidth >= splitMaxLeftWidth}
-                onClick={() =>
-                  setTablePanelWidth(
-                    Math.min(splitMaxLeftWidth, tablePanelWidth + SPLIT_KEYBOARD_STEP)
-                  )
-                }
-              >
-                ＋
-              </button>
               <div
                 className="transactions-split-divider"
                 role="separator"
                 aria-label={t('transactions.ui.resizePanels')}
                 aria-orientation="vertical"
-                /* WCAG 2.5.7(拖拽移动,AA):这条分隔条原来只有 role 和 label,
-                   既不可聚焦也没有键盘操作 —— 等于"告诉读屏这是个分隔条,却动不了"。
-                   补上 Window Splitter 的键盘入口:←/→ 调宽(Shift 加大步长),
-                   Home/End 到两端;aria-value* 让读屏念得出当前宽度和范围。 */
                 aria-valuenow={Math.round(tablePanelWidth)}
                 aria-valuemin={SPLIT_MIN_LEFT_WIDTH}
                 aria-valuemax={Math.round(splitMaxLeftWidth)}
                 tabIndex={0}
                 onKeyDown={(event) => {
-                  if (splitLayoutStacked) {
-                    return;
-                  }
+                  if (splitLayoutStacked) return;
                   const step = event.shiftKey ? SPLIT_KEYBOARD_COARSE_STEP : SPLIT_KEYBOARD_STEP;
                   let next: number | null = null;
                   if (event.key === 'ArrowLeft') next = tablePanelWidth - step;
                   else if (event.key === 'ArrowRight') next = tablePanelWidth + step;
                   else if (event.key === 'Home') next = SPLIT_MIN_LEFT_WIDTH;
                   else if (event.key === 'End') next = splitMaxLeftWidth;
-                  if (next === null) {
-                    return;
-                  }
+                  if (next === null) return;
                   event.preventDefault();
                   setTablePanelWidth(
                     Math.min(Math.max(next, SPLIT_MIN_LEFT_WIDTH), splitMaxLeftWidth)
                   );
                 }}
                 onMouseDown={handleSplitDividerMouseDown}
+                onClick={() => {
+                  if (!splitDragged.current && !splitLayoutStacked) {
+                    setTablePanelWidth(
+                      tablePanelWidth >= splitMaxLeftWidth
+                        ? SPLIT_MIN_LEFT_WIDTH
+                        : splitMaxLeftWidth
+                    );
+                  }
+                }}
               />
-              <button
-                type="button"
-                className="transactions-split-step transactions-split-step-end"
-                aria-label={t('transactions.ui.narrowTablePanel')}
-                disabled={tablePanelWidth <= SPLIT_MIN_LEFT_WIDTH}
-                onClick={() =>
-                  setTablePanelWidth(
-                    Math.max(SPLIT_MIN_LEFT_WIDTH, tablePanelWidth - SPLIT_KEYBOARD_STEP)
-                  )
-                }
-              >
-                −
-              </button>
             </div>
-
             <aside
               className="transactions-split-side panel"
               aria-label={t('transactions.ui.currentBillChartView')}
@@ -3080,56 +3078,64 @@ export function TransactionsPage() {
               </div>
 
               <div className="transactions-insight-charts">
-                <div className="transactions-side-chart-card">
+                <div className="transactions-side-chart-card" ref={pieRef}>
                   <h4>{tf('txPage.insights.pieTitle', `分类占比`)}</h4>
-                  <div className="transactions-pie-wrap">
-                    <div
-                      className="transactions-pie"
-                      style={{
-                        background: pieGradient !== 'none' ? pieGradient : pieFallbackColor,
-                        opacity: pieOpacity
-                      }}
-                    />
-                    <div className="transactions-pie-legend">
-                      {categoryPieData.length === 0 ? (
-                        <p className="muted">{tf('txPage.insights.noData', `暂无数据`)}</p>
-                      ) : null}
-                      {categoryPieData.map((item) => (
-                        <p key={item.name}>
-                          <i style={{ background: item.color }} />
-                          <span>{item.name}</span>
-                          <small>{item.percent.toFixed(1)}%</small>
-                          <strong>{formatCurrencyAuto(item.amount)}</strong>
-                        </p>
-                      ))}
+                  {showPie ? (
+                    <div className="transactions-pie-wrap">
+                      <div
+                        className="transactions-pie"
+                        style={{
+                          background: pieGradient !== 'none' ? pieGradient : pieFallbackColor,
+                          opacity: pieOpacity
+                        }}
+                      />
+                      <div className="transactions-pie-legend">
+                        {categoryPieData.length === 0 ? (
+                          <p className="muted">{tf('txPage.insights.noData', `暂无数据`)}</p>
+                        ) : null}
+                        {categoryPieData.map((item) => (
+                          <p key={item.name}>
+                            <i style={{ background: item.color }} />
+                            <span>{item.name}</span>
+                            <small>{item.percent.toFixed(1)}%</small>
+                            <strong>{formatCurrencyAuto(item.amount)}</strong>
+                          </p>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div style={{ minHeight: 240 }} />
+                  )}
                 </div>
 
-                <div className="transactions-side-chart-card">
+                <div className="transactions-side-chart-card" ref={curveRef}>
                   <h4>{tf('txPage.insights.curveTitle', `累计净额`)}</h4>
-                  <div className="transactions-curve-list">
-                    {curveData.length === 0 ? (
-                      <p className="muted">{tf('txPage.insights.noData', `暂无数据`)}</p>
-                    ) : null}
-                    {curveData.map((point, index) => (
-                      <div
-                        key={`${point.label}-${index}`}
-                        className="transactions-curve-row"
-                        data-negative={point.value < 0}
-                      >
-                        <span>{point.label}</span>
-                        <div>
-                          <i
-                            style={{
-                              width: `${(Math.abs(point.value) / curveMaxAbs) * 100}%`
-                            }}
-                          />
+                  {showCurve ? (
+                    <div className="transactions-curve-list">
+                      {curveData.length === 0 ? (
+                        <p className="muted">{tf('txPage.insights.noData', `暂无数据`)}</p>
+                      ) : null}
+                      {curveData.map((point, index) => (
+                        <div
+                          key={`${point.label}-${index}`}
+                          className="transactions-curve-row"
+                          data-negative={point.value < 0}
+                        >
+                          <span>{point.label}</span>
+                          <div>
+                            <i
+                              style={{
+                                width: `${(Math.abs(point.value) / curveMaxAbs) * 100}%`
+                              }}
+                            />
+                          </div>
+                          <strong>{formatCurrencyAuto(point.value)}</strong>
                         </div>
-                        <strong>{formatCurrencyAuto(point.value)}</strong>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ minHeight: 180 }} />
+                  )}
                 </div>
               </div>
             </aside>

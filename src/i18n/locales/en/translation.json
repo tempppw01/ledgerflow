@@ -270,8 +270,10 @@
       "resetConfirmButton": "Reset now"
     },
     "tabsAria": "Settings sections",
-    "rememberApiKey": "Remember API key (no need to re-enter it after updates)",
+    "rememberApiKey": "Remember API key",
+    "rememberApiKeyHint": "Stored in this browser so updates do not require re-entry.",
     "provider": {
+      "label": "Provider",
       "choosePlaceholder": "Choose a provider (quick fill)",
       "customOption": "Custom URL",
       "selected": "Selected provider: {{name}}",
@@ -469,6 +471,26 @@
       }
     },
     "openai": {
+      "sections": {
+        "connectionTitle": "Provider connection",
+        "connectionDescription": "Configure an OpenAI-compatible endpoint and credentials.",
+        "modelTitle": "Current chat model",
+        "modelDescription": "Review the active model and sync the provider catalog.",
+        "preferencesTitle": "Assistant preferences"
+      },
+      "currentModel": {
+        "label": "Current selection",
+        "active": "In use",
+        "empty": "Not selected",
+        "emptyTitle": "No model selected",
+        "activeHint": "Used for AI chat, bookkeeping, and tool calls",
+        "emptyHint": "Choose from the list or fetch models from the provider first.",
+        "selectLabel": "Switch model",
+        "selectPlaceholder": "Select a model",
+        "modelId": "Model ID: {{model}}",
+        "remoteOptions": "Provider catalog synced · {{count}} models",
+        "presetOptions": "{{count}} common models ready to switch"
+      },
       "fetchModels": {
         "button": "Fetch models",
         "loading": "Fetching…",
@@ -1042,9 +1064,7 @@
       "copyReport": "Copy report",
       "gotIt": "Got it",
       "importBillFile": "Import statement file",
-      "resizePanels": "Resize transaction list and chart panel",
-      "widenTablePanel": "Widen the table panel",
-      "narrowTablePanel": "Narrow the table panel",
+      "resizePanels": "Click or drag to resize the transaction list and chart panel",
       "currentBillChartView": "Current transaction chart view",
       "currentBillOverview": "Transaction overview",
       "periodIncome": "Period income",
@@ -3865,9 +3885,7 @@
       "all": "All"
     },
     "dataTitle": "Exchange rates",
-    "resizeAria": "Resize the converter and exchange rate panels",
-    "widenLeftPanel": "Widen the converter panel",
-    "narrowLeftPanel": "Narrow the converter panel",
+    "resizeAria": "Click or drag to resize the converter and exchange rate panels",
     "converter": {
       "title": "💱 Currency conversion",
       "from": "From",
@@ -4046,9 +4064,7 @@
       "section": "Refund / reversal"
     },
     "relatedOrigin": "Linked original: {note}",
-    "resizeAria": "Drag to resize the details drawer",
-    "decreaseHeight": "Make the details drawer shorter",
-    "increaseHeight": "Make the details drawer taller",
+    "resizeAria": "Click to toggle height or drag to resize the details drawer",
     "share": "Share",
     "summaryAria": "Bill summary",
     "title": "Transaction details",

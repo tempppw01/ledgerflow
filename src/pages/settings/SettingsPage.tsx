@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  CircleAlert,
+  CircleCheck,
+  FlaskConical,
+  PlugZap,
+  RefreshCw,
+  SlidersHorizontal,
+  Sparkles
+} from 'lucide-react';
 import { ensureLanguageResources } from '../../i18n';
 import { useNavigate } from 'react-router-dom';
 import { GlobalMemoryPage } from '../global-memory/GlobalMemoryPage';
@@ -297,6 +306,7 @@ export function SettingsPage({
   const navigate = useNavigate();
   const { user, updateProfile } = useAuth();
   const { isDemo } = useDemoMode();
+  const settingsFieldId = useId();
   // 偏好里的两项:默认打开页面(仅本地)与本位币(随账本同步)
   const defaultLandingPath = useAppPreferences((state) => state.defaultLandingPath);
   const dashboardDensity = useAppPreferences((state) => state.dashboardDensity);
@@ -429,6 +439,20 @@ export function SettingsPage({
     : baseUrl.trim()
       ? t('settings.provider.custom')
       : t('settings.provider.choose');
+  const modelOptions = useMemo(
+    () => mergeAiModelOptions(model, chatPresets(baseUrl), modelFetchStatus.models),
+    [baseUrl, model, modelFetchStatus.models]
+  );
+  const modelDisplayLabel = model.trim() ? getAiModelDisplayLabel(model) : '';
+  const hasDistinctModelDisplayLabel = Boolean(modelDisplayLabel) && modelDisplayLabel !== model;
+  const modelPickerSummary =
+    modelFetchStatus.models.length > 0
+      ? t('settings.openai.currentModel.remoteOptions', {
+          count: modelFetchStatus.models.length
+        })
+      : t('settings.openai.currentModel.presetOptions', {
+          count: chatPresets(baseUrl).length
+        });
   const embeddingPanelHasContent = Boolean(
     embeddingChannel.enabled ||
     embeddingChannel.baseUrl.trim() ||
@@ -846,6 +870,10 @@ export function SettingsPage({
   const handleSelectModel = (setter: (value: string) => void, value: string) => {
     setter(value.trim());
     showSaveToast();
+  };
+  const resetModelDiagnostics = () => {
+    setModelFetchStatus({ loading: false, ok: false, message: null, models: [] });
+    setModelTestStatus({ loading: false, ok: false, message: null });
   };
   const handleClose = () => {
     if (variant === 'overlay') {
@@ -1296,183 +1324,374 @@ export function SettingsPage({
         ) : null}
 
         {activeWorkspace === 'openai' ? (
-          <div className="settings-tab-panel" role="tabpanel">
-            <div className="settings-divider" />
-
-            <div className="field">
-              <label>{t('settings.baseUrl')}</label>
-              <div className="settings-baseurl-row">
-                <span className="settings-provider-select-shell">
-                  <span className="settings-provider-select-icon" aria-hidden="true">
-                    {selectedProviderPreset ? (
-                      <AiProviderIcon
-                        provider={selectedProviderPreset.provider}
-                        className="settings-provider-glyph"
-                      />
-                    ) : (
-                      <GenericModelIcon className="settings-provider-glyph" />
-                    )}
+          <div className="settings-tab-panel settings-ai-panel" role="tabpanel">
+            <section
+              className="settings-ai-section"
+              aria-labelledby={`${settingsFieldId}-connection-title`}
+            >
+              <div className="settings-ai-section-head">
+                <div className="settings-ai-section-title">
+                  <span className="settings-ai-section-icon" aria-hidden="true">
+                    <PlugZap size={16} />
                   </span>
-                  <select
-                    className={
-                      selectedProviderPreset
-                        ? 'settings-provider-select active'
-                        : 'settings-provider-select'
-                    }
-                    value={providerPresetValue}
+                  <div>
+                    <h3 id={`${settingsFieldId}-connection-title`}>
+                      {t('settings.openai.sections.connectionTitle')}
+                    </h3>
+                    <p>{t('settings.openai.sections.connectionDescription')}</p>
+                  </div>
+                </div>
+                <span
+                  className={`settings-provider-badge${selectedProviderPreset ? ' is-active' : ''}`}
+                  aria-live="polite"
+                >
+                  <span className="settings-provider-badge-dot" aria-hidden="true" />
+                  {providerSummary}
+                </span>
+              </div>
+
+              <div className="settings-ai-connection-grid">
+                <div className="field settings-ai-provider-field">
+                  <label htmlFor={`${settingsFieldId}-provider`}>
+                    {t('settings.provider.label')}
+                  </label>
+                  <span className="settings-provider-select-shell">
+                    <span className="settings-provider-select-icon" aria-hidden="true">
+                      {selectedProviderPreset ? (
+                        <AiProviderIcon
+                          provider={selectedProviderPreset.provider}
+                          className="settings-provider-glyph"
+                        />
+                      ) : (
+                        <GenericModelIcon className="settings-provider-glyph" />
+                      )}
+                    </span>
+                    <select
+                      id={`${settingsFieldId}-provider`}
+                      className={
+                        selectedProviderPreset
+                          ? 'settings-provider-select active'
+                          : 'settings-provider-select'
+                      }
+                      value={providerPresetValue}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        if (!next || next === '__custom__') return;
+                        setBaseUrl(next);
+                        resetModelDiagnostics();
+                        const nextPresets = chatPresets(next);
+                        if (!model.trim() || chatPresets(baseUrl).includes(model)) {
+                          setModel(nextPresets[0]);
+                        }
+                        showSaveToast();
+                      }}
+                    >
+                      <option value="">{t('settings.provider.choosePlaceholder')}</option>
+                      {AI_PROVIDER_PRESETS.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {getProviderPresetLabel(item, t)}
+                        </option>
+                      ))}
+                      {baseUrl.trim() && !selectedProviderPreset ? (
+                        <option value="__custom__">{t('settings.provider.customOption')}</option>
+                      ) : null}
+                    </select>
+                  </span>
+                </div>
+
+                <div className="field settings-ai-baseurl-field">
+                  <label htmlFor={`${settingsFieldId}-baseurl`}>{t('settings.baseUrl')}</label>
+                  <input
+                    id={`${settingsFieldId}-baseurl`}
+                    value={baseUrl}
                     onChange={(e) => {
-                      const next = e.target.value;
-                      if (!next || next === '__custom__') return;
-                      setBaseUrl(next);
-                      if (chatPresets(baseUrl).includes(model)) setModel(chatPresets(next)[0]);
+                      setBaseUrl(e.target.value);
+                      resetModelDiagnostics();
+                      showSaveToast();
+                    }}
+                    placeholder="https://api.openai.com/v1"
+                    spellCheck={false}
+                  />
+                </div>
+              </div>
+
+              <div className="settings-ai-key-field">
+                <div className="settings-ai-key-heading">
+                  <label htmlFor={`${settingsFieldId}-apikey`}>{t('settings.apiKey')}</label>
+                  <label className="settings-ai-remember" title={t('settings.rememberApiKeyHint')}>
+                    <input
+                      type="checkbox"
+                      checked={rememberApiKey}
+                      onChange={(e) => {
+                        setRememberApiKey(e.target.checked);
+                        showSaveToast();
+                      }}
+                    />
+                    <span>{t('settings.rememberApiKey')}</span>
+                  </label>
+                </div>
+                <PasswordInput
+                  id={`${settingsFieldId}-apikey`}
+                  compactMask
+                  value={apiKey}
+                  onChange={(e) => {
+                    setApiKey(e.target.value);
+                    resetModelDiagnostics();
+                    showSaveToast();
+                  }}
+                  placeholder="sk-..."
+                  showLabel={t('settings.show')}
+                  hideLabel={t('settings.hide')}
+                />
+              </div>
+            </section>
+
+            <section
+              className="settings-ai-section"
+              aria-labelledby={`${settingsFieldId}-model-title`}
+            >
+              <div className="settings-ai-section-head">
+                <div className="settings-ai-section-title">
+                  <span className="settings-ai-section-icon" aria-hidden="true">
+                    <Sparkles size={16} />
+                  </span>
+                  <div>
+                    <h3 id={`${settingsFieldId}-model-title`}>
+                      {t('settings.openai.sections.modelTitle')}
+                    </h3>
+                    <p>{t('settings.openai.sections.modelDescription')}</p>
+                  </div>
+                </div>
+                <div className="settings-model-actions">
+                  <button
+                    type="button"
+                    className="settings-model-action"
+                    onClick={() => void handleFetchModels()}
+                    disabled={modelFetchStatus.loading || !baseUrl.trim()}
+                    aria-busy={modelFetchStatus.loading}
+                  >
+                    <RefreshCw
+                      size={15}
+                      aria-hidden="true"
+                      className={modelFetchStatus.loading ? 'is-spinning' : undefined}
+                    />
+                    <span>
+                      {modelFetchStatus.loading
+                        ? t('settings.openai.fetchModels.loading')
+                        : t('settings.openai.fetchModels.button')}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="settings-model-action"
+                    onClick={() => void handleTestModel()}
+                    disabled={modelTestStatus.loading || !baseUrl.trim() || !model.trim()}
+                    aria-busy={modelTestStatus.loading}
+                  >
+                    <FlaskConical size={15} aria-hidden="true" />
+                    <span>
+                      {modelTestStatus.loading
+                        ? t('settings.openai.testModel.testing')
+                        : t('settings.openai.testModel.button')}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="settings-model-console">
+                <div className="settings-current-model-main">
+                  <span
+                    className={`settings-current-model-mark${model.trim() ? ' is-ready' : ''}`}
+                    aria-hidden="true"
+                  >
+                    <AiModelFamilyIcon
+                      family={resolveAiModelFamily(model)}
+                      className="settings-model-glyph"
+                    />
+                  </span>
+                  <div className="settings-current-model-copy">
+                    <div className="settings-current-model-meta">
+                      <span>{t('settings.openai.currentModel.label')}</span>
+                      <span
+                        className={`settings-current-model-badge${
+                          model.trim() ? ' is-ready' : ' is-empty'
+                        }`}
+                      >
+                        {model.trim() ? (
+                          <CircleCheck size={12} aria-hidden="true" />
+                        ) : (
+                          <CircleAlert size={12} aria-hidden="true" />
+                        )}
+                        {model.trim()
+                          ? t('settings.openai.currentModel.active')
+                          : t('settings.openai.currentModel.empty')}
+                      </span>
+                    </div>
+                    <strong title={model || undefined}>
+                      {model.trim()
+                        ? modelDisplayLabel
+                        : t('settings.openai.currentModel.emptyTitle')}
+                    </strong>
+                    <small>
+                      {model.trim()
+                        ? hasDistinctModelDisplayLabel
+                          ? t('settings.openai.currentModel.modelId', { model })
+                          : t('settings.openai.currentModel.activeHint')
+                        : t('settings.openai.currentModel.emptyHint')}
+                    </small>
+                  </div>
+                </div>
+
+                <div className="settings-model-picker">
+                  <label htmlFor={`${settingsFieldId}-model`}>
+                    {t('settings.openai.currentModel.selectLabel')}
+                  </label>
+                  <select
+                    id={`${settingsFieldId}-model`}
+                    value={model}
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      setModel(e.target.value);
+                      setModelTestStatus({ loading: false, ok: false, message: null });
                       showSaveToast();
                     }}
                   >
-                    <option value="">{t('settings.provider.choosePlaceholder')}</option>
-                    {AI_PROVIDER_PRESETS.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {getProviderPresetLabel(item, t)}
+                    {!model.trim() ? (
+                      <option value="">
+                        {t('settings.openai.currentModel.selectPlaceholder')}
+                      </option>
+                    ) : null}
+                    {modelOptions.map((item) => (
+                      <option key={item} value={item}>
+                        {getAiModelDisplayLabel(item)}
                       </option>
                     ))}
-                    {baseUrl.trim() && !selectedProviderPreset ? (
-                      <option value="__custom__">{t('settings.provider.customOption')}</option>
-                    ) : null}
                   </select>
-                </span>
-                <input
-                  value={baseUrl}
-                  onChange={(e) => {
-                    setBaseUrl(e.target.value);
-                    showSaveToast();
-                  }}
-                  placeholder="https://api.openai.com/v1"
-                />
+                  <small>{modelPickerSummary}</small>
+                </div>
               </div>
-              <small
-                className={`settings-provider-state ${selectedProviderPreset ? 'is-active' : ''}`}
-              >
-                {providerSummary}
-              </small>
-            </div>
 
-            <div className="field">
-              <label>{t('settings.apiKey')}</label>
-              <PasswordInput
-                compactMask
-                value={apiKey}
-                onChange={(e) => {
-                  setApiKey(e.target.value);
-                  showSaveToast();
-                }}
-                placeholder="sk-..."
-                showLabel={t('settings.show')}
-                hideLabel={t('settings.hide')}
-              />
-              <div
-                className="settings-model-input-row settings-model-input-row--inline"
-                style={{ marginTop: 8 }}
-              >
-                <button
-                  type="button"
-                  onClick={() => void handleFetchModels()}
-                  disabled={modelFetchStatus.loading || !baseUrl.trim()}
-                >
-                  {modelFetchStatus.loading
-                    ? t('settings.openai.fetchModels.loading')
-                    : t('settings.openai.fetchModels.button')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleTestModel()}
-                  disabled={modelTestStatus.loading || !baseUrl.trim() || !model.trim()}
-                >
-                  {modelTestStatus.loading
-                    ? t('settings.openai.testModel.testing')
-                    : t('settings.openai.testModel.button')}
-                </button>
-                {modelFetchStatus.message ? (
-                  <small
-                    style={{
-                      color: modelFetchStatus.ok ? 'var(--color-success)' : 'var(--color-danger)'
+              {modelFetchStatus.message || modelTestStatus.message ? (
+                <div className="settings-model-feedback-list" aria-live="polite">
+                  {modelFetchStatus.message ? (
+                    <p
+                      className={`settings-model-feedback is-${
+                        modelFetchStatus.loading
+                          ? 'loading'
+                          : modelFetchStatus.ok
+                            ? 'success'
+                            : 'error'
+                      }`}
+                    >
+                      {modelFetchStatus.loading ? (
+                        <RefreshCw size={14} aria-hidden="true" className="is-spinning" />
+                      ) : modelFetchStatus.ok ? (
+                        <CircleCheck size={14} aria-hidden="true" />
+                      ) : (
+                        <CircleAlert size={14} aria-hidden="true" />
+                      )}
+                      <span>{resolveStatusMessage(modelFetchStatus.message, t)}</span>
+                    </p>
+                  ) : null}
+                  {modelTestStatus.message ? (
+                    <p
+                      className={`settings-model-feedback is-${
+                        modelTestStatus.loading
+                          ? 'loading'
+                          : modelTestStatus.ok
+                            ? 'success'
+                            : 'error'
+                      }`}
+                    >
+                      {modelTestStatus.loading ? (
+                        <RefreshCw size={14} aria-hidden="true" className="is-spinning" />
+                      ) : modelTestStatus.ok ? (
+                        <CircleCheck size={14} aria-hidden="true" />
+                      ) : (
+                        <CircleAlert size={14} aria-hidden="true" />
+                      )}
+                      <span>{resolveStatusMessage(modelTestStatus.message, t)}</span>
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </section>
+
+            <section
+              className="settings-ai-section"
+              aria-labelledby={`${settingsFieldId}-preferences-title`}
+            >
+              <div className="settings-ai-section-head">
+                <div className="settings-ai-section-title">
+                  <span className="settings-ai-section-icon" aria-hidden="true">
+                    <SlidersHorizontal size={16} />
+                  </span>
+                  <div>
+                    <h3 id={`${settingsFieldId}-preferences-title`}>
+                      {t('settings.openai.sections.preferencesTitle')}
+                    </h3>
+                  </div>
+                </div>
+              </div>
+
+              <div className="settings-ai-preference-grid">
+                <div className="field">
+                  <label htmlFor={`${settingsFieldId}-language`}>
+                    {t('settings.language.label')}
+                  </label>
+                  <select
+                    id={`${settingsFieldId}-language`}
+                    value={currentLanguage}
+                    onChange={(e) => {
+                      const nextLanguage = e.target.value === 'en' ? 'en' : 'zh';
+                      // 英文包是按需 chunk:先等它到位再切,免得闪一帧中文
+                      void ensureLanguageResources(nextLanguage).then(() =>
+                        i18n.changeLanguage(nextLanguage)
+                      );
+                      showSaveToast();
                     }}
                   >
-                    {resolveStatusMessage(modelFetchStatus.message, t)}
-                    {modelFetchStatus.ok && modelFetchStatus.models.length > 0
-                      ? ` (${modelFetchStatus.models.length})`
-                      : ''}
-                  </small>
-                ) : null}
-                {modelTestStatus.message ? (
-                  <small
-                    style={{
-                      color: modelTestStatus.ok ? 'var(--color-success)' : 'var(--color-danger)'
+                    <option value="zh">{t('settings.language.zh')}</option>
+                    <option value="en">{t('settings.language.en')}</option>
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label htmlFor={`${settingsFieldId}-memory-days`}>
+                    {t('settings.memoryDays.label')}
+                  </label>
+                  <select
+                    id={`${settingsFieldId}-memory-days`}
+                    value={memoryDays}
+                    onChange={(e) => {
+                      setMemoryDays(Number(e.target.value));
+                      showSaveToast();
                     }}
                   >
-                    {resolveStatusMessage(modelTestStatus.message, t)}
-                  </small>
-                ) : null}
-              </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={rememberApiKey}
-                  onChange={(e) => {
-                    setRememberApiKey(e.target.checked);
-                    showSaveToast();
-                  }}
-                />
-                {t('settings.rememberApiKey')}
-              </label>
-            </div>
+                    <option value={1}>{t('settings.memoryDays.d1')}</option>
+                    <option value={2}>{t('settings.memoryDays.d2')}</option>
+                    <option value={3}>{t('settings.memoryDays.d3')}</option>
+                  </select>
+                </div>
 
-            <div className="settings-inline-grid settings-inline-grid--triple">
-              <div className="field">
-                <label>{t('settings.language.label')}</label>
-                <select
-                  value={currentLanguage}
-                  onChange={(e) => {
-                    const nextLanguage = e.target.value === 'en' ? 'en' : 'zh';
-                    // 英文包是按需 chunk:先等它到位再切,免得闪一帧中文
-                    void ensureLanguageResources(nextLanguage).then(() =>
-                      i18n.changeLanguage(nextLanguage)
-                    );
-                    showSaveToast();
-                  }}
-                >
-                  <option value="zh">{t('settings.language.zh')}</option>
-                  <option value="en">{t('settings.language.en')}</option>
-                </select>
+                <div className="field">
+                  <label htmlFor={`${settingsFieldId}-memory-backend`}>
+                    {t('settings.memoryBackend.label')}
+                  </label>
+                  <select
+                    id={`${settingsFieldId}-memory-backend`}
+                    value={memoryBackend}
+                    onChange={(e) => {
+                      setMemoryBackend(e.target.value === 'redis' ? 'redis' : 'local');
+                      showSaveToast();
+                    }}
+                  >
+                    <option value="local">{t('settings.memoryBackend.local')}</option>
+                    <option value="redis">{t('settings.memoryBackend.redis')}</option>
+                  </select>
+                </div>
               </div>
-
-              <div className="field">
-                <label>{t('settings.memoryDays.label')}</label>
-                <select
-                  value={memoryDays}
-                  onChange={(e) => {
-                    setMemoryDays(Number(e.target.value));
-                    showSaveToast();
-                  }}
-                >
-                  <option value={1}>{t('settings.memoryDays.d1')}</option>
-                  <option value={2}>{t('settings.memoryDays.d2')}</option>
-                  <option value={3}>{t('settings.memoryDays.d3')}</option>
-                </select>
-              </div>
-
-              <div className="field">
-                <label>{t('settings.memoryBackend.label')}</label>
-                <select
-                  value={memoryBackend}
-                  onChange={(e) => {
-                    setMemoryBackend(e.target.value === 'redis' ? 'redis' : 'local');
-                    showSaveToast();
-                  }}
-                >
-                  <option value="local">{t('settings.memoryBackend.local')}</option>
-                  <option value="redis">{t('settings.memoryBackend.redis')}</option>
-                </select>
-              </div>
-            </div>
+            </section>
           </div>
         ) : null}
 

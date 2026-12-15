@@ -2169,7 +2169,12 @@ export function InvestmentChatPanel({
                 <div className="chat-mode-welcome-copy">
                   <div className="chat-mode-welcome-eyebrow">
                     {tf('investmentAi.title', 'AI 投资助手')}
-                    <span>·</span> {tf('investmentAi.welcomeEyebrow', '看懂市场，也看懂自己的持仓')}
+                    <span>·</span>{' '}
+                    {agentReady ? (
+                      tf('investmentAi.welcomeEyebrow', '看懂市场，也看懂自己的持仓')
+                    ) : (
+                      <span>{tf('investmentAi.agentPending', '待配置 AI Key')}</span>
+                    )}
                   </div>
                   <h2>
                     {tf('investmentAi.welcomeHeadlineLead', '投资上的问题，')}

@@ -2035,20 +2035,8 @@
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
-  gap: 2px;
-  padding: 0;
-}
-.transaction-detail-drawer .drawer-resize-step-btn {
-  background: transparent;
-  border: 0;
-  color: var(--color-text-secondary);
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
 }
 .transaction-detail-drawer .drawer-resize-handle {
-  min-width: 42px;
   padding: 12px 0;
 }
 .transaction-detail-drawer .drawer-header {
@@ -2455,9 +2443,6 @@
   .transaction-detail-drawer .drawer-header h3 svg,
   .transaction-detail-drawer .drawer-footer > button svg {
     display: none;
-  }
-  .transaction-detail-drawer .drawer-resize-bar {
-    left: 55%;
   }
   .transaction-detail-summary strong {
     font-size: 30px;

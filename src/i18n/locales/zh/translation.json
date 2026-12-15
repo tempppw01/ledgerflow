@@ -270,8 +270,10 @@
       "resetConfirmButton": "确认重置"
     },
     "tabsAria": "设置分类",
-    "rememberApiKey": "记住 API 密钥（更新版本后无需重填）",
+    "rememberApiKey": "记住 API 密钥",
+    "rememberApiKeyHint": "保存在当前浏览器，更新版本后无需重填。",
     "provider": {
+      "label": "服务商",
       "choosePlaceholder": "选择服务商（快速填充）",
       "customOption": "自定义地址",
       "selected": "已选择服务商：{{name}}",
@@ -469,6 +471,26 @@
       }
     },
     "openai": {
+      "sections": {
+        "connectionTitle": "服务商连接",
+        "connectionDescription": "配置 OpenAI 兼容接口与访问凭据。",
+        "modelTitle": "当前对话模型",
+        "modelDescription": "查看当前生效的模型，并从服务商同步可用列表。",
+        "preferencesTitle": "助手偏好"
+      },
+      "currentModel": {
+        "label": "当前选择",
+        "active": "正在使用",
+        "empty": "未选择",
+        "emptyTitle": "尚未选择模型",
+        "activeHint": "已用于 AI 对话、记账与工具调用",
+        "emptyHint": "从右侧列表选择，或先拉取服务商模型。",
+        "selectLabel": "切换模型",
+        "selectPlaceholder": "请选择模型",
+        "modelId": "模型 ID：{{model}}",
+        "remoteOptions": "已同步服务商列表，共 {{count}} 个模型",
+        "presetOptions": "{{count}} 个常用模型可直接切换"
+      },
       "fetchModels": {
         "button": "拉取模型",
         "loading": "拉取中…",
@@ -1042,9 +1064,7 @@
       "copyReport": "复制报告",
       "gotIt": "知道了",
       "importBillFile": "导入账单文件",
-      "resizePanels": "调整交易列表与图表区域宽度",
-      "widenTablePanel": "加宽表格区",
-      "narrowTablePanel": "收窄表格区",
+      "resizePanels": "点击或拖拽调整交易列表与图表区域宽度",
       "currentBillChartView": "当前交易图表视图",
       "currentBillOverview": "交易概览",
       "periodIncome": "本期收入",
@@ -3856,9 +3876,7 @@
       "all": "全部"
     },
     "dataTitle": "汇率数据",
-    "resizeAria": "调整汇率换算器与汇率数据宽度",
-    "widenLeftPanel": "加宽汇率换算器",
-    "narrowLeftPanel": "收窄汇率换算器",
+    "resizeAria": "点击或拖拽调整汇率换算器与汇率数据宽度",
     "converter": {
       "title": "💱 货币换算",
       "from": "从",
@@ -4037,9 +4055,7 @@
       "section": "退款 / 冲正"
     },
     "relatedOrigin": "关联原单：{note}",
-    "resizeAria": "拖拽调整详情抽屉高度",
-    "decreaseHeight": "调低详情抽屉",
-    "increaseHeight": "调高详情抽屉",
+    "resizeAria": "点击切换高度或拖拽调整详情抽屉高度",
     "share": "分享",
     "summaryAria": "账单摘要",
     "title": "交易详情",

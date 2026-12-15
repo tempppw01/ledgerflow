@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppPreferences } from '../../shared/store/useAppPreferences';
+import { useAiSettings } from '../../shared/store/useAiSettings';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { useGlobalMemoryStore } from '../../shared/store/useGlobalMemoryStore';
 import { useSmartBudgetStore } from '../../shared/store/useSmartBudgetStore';
@@ -14,6 +15,10 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 const settingsDemoState = vi.hoisted(() => ({ isDemo: false }));
+const aiMocks = vi.hoisted(() => ({
+  fetchAiModels: vi.fn(),
+  sendAiChat: vi.fn()
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -61,6 +66,11 @@ vi.mock('../../features/auth/ui/demoMode', async () => {
 vi.mock('../../shared/api/relationalDataClient', () => ({
   getRelationalDataStatus: apiMocks.getRelationalDataStatus,
   resetRelationalData: apiMocks.resetRelationalData
+}));
+
+vi.mock('../../features/assistant/api/openaiCompatibleClient', () => ({
+  fetchAiModels: aiMocks.fetchAiModels,
+  sendAiChat: aiMocks.sendAiChat
 }));
 
 describe('SettingsPage data reset', () => {
@@ -176,5 +186,79 @@ describe('SettingsPage 在演示模式下藏起账号与数据两栏', () => {
 
     expect(apiMocks.getAccountSessions).not.toHaveBeenCalled();
     expect(apiMocks.getRelationalDataStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe('SettingsPage AI 模型设置', () => {
+  beforeEach(() => {
+    settingsDemoState.isDemo = true;
+    aiMocks.fetchAiModels.mockReset();
+    aiMocks.sendAiChat.mockReset();
+    useAiSettings.setState({
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: '',
+      model: 'gpt-6.3-astra',
+      rememberApiKey: false
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function openAiSettings() {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'settings.workspaces.openai' }));
+  }
+
+  it('展示当前模型，并能切换到从服务商拉取的模型', async () => {
+    aiMocks.fetchAiModels.mockResolvedValue(['gpt-6.3-astra', 'gpt-6.2-sol', 'deepseek-v4-pro']);
+
+    openAiSettings();
+
+    const modelSelect = screen.getByLabelText('settings.openai.currentModel.selectLabel');
+    expect(modelSelect).toHaveValue('gpt-6.3-astra');
+    expect(screen.getByText('settings.openai.currentModel.active')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'settings.openai.fetchModels.button' }));
+
+    await waitFor(() =>
+      expect(aiMocks.fetchAiModels).toHaveBeenCalledWith('https://api.openai.com/v1', undefined)
+    );
+    await screen.findByRole('option', { name: 'gpt-6.2-sol' });
+    expect(screen.getByText('settings.openai.fetchModels.success')).toBeInTheDocument();
+    expect(screen.getByText('settings.openai.currentModel.remoteOptions')).toBeInTheDocument();
+
+    fireEvent.change(modelSelect, { target: { value: 'gpt-6.2-sol' } });
+
+    expect(useAiSettings.getState().model).toBe('gpt-6.2-sol');
+    expect(modelSelect).toHaveValue('gpt-6.2-sol');
+  });
+
+  it('未选择模型时展示空状态，并禁用模型测试', () => {
+    useAiSettings.setState({ model: '' });
+
+    openAiSettings();
+
+    expect(screen.getByText('settings.openai.currentModel.emptyTitle')).toBeInTheDocument();
+    expect(screen.getByText('settings.openai.currentModel.empty')).toBeInTheDocument();
+    expect(screen.getByLabelText('settings.openai.currentModel.selectLabel')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'settings.openai.testModel.button' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'settings.openai.fetchModels.button' })
+    ).toBeEnabled();
+  });
+
+  it('拉取模型失败时在模型区展示可读错误', async () => {
+    aiMocks.fetchAiModels.mockRejectedValue(new Error('offline'));
+
+    openAiSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'settings.openai.fetchModels.button' }));
+
+    expect(await screen.findByText('settings.openai.fetchModels.failed')).toBeInTheDocument();
   });
 });

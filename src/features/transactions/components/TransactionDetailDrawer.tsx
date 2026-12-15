@@ -7,8 +7,6 @@ import {
   Trash2,
   Ellipsis,
   X,
-  ChevronUp,
-  ChevronDown,
   Wallet,
   Shapes,
   CalendarDays,
@@ -498,6 +496,7 @@ export function TransactionDetailDrawer({
   // Escape 关闭 + 焦点收进抽屉 / 关闭后还给触发按钮。
   useDialogFocus(open && Boolean(transaction), drawerRef, onClose);
   const resizeStateRef = useRef<{ startY: number; startHeight: number } | null>(null);
+  const dragged = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const navigate = useNavigate();
   const tf = useTFallback();
@@ -655,6 +654,8 @@ export function TransactionDetailDrawer({
     const onPointerMove = (event: PointerEvent) => {
       const state = resizeStateRef.current;
       if (!state) return;
+      if (!dragged.current && Math.abs(event.clientY - state.startY) < 4) return;
+      dragged.current = true;
       const { min, max } = getDrawerHeightBounds();
       const next = state.startHeight + (state.startY - event.clientY);
       setDrawerHeight(Math.min(max, Math.max(min, next)));
@@ -679,6 +680,7 @@ export function TransactionDetailDrawer({
 
   const handleResizeStart = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!drawerRef.current) return;
+    dragged.current = false;
     resizeStateRef.current = {
       startY: event.clientY,
       startHeight: drawerRef.current.getBoundingClientRect().height
@@ -711,11 +713,10 @@ export function TransactionDetailDrawer({
     return drawerMeasuredHeight > 0 ? drawerMeasuredHeight : min;
   };
 
-  /** 按一步改高度(按钮和键盘共用)。钳位在这里做,保证状态里不会留越界值。 */
-  const stepDrawerHeight = (delta: number) => {
-    const { min, max } = getDrawerHeightBounds();
-    const base = currentDrawerHeight();
-    setDrawerHeight(Math.min(max, Math.max(min, base + delta)));
+  const toggleHeight = () => {
+    if (dragged.current) return;
+    const { max } = getDrawerHeightBounds();
+    setDrawerHeight(currentDrawerHeight() >= max ? null : max);
   };
 
   const handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -775,23 +776,7 @@ export function TransactionDetailDrawer({
         style={drawerHeight ? { height: `${drawerHeight}px` } : undefined}
         onClick={(event) => event.stopPropagation()}
       >
-        {/*
-         * WCAG 2.5.7(拖拽移动,AA):这个手柄原来只能拖。方向键解决的是 2.1.1,
-         * 而 2.5.7 要的是**单指、非拖拽**的入口 —— 所以两侧各放一个按钮,点一下就能改。
-         *
-         * 按钮是分隔条的**兄弟节点**而不是子节点:把可聚焦按钮嵌进一个
-         * role="separator" 的元素里,焦点顺序和语义都说不清楚。
-         */}
         <div className="drawer-resize-bar">
-          <button
-            type="button"
-            className="drawer-resize-step-btn"
-            aria-label={tf('txDrawer.decreaseHeight', '调低详情抽屉')}
-            disabled={drawerValueNow <= drawerBounds.min}
-            onClick={() => stepDrawerHeight(-DRAWER_KEYBOARD_STEP)}
-          >
-            <ChevronDown size={16} aria-hidden />
-          </button>
           <div
             className="drawer-resize-handle"
             /*
@@ -802,24 +787,16 @@ export function TransactionDetailDrawer({
             role="separator"
             tabIndex={0}
             aria-orientation="horizontal"
-            aria-label={tf('txDrawer.resizeAria', '拖拽调整详情抽屉高度')}
+            aria-label={tf('txDrawer.resizeAria', '点击切换高度或拖拽调整详情抽屉高度')}
             aria-valuenow={drawerValueNow}
             aria-valuemin={drawerBounds.min}
             aria-valuemax={drawerBounds.max}
             onPointerDown={handleResizeStart}
+            onClick={toggleHeight}
             onKeyDown={handleResizeKeyDown}
           >
             <span />
           </div>
-          <button
-            type="button"
-            className="drawer-resize-step-btn"
-            aria-label={tf('txDrawer.increaseHeight', '调高详情抽屉')}
-            disabled={drawerValueNow >= drawerBounds.max}
-            onClick={() => stepDrawerHeight(DRAWER_KEYBOARD_STEP)}
-          >
-            <ChevronUp size={16} aria-hidden />
-          </button>
         </div>
         <header className="drawer-header">
           <div>

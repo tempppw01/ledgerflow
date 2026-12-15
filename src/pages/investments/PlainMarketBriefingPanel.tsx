@@ -232,8 +232,10 @@ export function PlainMarketBriefingPanel({
           {aiSuggestions.map((suggestion, index) => (
             <li key={`ai-suggestion-${index}`} className={`is-${suggestion.tone}`}>
               <span className="investments-briefing-suggestion-dot" aria-hidden="true" />
-              <strong>{suggestion.title}</strong>
-              {suggestion.reason ? <span>{suggestion.reason}</span> : null}
+              <div>
+                <strong>{suggestion.title}</strong>
+                {suggestion.reason ? <span>{suggestion.reason}</span> : null}
+              </div>
             </li>
           ))}
         </ul>

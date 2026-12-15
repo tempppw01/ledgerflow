@@ -729,6 +729,8 @@
 .investments-briefing-suggestions {
   display: grid;
   gap: 5px;
+  width: 100%;
+  min-width: 0;
   margin: 10px 0 0;
   padding: 9px 0 0;
   border-top: 1px dashed color-mix(in srgb, var(--color-border) 70%, transparent);
@@ -740,15 +742,49 @@
   grid-template-columns: 6px minmax(0, 1fr);
   gap: 8px;
   align-items: baseline;
+  width: 100%;
+  min-width: 0;
   color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.45;
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+}
+
+.investments-briefing-suggestions li > .investments-briefing-suggestion-dot {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  margin-top: 6px;
+}
+
+.investments-briefing-suggestions li > div {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  writing-mode: horizontal-tb;
+  grid-column: 2;
+  grid-row: 1;
 }
 
 .investments-briefing-suggestions strong {
-  margin-right: 6px;
+  display: block;
+  max-width: 100%;
+  margin-bottom: 3px;
   color: var(--color-text-primary);
   font-weight: 700;
+}
+
+.investments-briefing-suggestions li > div > span {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  writing-mode: horizontal-tb;
 }
 
 .investments-briefing-suggestion-dot {

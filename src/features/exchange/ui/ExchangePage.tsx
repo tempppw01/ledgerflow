@@ -34,6 +34,7 @@ export function ExchangePage() {
     useExchangeRates('CNY');
   const layoutRef = useRef<HTMLDivElement | null>(null);
   const [leftWidth, setLeftWidth] = useState(DEFAULT_LEFT_WIDTH);
+  const dragged = useRef(false);
   /*
    * 容器实际宽度。拖拽时它在 mousemove 里现算,而键盘/aria-valuemax 需要一个
    * 渲染期就能读到的值 —— 所以量出来存一份,和上面那个 clamp 用同一次测量。
@@ -84,6 +85,7 @@ export function ExchangePage() {
 
   const handleDividerMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
     event.preventDefault();
+    dragged.current = false;
     const container = layoutRef.current;
     if (!container) {
       return;
@@ -93,6 +95,8 @@ export function ExchangePage() {
     const maxLeft = Math.max(MIN_LEFT_WIDTH, rect.width - MIN_RIGHT_WIDTH);
 
     const onMouseMove = (moveEvent: MouseEvent) => {
+      if (!dragged.current && Math.abs(moveEvent.clientX - event.clientX) < 4) return;
+      dragged.current = true;
       const nextWidth = Math.min(Math.max(moveEvent.clientX - rect.left, MIN_LEFT_WIDTH), maxLeft);
       setLeftWidth(nextWidth);
     };
@@ -155,23 +159,7 @@ export function ExchangePage() {
         <ExchangeConverter rates={rates} base={base} />
       </section>
 
-      {/*
-        * WCAG 2.5.7(拖拽移动,AA):这条分隔条原来只有拖拽和方向键。
-        * 两端各放一个 −/+ 按钮,常驻可见 —— 只 hover 出现的话触屏用户仍然够不到。
-        * 按钮是分隔条的**兄弟节点**,不嵌进 role="separator" 里。
-        */}
       <div className="exchange-resize-divider-wrap">
-        <button
-          type="button"
-          className="exchange-resize-step exchange-resize-step-start"
-          aria-label={tf('exchange.widenLeftPanel', '加宽汇率换算器')}
-          disabled={leftWidth >= maxLeftWidth}
-          onClick={() =>
-            setLeftWidth(Math.min(maxLeftWidth, leftWidth + DIVIDER_KEYBOARD_STEP))
-          }
-        >
-          ＋
-        </button>
         <div
           className="exchange-resize-divider"
           role="separator"
@@ -182,19 +170,18 @@ export function ExchangePage() {
           aria-valuemin={MIN_LEFT_WIDTH}
           aria-valuemax={maxLeftWidth}
           onMouseDown={handleDividerMouseDown}
+          onClick={() => {
+            if (!dragged.current)
+              setLeftWidth(
+                leftWidth >= maxLeftWidth
+                  ? MIN_LEFT_WIDTH
+                  : leftWidth < Math.min(DEFAULT_LEFT_WIDTH, maxLeftWidth)
+                    ? Math.min(DEFAULT_LEFT_WIDTH, maxLeftWidth)
+                    : maxLeftWidth
+              );
+          }}
           onKeyDown={handleDividerKeyDown}
         />
-        <button
-          type="button"
-          className="exchange-resize-step exchange-resize-step-end"
-          aria-label={tf('exchange.narrowLeftPanel', '收窄汇率换算器')}
-          disabled={leftWidth <= MIN_LEFT_WIDTH}
-          onClick={() =>
-            setLeftWidth(Math.max(MIN_LEFT_WIDTH, leftWidth - DIVIDER_KEYBOARD_STEP))
-          }
-        >
-          −
-        </button>
       </div>
 
       <section className="panel exchange-data-card">
