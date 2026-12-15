@@ -15,7 +15,8 @@ Entra en modo demo y carga los datos de ejemplo sin registrarte. Las capturas us
 - **Conciliación.** Revisa los duplicados al importar y filtra por fecha, cuenta o categoría. Distingue reembolsos, transferencias y pagos de deuda.
 - **Organización.** Crea «Almuerzo» dentro de «Comidas» y usa una etiqueta para agrupar gastos de un viaje en distintas categorías. Las sugerencias de bancos solo ayudan a escribir el nombre; no conectan con tu banco.
 - **Planificación.** Consulta presupuestos por categoría, cobros periódicos, cuotas de préstamos y patrimonio neto. Busca acciones y fondos por nombre para seguir su evolución.
-- **IA opcional.** Configura un proveedor compatible con OpenAI para registrar gastos por chat, leer recibos o resumir movimientos. Revisa los datos enviados, las respuestas y la hora de las cotizaciones.
+- **Cuenta y seguridad.** Inicia sesión con claves de acceso WebAuthn guardadas en 1Password, el Llavero de iCloud u otro gestor de contraseñas, manteniendo la contraseña para recuperación y gestión.
+- **IA opcional.** Configura un proveedor compatible con OpenAI para registrar gastos por chat, leer recibos o resumir movimientos. La recuperación opcional admite modelos de embeddings y reranking de Jina. Revisa los datos enviados, las respuestas y la hora de las cotizaciones.
 
 | Movimientos                                                       | Cuentas y categorías                                               |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------ |

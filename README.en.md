@@ -15,7 +15,8 @@ Choose demo mode and load the sample ledger. No signup is needed. The screenshot
 - **Record and reconcile.** Check imports for duplicates, then filter by date, account or category. Track refunds, transfers and repayments separately.
 - **Organize.** Nest lunch under dining and tag expenses across categories for one trip. Bank name suggestions help with entry; they do not connect to your bank.
 - **Plan and review.** Track category budgets, recurring charges, debt payments and net worth. Search for stocks and funds by name to build a watchlist.
-- **Optional AI.** Connect an OpenAI-compatible provider for conversational entry, receipt images or spending summaries. Review what you share and verify answers and quote timestamps.
+- **Accounts and security.** Sign in with WebAuthn passkeys stored in 1Password, iCloud Keychain or another password manager, while keeping your password for recovery and passkey management.
+- **Optional AI.** Connect an OpenAI-compatible provider for conversational entry, receipt images or spending summaries. Optional retrieval augmentation supports Jina embedding and reranking models. Review what you share and verify answers and quote timestamps.
 
 | Transactions                                               | Accounts and categories                                               |
 | ---------------------------------------------------------- | --------------------------------------------------------------------- |
