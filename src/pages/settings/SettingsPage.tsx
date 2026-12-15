@@ -39,6 +39,7 @@ import { useGlobalMemoryStore } from '../../shared/store/useGlobalMemoryStore';
 import { useSmartBudgetStore } from '../../shared/store/useSmartBudgetStore';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
+import { PasskeyPanel } from '../../features/auth/ui/PasskeyPanel';
 import { Toast } from '../../shared/ui/Toast';
 import { AiModelFamilyIcon, AiProviderIcon, GenericModelIcon } from '../../shared/ui/brandIcons';
 import { resolveAiModelFamily, type AiProviderKey } from '../../shared/ui/brandIconResolvers';
@@ -1181,6 +1182,7 @@ export function SettingsPage({
                     </small>
                   ) : null}
                 </form>
+                <PasskeyPanel key={user.id} />
               </section>
 
               <section className="settings-account-panel" aria-labelledby="device-settings-title">

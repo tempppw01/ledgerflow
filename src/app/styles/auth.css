@@ -1,3 +1,27 @@
+.auth-passkey,
+.passkey-panel h4,
+.passkey-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.auth-passkey {
+  justify-content: center;
+  min-height: 42px;
+}
+.passkey-panel {
+  border-top: 1px solid var(--color-divider);
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.passkey-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.passkey-row span {
+  font-size: 13px;
+}
+
 .auth-gate {
   min-height: 100vh;
   display: grid;

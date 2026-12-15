@@ -7,11 +7,10 @@ import { openSqliteDatabase } from './sqliteDatabase.js';
 // 所以一直没人发现;给 server/ 套上 JS 规则后 no-undef 立刻报了出来。
 import { toMysqlDate } from './sqlDateTime.js';
 
-export const RELATIONAL_SCHEMA_VERSION = 9;
+export const RELATIONAL_SCHEMA_VERSION = 10;
 const DEFAULT_USER_ID = 'default';
 
-const SQLITE_MIGRATION_TABLE =
-  `CREATE TABLE IF NOT EXISTS ledger_schema_migrations (id INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`;
+const SQLITE_MIGRATION_TABLE = `CREATE TABLE IF NOT EXISTS ledger_schema_migrations (id INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`;
 
 const SQLITE_V1_TABLES = [
   `CREATE TABLE IF NOT EXISTS ledger_users (id TEXT PRIMARY KEY, display_name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
@@ -48,9 +47,7 @@ const SQLITE_V2_TABLES = [
   `CREATE TABLE IF NOT EXISTS auth_audit_log (id TEXT PRIMARY KEY, user_id TEXT, event_type TEXT NOT NULL, success INTEGER NOT NULL, ip_hash TEXT, metadata_json TEXT, created_at TEXT NOT NULL, FOREIGN KEY (user_id) REFERENCES auth_users(id) ON DELETE SET NULL)`
 ];
 
-const SQLITE_V3_STATEMENTS = [
-  `ALTER TABLE auth_sessions ADD COLUMN device_name TEXT`
-];
+const SQLITE_V3_STATEMENTS = [`ALTER TABLE auth_sessions ADD COLUMN device_name TEXT`];
 
 // 记录登录设备的来源 IP。null 表示当时拿不到可信地址(例如反代没传、
 // 或请求里只有畸形值),前端据此显示「未知」而不是伪造一个地址。
@@ -116,7 +113,10 @@ function toMysqlTable(statement, migrationTable = false) {
     .replace(/\bTEXT\b/g, 'LONGTEXT')
     .replace(/\bREAL\b/g, 'DECIMAL(20, 6)')
     .replace(/\bINTEGER\b/g, 'BIGINT')
-    .replace(/\b(display_name|name|note) LONGTEXT NOT NULL DEFAULT ''/g, '$1 VARCHAR(1024) NOT NULL DEFAULT \'\'')
+    .replace(
+      /\b(display_name|name|note) LONGTEXT NOT NULL DEFAULT ''/g,
+      "$1 VARCHAR(1024) NOT NULL DEFAULT ''"
+    )
     .replace(/\b(setting_key|tag) LONGTEXT NOT NULL/g, '$1 VARCHAR(64) NOT NULL')
     .replace(/\bemail LONGTEXT/g, 'email VARCHAR(320)')
     .replace(/\btoken_hash LONGTEXT/g, 'token_hash CHAR(64)')
@@ -149,7 +149,11 @@ const V1_INDEXES = [
   ['idx_debts_user_status', 'ledger_debts', 'user_id, debt_status'],
   ['idx_debt_repayments_debt_paid', 'ledger_debt_repayments', 'debt_id, paid_at'],
   ['idx_positions_user_active', 'investment_positions', 'user_id, is_active'],
-  ['idx_position_history_position_created', 'investment_position_history', 'position_id, created_at'],
+  [
+    'idx_position_history_position_created',
+    'investment_position_history',
+    'position_id, created_at'
+  ],
   ['idx_watchlists_user_updated', 'investment_watchlists', 'user_id, updated_at'],
   ['idx_analysis_watchlist_created', 'investment_analysis_runs', 'watchlist_id, created_at'],
   ['idx_quotes_instrument_quoted', 'market_quotes', 'instrument_id, quoted_at'],
@@ -159,7 +163,11 @@ const V1_INDEXES = [
 ];
 
 const V2_INDEXES = [
-  ['idx_transactions_user_occurred_created', 'ledger_transactions', 'user_id, occurred_at, created_at, id'],
+  [
+    'idx_transactions_user_occurred_created',
+    'ledger_transactions',
+    'user_id, occurred_at, created_at, id'
+  ],
   ['idx_transaction_attachments_transaction', 'ledger_transaction_attachments', 'transaction_id'],
   ['idx_balance_changes_transaction', 'ledger_balance_changes', 'transaction_id'],
   ['idx_balance_changes_related_transaction', 'ledger_balance_changes', 'related_transaction_id'],
@@ -184,10 +192,21 @@ const V4_INDEXES = [
   ['idx_market_history_cache_target', 'market_history_cache', 'target_id, range_start, range_end']
 ];
 
+const passkeysTable = `CREATE TABLE IF NOT EXISTS auth_passkeys (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, rp TEXT NOT NULL,
+  credential TEXT NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL,
+  label TEXT NOT NULL, created_at TEXT NOT NULL, last_used_at TEXT,
+  FOREIGN KEY (user_id) REFERENCES auth_users(id) ON DELETE CASCADE)`;
+
 function migrationsFor(provider) {
   const mysql = provider === 'mysql';
   return [
-    { version: 1, tables: mysql ? MYSQL_V1_TABLES : SQLITE_V1_TABLES, indexes: V1_INDEXES, seedDefaultUser: true },
+    {
+      version: 1,
+      tables: mysql ? MYSQL_V1_TABLES : SQLITE_V1_TABLES,
+      indexes: V1_INDEXES,
+      seedDefaultUser: true
+    },
     { version: 2, tables: mysql ? MYSQL_V2_TABLES : SQLITE_V2_TABLES, indexes: V2_INDEXES },
     { version: 3, statements: mysql ? MYSQL_V3_STATEMENTS : SQLITE_V3_STATEMENTS },
     { version: 4, tables: mysql ? MYSQL_V4_TABLES : SQLITE_V4_TABLES, indexes: V4_INDEXES },
@@ -195,7 +214,12 @@ function migrationsFor(provider) {
     { version: 6, columns: V6_COLUMNS },
     { version: 7, columns: V7_COLUMNS },
     { version: 8, columns: V8_COLUMNS },
-    { version: 9, columns: V9_COLUMNS }
+    { version: 9, columns: V9_COLUMNS },
+    {
+      version: 10,
+      tables: [mysql ? toMysqlTable(passkeysTable) : passkeysTable],
+      indexes: [['idx_passkeys_user', 'auth_passkeys', 'user_id']]
+    }
   ];
 }
 
@@ -300,7 +324,10 @@ function migrateSqlite(env) {
     database.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
     database.exec(SQLITE_MIGRATION_TABLE);
     const applied = new Set(
-      database.prepare('SELECT id FROM ledger_schema_migrations').all().map((row) => Number(row.id))
+      database
+        .prepare('SELECT id FROM ledger_schema_migrations')
+        .all()
+        .map((row) => Number(row.id))
     );
     for (const migration of migrationsFor('sqlite')) {
       if (applied.has(migration.version)) continue;
@@ -350,9 +377,7 @@ async function migrateMysql(env) {
     try {
       await connection.query(MYSQL_MIGRATION_TABLE);
       const [rows] = await connection.query('SELECT id FROM ledger_schema_migrations');
-      const applied = new Set(
-        (Array.isArray(rows) ? rows : []).map((row) => Number(row.id))
-      );
+      const applied = new Set((Array.isArray(rows) ? rows : []).map((row) => Number(row.id)));
       for (const migration of migrationsFor('mysql')) {
         if (applied.has(migration.version)) continue;
         await connection.beginTransaction();
@@ -399,9 +424,7 @@ export async function getRelationalDatabaseStatus(provider, env = process.env) {
   if (provider === 'sqlite') {
     const database = openSqlite(env);
     try {
-      const row = database
-        .prepare('SELECT MAX(id) AS version FROM ledger_schema_migrations')
-        .get();
+      const row = database.prepare('SELECT MAX(id) AS version FROM ledger_schema_migrations').get();
       return {
         provider,
         currentVersion: Number(row?.version || 0),
@@ -414,7 +437,9 @@ export async function getRelationalDatabaseStatus(provider, env = process.env) {
   }
 
   return withMysqlConnection(async (connection) => {
-    const [rows] = await connection.query('SELECT MAX(id) AS version FROM ledger_schema_migrations');
+    const [rows] = await connection.query(
+      'SELECT MAX(id) AS version FROM ledger_schema_migrations'
+    );
     const version = Number(rows?.[0]?.version || 0);
     return {
       provider,

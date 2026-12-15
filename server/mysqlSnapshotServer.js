@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { passkeyAction, passkeySite } from './passkeys.js';
 import { fundSuggestions, sinaIndustries } from './marketSuggestions.js';
 import { fetchNewsExcerpt } from './newsExcerpt.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -2533,6 +2534,7 @@ export async function handleRequest(req, res) {
 
     if (
       pathname === '/auth/status' ||
+      pathname.startsWith('/auth/passkeys/') ||
       pathname === '/auth/me' ||
       pathname === '/auth/register' ||
       pathname === '/auth/login' ||
@@ -2553,6 +2555,60 @@ export async function handleRequest(req, res) {
       }
       await migrateRelationalDatabase(setup.provider);
       const provider = setup.provider;
+
+      if (req.method === 'POST' && pathname.startsWith('/auth/passkeys/')) {
+        const action = pathname.slice('/auth/passkeys/'.length);
+        let site;
+        try {
+          site = passkeySite(req.headers.origin);
+        } catch {
+          jsonResponse(res, 403, { ok: false, message: 'PASSKEY_ORIGIN' });
+          return;
+        }
+        const login = action === 'login' || action === 'login-options';
+        const session = login ? undefined : await requireUserSession(req, res, provider);
+        if (!login && !session) return;
+        const limit = loginRateLimit(req, 'passkeys:' + (session?.user.id || 'login'));
+        if (limit.blocked) {
+          jsonResponse(res, 429, { ok: false, message: 'PASSKEY_LIMIT' });
+          return;
+        }
+        const input = await readJsonBody(req);
+        const cookieName = site.origin.startsWith('https:') ? '__Host-lf-passkey' : 'lf-passkey';
+        const headers = { 'Cache-Control': 'no-store' };
+        try {
+          const result = await passkeyAction({
+            action,
+            site,
+            provider,
+            session,
+            input,
+            ticket: readCookies(req)[cookieName],
+            clientInfo: requestClientInfo(req)
+          });
+          if (result.ticket) {
+            headers['Set-Cookie'] =
+              cookieName +
+              '=' +
+              result.ticket +
+              '; Path=/; Max-Age=120; HttpOnly; SameSite=Strict' +
+              (site.origin.startsWith('https:') ? '; Secure' : '');
+            jsonResponse(res, 200, { options: result.options }, headers);
+          } else if (result.session) {
+            headers['Set-Cookie'] = sessionCookie(
+              req,
+              result.session.token,
+              result.session.expiresAt
+            );
+            loginFailures.delete(limit.key);
+            jsonResponse(res, 200, { ok: true, user: result.user }, headers);
+          } else jsonResponse(res, 200, result, headers);
+        } catch {
+          recordLoginFailure(limit.key);
+          jsonResponse(res, 400, { ok: false, message: 'PASSKEY_FAILED' });
+        }
+        return;
+      }
 
       if (req.method === 'GET' && pathname === '/auth/status') {
         jsonResponse(res, 200, {

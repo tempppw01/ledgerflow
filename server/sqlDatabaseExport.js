@@ -86,6 +86,7 @@ function pruneSqliteDatabase(database, ledgerUserId) {
     }
     if (
       table === 'auth_sessions' ||
+      table === 'auth_passkeys' ||
       table === 'auth_password_reset_tokens' ||
       table === 'auth_audit_log'
     ) {
@@ -186,7 +187,9 @@ export async function createMysqlSqlExport(env = process.env, ledgerUserId) {
         whereParams = [ledgerUserId];
       } else if (
         ledgerUserId &&
-        ['auth_sessions', 'auth_password_reset_tokens', 'auth_audit_log'].includes(table)
+        ['auth_sessions', 'auth_passkeys', 'auth_password_reset_tokens', 'auth_audit_log'].includes(
+          table
+        )
       ) {
         where = ' WHERE user_id = ?';
         whereParams = [authUser?.id || ''];

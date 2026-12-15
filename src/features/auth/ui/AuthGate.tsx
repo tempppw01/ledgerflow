@@ -9,7 +9,13 @@ import {
   type ReactNode
 } from 'react';
 import { AuthIllustration } from './AuthIllustration';
+import { KeyRound } from 'lucide-react';
 import {
+  startAuthentication,
+  type PublicKeyCredentialRequestOptionsJSON
+} from '@simplewebauthn/browser';
+import {
+  passkeyRequest,
   getAuthStatus,
   loginAccount,
   logoutAccount,
@@ -135,6 +141,32 @@ export function AuthGate({ children }: { children: ReactNode }) {
     void loadStatus();
   }, [isDemo, loadStatus]);
 
+  const loginWithPasskey = async () => {
+    setSubmitting(true);
+    setError('');
+    setNotice('');
+    try {
+      const { options } = await passkeyRequest<{ options: PublicKeyCredentialRequestOptionsJSON }>(
+        'login-options'
+      );
+      const response = await startAuthentication({ optionsJSON: options });
+      const { user } = await passkeyRequest<{ user: AuthUser }>('login', { response });
+      setUser(user);
+      setPassword('');
+      setHasAccounts(true);
+      if (window.location.pathname.replace(/\/+$/, '') === '/login') window.location.replace('/');
+    } catch (error) {
+      setError(
+        error instanceof Error && error.message === 'PASSKEY_ORIGIN'
+          ? tf('auth.keyConfig', '请检查通行密钥域名配置。')
+          : error instanceof Error && error.name === 'NotAllowedError'
+            ? tf('auth.keyCancel', '已取消或操作超时。')
+            : tf('auth.keyLoginFailed', '未能使用通行密钥，请重试或使用密码登录。')
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
@@ -445,6 +477,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
             >
               {submitting ? tf('auth.submitting', '请稍候...') : submitLabel}
             </button>
+            {mode === 'login' &&
+              hasAccounts &&
+              window.isSecureContext &&
+              window.PublicKeyCredential &&
+              (location.hostname === 'localhost' || location.protocol === 'https:') && (
+                <button
+                  className="auth-passkey"
+                  type="button"
+                  disabled={submitting}
+                  onClick={loginWithPasskey}
+                >
+                  <KeyRound size={17} />
+                  {tf('auth.keyLogin', '使用通行密钥登录')}
+                </button>
+              )}
           </form>
 
           {mode === 'forgot' || mode === 'reset' ? (

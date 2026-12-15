@@ -57,6 +57,10 @@ async function request<T>(path: string, init?: RequestInit) {
   );
 }
 
+export function passkeyRequest<T>(action: string, input: unknown = {}) {
+  return request<T>('/auth/passkeys/' + action, { method: 'POST', body: JSON.stringify(input) });
+}
+
 export function getAuthStatus() {
   return request<AuthStatusResponse>('/auth/status');
 }

@@ -127,7 +127,7 @@ function registrationMode(env) {
   return ['open', 'closed', 'first-user'].includes(mode) ? mode : 'first-user';
 }
 
-async function withAuthDatabase(provider, handler, env = process.env) {
+export async function withAuthDatabase(provider, handler, env = process.env) {
   if (provider === 'sqlite') {
     const database = openSqliteDatabase(env);
     try {
@@ -210,7 +210,11 @@ function isValidIpv4(value) {
 
 function isValidIpv6(value) {
   // 至少要两段冒号(::1 / fe80::1 / 2001:db8::1),并且只能是十六进制与冒号。
-  return value.length <= MAX_CLIENT_IP_LENGTH && value.split(':').length >= 3 && /^[0-9a-f:]+$/i.test(value);
+  return (
+    value.length <= MAX_CLIENT_IP_LENGTH &&
+    value.split(':').length >= 3 &&
+    /^[0-9a-f:]+$/i.test(value)
+  );
 }
 
 /**
@@ -414,24 +418,29 @@ export async function loginUser(provider, input, env = process.env, clientInfo) 
         throw new Error('邮箱或密码不正确。');
       }
 
-      const timestamp = now();
-      await database.begin();
-      try {
-        await database.run('UPDATE auth_users SET last_login_at = ?, updated_at = ? WHERE id = ?', [
-          database.date(timestamp),
-          database.date(timestamp),
-          row.id
-        ]);
-        const session = await createSession(database, row.id, env, clientInfo);
-        await database.commit();
-        return { user: { ...publicUser(row), lastLoginAt: timestamp }, session };
-      } catch (error) {
-        await database.rollback();
-        throw error;
-      }
+      return finishLogin(database, row, env, clientInfo);
     },
     env
   );
+}
+
+export async function finishLogin(database, row, env, clientInfo, beforeLogin) {
+  const timestamp = now();
+  await database.begin();
+  try {
+    if (beforeLogin) await beforeLogin();
+    await database.run('UPDATE auth_users SET last_login_at = ?, updated_at = ? WHERE id = ?', [
+      database.date(timestamp),
+      database.date(timestamp),
+      row.id
+    ]);
+    const session = await createSession(database, row.id, env, clientInfo);
+    await database.commit();
+    return { user: { ...publicUser(row), lastLoginAt: timestamp }, session };
+  } catch (error) {
+    await database.rollback();
+    throw error;
+  }
 }
 
 export async function authenticateSession(provider, token, env = process.env, clientInfo) {
