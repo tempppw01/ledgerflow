@@ -408,7 +408,11 @@ describe('AuthGate 的演示模式', () => {
     // 注册还开着:登录卡上必须留一条去注册的路
     expect(screen.getByRole('button', { name: /去注册/ })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('密码'), 'local-test-only');
+    expect(await screen.findByText(/密码强度/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: '显示密码' }));
     await userEvent.click(screen.getByRole('button', { name: /去注册/ }));
+    expect(screen.getByLabelText('密码')).toHaveAttribute('type', 'password');
+    expect(screen.queryByText(/密码强度/)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '创建账号' })).toBeInTheDocument();
     expect(screen.getByLabelText('密码')).toHaveValue('');
     expect(screen.queryByText(/接管/)).not.toBeInTheDocument();

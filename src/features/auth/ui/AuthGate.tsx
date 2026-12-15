@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode
+} from 'react';
+import { AuthIllustration } from './AuthIllustration';
 import {
   getAuthStatus,
   loginAccount,
@@ -26,6 +36,7 @@ import { AuthContext } from './authContext';
 import { DEMO_USER, rememberLoginPreference, useDemoMode } from './demoMode';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
+const PasswordStrength = lazy(() => import('./PasswordStrength'));
 
 function readPasswordResetToken() {
   try {
@@ -290,195 +301,207 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   return (
     <main className="auth-gate">
-      <section className="auth-card" aria-labelledby="auth-title">
-        <header className="auth-card-head">
-          <img src={APP_LOGO_URL} alt="" className="auth-logo" />
-          <div>
-            <h1 id="auth-title">{title}</h1>
-            <p>{description}</p>
-          </div>
-        </header>
-
-        <form className="auth-form" onSubmit={submit}>
-          {mode === 'register' ? (
-            <label className="field">
-              <span>{tf('auth.displayName', '显示名称')}</span>
-              <input
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                autoComplete="name"
-                maxLength={80}
-                placeholder={tf('auth.displayNamePlaceholder', '例如：我的账本')}
-              />
-            </label>
-          ) : null}
-
-          {mode !== 'reset' ? (
-            <label className="field">
-              <span>{tf('auth.email', '邮箱')}</span>
-              <input
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoComplete="email"
-                inputMode="email"
-                required
-                placeholder="name@example.com"
-              />
-            </label>
-          ) : null}
-
-          {mode !== 'forgot' ? (
-            <div className="field">
-              <div className="auth-field-head">
-                <label htmlFor="auth-password">
-                  {mode === 'reset'
-                    ? tf('auth.newPassword', '新密码')
-                    : tf('auth.password', '密码')}
-                </label>
-                {mode === 'login' ? (
-                  <button
-                    type="button"
-                    className="auth-forgot-button"
-                    disabled={submitting}
-                    onClick={() => {
-                      setMode('forgot');
-                      setError('');
-                      setErrorField('');
-                      setNotice('');
-                      setPassword('');
-                    }}
-                  >
-                    {tf('auth.forgotButton', '忘记密码？')}
-                  </button>
-                ) : null}
-              </div>
-              <PasswordInput
-                id="auth-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete={
-                  mode === 'register' || mode === 'reset' ? 'new-password' : 'current-password'
-                }
-                minLength={10}
-                maxLength={200}
-                required
-                placeholder={
-                  mode === 'login'
-                    ? tf('auth.loginPasswordPlaceholder', '请输入密码')
-                    : tf('auth.passwordPlaceholder', '至少 10 个字符')
-                }
-                showLabel={tf('auth.showPassword', '显示密码')}
-                hideLabel={tf('auth.hidePassword', '隐藏密码')}
-              />
+      <div className="auth-layout">
+        <div className="auth-stage">
+          <AuthIllustration />
+        </div>
+        <section className="auth-card" aria-labelledby="auth-title">
+          <header className="auth-card-head">
+            <img src={APP_LOGO_URL} alt="" className="auth-logo" />
+            <div>
+              <h1 id="auth-title">{title}</h1>
+              <p>{description}</p>
             </div>
-          ) : null}
+          </header>
 
-          {mode === 'reset' ? (
-            <div className="field">
-              <label htmlFor="auth-password-confirmation">
-                {tf('auth.passwordConfirmation', '确认新密码')}
+          <form className="auth-form" onSubmit={submit}>
+            {mode === 'register' ? (
+              <label className="field">
+                <span>{tf('auth.displayName', '显示名称')}</span>
+                <input
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  autoComplete="name"
+                  maxLength={80}
+                  placeholder={tf('auth.displayNamePlaceholder', '例如：我的账本')}
+                />
               </label>
-              <PasswordInput
-                id="auth-password-confirmation"
-                {...(errorField === 'passwordConfirmation'
-                  ? { 'aria-invalid': true as const, 'aria-describedby': AUTH_ERROR_ID }
-                  : {})}
-                value={passwordConfirmation}
-                onChange={(event) => setPasswordConfirmation(event.target.value)}
-                autoComplete="new-password"
-                minLength={10}
-                maxLength={200}
-                required
-                placeholder={tf('auth.passwordConfirmationPlaceholder', '再次输入新密码')}
-                showLabel={tf('auth.showPasswordConfirmation', '显示确认密码')}
-                hideLabel={tf('auth.hidePasswordConfirmation', '隐藏确认密码')}
-              />
+            ) : null}
+
+            {mode !== 'reset' ? (
+              <label className="field">
+                <span>{tf('auth.email', '邮箱')}</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
+                  inputMode="email"
+                  required
+                  placeholder="name@example.com"
+                />
+              </label>
+            ) : null}
+
+            {mode !== 'forgot' ? (
+              <div className="field">
+                <div className="auth-field-head">
+                  <label htmlFor="auth-password">
+                    {mode === 'reset'
+                      ? tf('auth.newPassword', '新密码')
+                      : tf('auth.password', '密码')}
+                  </label>
+                  {mode === 'login' ? (
+                    <button
+                      type="button"
+                      className="auth-forgot-button"
+                      disabled={submitting}
+                      onClick={() => {
+                        setMode('forgot');
+                        setError('');
+                        setErrorField('');
+                        setNotice('');
+                        setPassword('');
+                      }}
+                    >
+                      {tf('auth.forgotButton', '忘记密码？')}
+                    </button>
+                  ) : null}
+                </div>
+                <PasswordInput
+                  id="auth-password"
+                  key={mode}
+                  aria-describedby="auth-strength"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete={
+                    mode === 'register' || mode === 'reset' ? 'new-password' : 'current-password'
+                  }
+                  minLength={10}
+                  maxLength={200}
+                  required
+                  placeholder={
+                    mode === 'login'
+                      ? tf('auth.loginPasswordPlaceholder', '请输入密码')
+                      : tf('auth.passwordPlaceholder', '至少 10 个字符')
+                  }
+                  showLabel={tf('auth.showPassword', '显示密码')}
+                  hideLabel={tf('auth.hidePassword', '隐藏密码')}
+                />
+                <div id="auth-strength" aria-live="polite" aria-atomic="true">
+                  <Suspense fallback={null}>
+                    {password && <PasswordStrength value={password} />}
+                  </Suspense>
+                </div>
+              </div>
+            ) : null}
+
+            {mode === 'reset' ? (
+              <div className="field">
+                <label htmlFor="auth-password-confirmation">
+                  {tf('auth.passwordConfirmation', '确认新密码')}
+                </label>
+                <PasswordInput
+                  id="auth-password-confirmation"
+                  {...(errorField === 'passwordConfirmation'
+                    ? { 'aria-invalid': true as const, 'aria-describedby': AUTH_ERROR_ID }
+                    : {})}
+                  value={passwordConfirmation}
+                  onChange={(event) => setPasswordConfirmation(event.target.value)}
+                  autoComplete="new-password"
+                  minLength={10}
+                  maxLength={200}
+                  required
+                  placeholder={tf('auth.passwordConfirmationPlaceholder', '再次输入新密码')}
+                  showLabel={tf('auth.showPasswordConfirmation', '显示确认密码')}
+                  hideLabel={tf('auth.hidePasswordConfirmation', '隐藏确认密码')}
+                />
+              </div>
+            ) : null}
+
+            {error ? (
+              <p id={AUTH_ERROR_ID} className="auth-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            {notice ? (
+              <p className="auth-notice" role="status">
+                {notice}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              className="primary auth-submit"
+              disabled={submitting}
+              aria-busy={submitting}
+            >
+              {submitting ? tf('auth.submitting', '请稍候...') : submitLabel}
+            </button>
+          </form>
+
+          {mode === 'forgot' || mode === 'reset' ? (
+            <button
+              type="button"
+              className="auth-mode-button"
+              disabled={submitting}
+              onClick={() => {
+                clearPasswordResetTokenFromUrl();
+                setMode('login');
+                setResetToken('');
+                setError('');
+                setErrorField('');
+                setNotice('');
+                setPassword('');
+                setPasswordConfirmation('');
+              }}
+            >
+              {tf('auth.backToLogin', '返回登录')}
+            </button>
+          ) : registrationOpen ? (
+            <button
+              type="button"
+              className="auth-mode-button"
+              disabled={submitting}
+              onClick={() => {
+                setMode((current) => (current === 'register' ? 'login' : 'register'));
+                setPassword('');
+                setError('');
+                setErrorField('');
+                setNotice('');
+              }}
+            >
+              {mode === 'register'
+                ? tf('auth.switchToLogin', '已有账号？去登录')
+                : hasAccounts
+                  ? tf('auth.switchToRegister', '没有账号？去注册')
+                  : tf('auth.createFirstAccount', '创建第一个账号')}
+            </button>
+          ) : (
+            <p className="auth-registration-note">
+              {tf('auth.registrationClosed', '当前实例未开放自助注册，请使用已有账号登录。')}
+            </p>
+          )}
+
+          {mode === 'login' || mode === 'register' ? (
+            <div className="auth-demo">
+              <button type="button" disabled={submitting} onClick={enterDemo}>
+                {tf('auth.enterDemo', '进入演示模式')}
+              </button>
+              <p className="auth-registration-note">
+                {tf('auth.enterDemoHint', '演示模式不写入数据库,数据只留在当前页面。')}
+              </p>
             </div>
           ) : null}
 
-          {error ? (
-            <p id={AUTH_ERROR_ID} className="auth-error" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          {notice ? (
-            <p className="auth-notice" role="status">
-              {notice}
-            </p>
-          ) : null}
-
-          <button
-            type="submit"
-            className="primary auth-submit"
-            disabled={submitting}
-            aria-busy={submitting}
-          >
-            {submitting ? tf('auth.submitting', '请稍候...') : submitLabel}
-          </button>
-        </form>
-
-        {mode === 'forgot' || mode === 'reset' ? (
-          <button
-            type="button"
-            className="auth-mode-button"
-            disabled={submitting}
-            onClick={() => {
-              clearPasswordResetTokenFromUrl();
-              setMode('login');
-              setResetToken('');
-              setError('');
-              setErrorField('');
-              setNotice('');
-              setPassword('');
-              setPasswordConfirmation('');
-            }}
-          >
-            {tf('auth.backToLogin', '返回登录')}
-          </button>
-        ) : registrationOpen ? (
-          <button
-            type="button"
-            className="auth-mode-button"
-            disabled={submitting}
-            onClick={() => {
-              setMode((current) => (current === 'register' ? 'login' : 'register'));
-              setPassword('');
-              setError('');
-              setErrorField('');
-              setNotice('');
-            }}
-          >
-            {mode === 'register'
-              ? tf('auth.switchToLogin', '已有账号？去登录')
-              : hasAccounts
-                ? tf('auth.switchToRegister', '没有账号？去注册')
-                : tf('auth.createFirstAccount', '创建第一个账号')}
-          </button>
-        ) : (
-          <p className="auth-registration-note">
-            {tf('auth.registrationClosed', '当前实例未开放自助注册，请使用已有账号登录。')}
-          </p>
-        )}
-
-        {mode === 'login' || mode === 'register' ? (
-          <div className="auth-demo">
-            <button type="button" disabled={submitting} onClick={enterDemo}>
-              {tf('auth.enterDemo', '进入演示模式')}
+          {error && (mode === 'login' || mode === 'register') ? (
+            <button type="button" className="auth-retry-button" onClick={() => void loadStatus()}>
+              {tf('auth.retry', '重新检查账号服务')}
             </button>
-            <p className="auth-registration-note">
-              {tf('auth.enterDemoHint', '演示模式不写入数据库,数据只留在当前页面。')}
-            </p>
-          </div>
-        ) : null}
-
-        {error && (mode === 'login' || mode === 'register') ? (
-          <button type="button" className="auth-retry-button" onClick={() => void loadStatus()}>
-            {tf('auth.retry', '重新检查账号服务')}
-          </button>
-        ) : null}
-      </section>
+          ) : null}
+        </section>
+      </div>
     </main>
   );
 }
