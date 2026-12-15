@@ -66,7 +66,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [resetToken, setResetToken] = useState(readPasswordResetToken);
   const [mode, setMode] = useState<AuthMode>(resetToken ? 'reset' : 'login');
   const [email, setEmail] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  const [local, domain = '', ...extra] = email.split('@');
+  const domains = [
+    'qq.com',
+    '163.com',
+    'gmail.com',
+    'outlook.com',
+    '126.com',
+    'icloud.com',
+    'hotmail.com',
+    'foxmail.com',
+    'sina.com',
+    'yeah.net'
+  ];
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [loading, setLoading] = useState(true);
@@ -166,7 +178,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
       const result =
         mode === 'register'
-          ? await registerAccount({ email, password, displayName })
+          ? await registerAccount({ email, password })
           : await loginAccount({ email, password });
       setUser(result.user);
       setHasAccounts(true);
@@ -208,7 +220,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
       setResetToken('');
       setPassword('');
       setPasswordConfirmation('');
-      setDisplayName('');
       setRegistrationOpen(false);
     }
     await loadStatus();
@@ -315,24 +326,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </header>
 
           <form className="auth-form" onSubmit={submit}>
-            {mode === 'register' ? (
-              <label className="field">
-                <span>{tf('auth.displayName', '显示名称')}</span>
-                <input
-                  value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
-                  autoComplete="name"
-                  maxLength={80}
-                  placeholder={tf('auth.displayNamePlaceholder', '例如：我的账本')}
-                />
-              </label>
-            ) : null}
-
             {mode !== 'reset' ? (
               <label className="field">
                 <span>{tf('auth.email', '邮箱')}</span>
                 <input
                   type="email"
+                  list="email-domains"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   autoComplete="email"
@@ -340,6 +339,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
                   required
                   placeholder="name@example.com"
                 />
+                <datalist id="email-domains">
+                  {local &&
+                    !extra.length &&
+                    domains
+                      .filter((d) => d.startsWith(domain.toLowerCase()))
+                      .map((d) => <option key={d} value={local + '@' + d} />)}
+                </datalist>
               </label>
             ) : null}
 

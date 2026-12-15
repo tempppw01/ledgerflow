@@ -414,6 +414,9 @@ describe('AuthGate 的演示模式', () => {
     expect(screen.getByLabelText('密码')).toHaveAttribute('type', 'password');
     expect(screen.queryByText(/密码强度/)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '创建账号' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('显示名称')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('邮箱'), 'sample@g');
+    expect(document.querySelector('#email-domains option')).toHaveValue('sample@gmail.com');
     expect(screen.getByLabelText('密码')).toHaveValue('');
     expect(screen.queryByText(/接管/)).not.toBeInTheDocument();
   });

@@ -62,14 +62,12 @@
   width: 30px;
   height: 30px;
   border-radius: 6px;
-  color: var(--color-text-secondary);
-}
-.sidebar-link.active + .sidebar-quick-add {
-  color: var(--color-primary-text);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 .sidebar-quick-add:is(:hover, :focus-visible) {
-  background: var(--color-primary-bg);
-  color: var(--color-primary-text);
+  outline: 2px solid var(--color-primary-border);
+  outline-offset: 2px;
 }
 .sidebar-link .sidebar-link-icon {
   color: var(--color-text-tertiary);

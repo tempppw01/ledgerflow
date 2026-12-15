@@ -61,7 +61,7 @@ export function getAuthStatus() {
   return request<AuthStatusResponse>('/auth/status');
 }
 
-export function registerAccount(input: { email: string; password: string; displayName: string }) {
+export function registerAccount(input: { email: string; password: string; displayName?: string }) {
   return request<{ ok: boolean; user: AuthUser; claimedLegacyData: boolean }>('/auth/register', {
     method: 'POST',
     body: JSON.stringify(input)

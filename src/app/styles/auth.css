@@ -20,7 +20,17 @@
 .auth-stage {
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--color-surface), #9584e5 13%);
+  background: #ddf3fc;
+}
+[data-theme='dark'] .auth-stage {
+  background: #24253f;
+}
+.auth-night,
+[data-theme='dark'] .auth-day {
+  display: none;
+}
+[data-theme='dark'] .auth-night {
+  display: block;
 }
 .auth-art {
   width: 90%;

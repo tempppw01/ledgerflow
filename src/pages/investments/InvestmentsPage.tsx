@@ -22,6 +22,8 @@ import type {
 import { sendAiChatStream } from '../../features/assistant/api/openaiCompatibleClient';
 import { useTranslation } from 'react-i18next';
 import { ChartNoAxesCombined, Layers, Star, Newspaper, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { MarketFlag } from './MarketFlag';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
 import { describeRequestFailure } from '../../shared/lib/requestErrorText';
 
@@ -1579,7 +1581,9 @@ function GlobalMarketClock({ onChinaFirst }: { onChinaFirst: (first: boolean) =>
             className={`investments-global-market-status ${market.isOpen ? 'is-open' : 'is-closed'}`}
             style={{ '--market-color': market.color } as CSSProperties}
           >
-            <span aria-hidden="true">{market.flag}</span>
+            <span aria-hidden="true">
+              <MarketFlag flag={market.flag} />
+            </span>
             <div>
               <strong>{tf(market.nameKey || '', market.name)}</strong>
               <small>{market.localTime}</small>
@@ -1617,7 +1621,7 @@ function GlobalMarketClock({ onChinaFirst }: { onChinaFirst: (first: boolean) =>
               style={{ '--market-color': market.color } as CSSProperties}
             >
               <span className="investments-global-timeline-label">
-                {market.flag} {tf(market.nameKey || '', market.name)}
+                <MarketFlag flag={market.flag} /> {tf(market.nameKey || '', market.name)}
               </span>
               <div className="investments-global-timeline-track">
                 {buildViewerExtendedSegments(market, now, viewerTimeZone, includeNight).map(
@@ -1657,7 +1661,8 @@ function GlobalMarketClock({ onChinaFirst }: { onChinaFirst: (first: boolean) =>
               key={market.id}
               style={{ '--market-color': market.color } as CSSProperties}
             >
-              {market.flag} {tf(market.nameKey || '', market.name)} {market.localTime}
+              <MarketFlag flag={market.flag} /> {tf(market.nameKey || '', market.name)}{' '}
+              {market.localTime}
             </span>
           ))}
         </div>
@@ -2010,13 +2015,13 @@ const MARKET_HISTORY_TARGETS: MarketHistoryTarget[] = [
     id: `cn:${item.secId}`,
     provider: 'eastmoney' as const,
     identifier: item.secId,
-    label: `🇨🇳 A 股 · ${item.name}`
+    label: `A 股 · ${item.name}`
   })),
   ...GLOBAL_MARKET_INDEXES.map((item) => ({
     id: `global:${item.id}`,
     provider: 'yahoo' as const,
     identifier: item.id,
-    label: `${item.flag} ${item.market} · ${item.name}`
+    label: `${item.market} · ${item.name}`
   }))
 ];
 
@@ -2068,7 +2073,7 @@ function MarketHistoryAndSimulator({ secId, indexName }: { secId: string; indexN
     id: `cn:${secId}`,
     provider: 'eastmoney' as const,
     identifier: secId,
-    label: `🇨🇳 A 股 · ${indexName}`
+    label: `A 股 · ${indexName}`
   };
 
   useEffect(() => {
@@ -2838,7 +2843,7 @@ function MarketOverviewPanel({
                 >
                   <div className="investments-global-quote-name">
                     <span>
-                      <i aria-hidden="true">🇨🇳</i>
+                      <MarketFlag flag="🇨🇳" />
                       {tf('investments.market.aShares', 'A 股')}
                     </span>
                     <strong>
@@ -2882,7 +2887,7 @@ function MarketOverviewPanel({
               >
                 <div className="investments-global-quote-name">
                   <span>
-                    <i aria-hidden="true">{index.flag}</i>
+                    <MarketFlag flag={index.flag} />
                     {index.market}
                   </span>
                   <strong>
@@ -2951,7 +2956,7 @@ function MarketOverviewPanel({
           <div className="investments-global-trend-head">
             <div>
               <strong>
-                {selectedGlobalIndex.flag} {selectedGlobalIndex.market} ·{' '}
+                <MarketFlag flag={selectedGlobalIndex.flag} /> {selectedGlobalIndex.market} ·{' '}
                 <span className="investments-index-name-full">{selectedGlobalIndex.name}</span>
                 <span className="investments-index-name-short">
                   {compactMarketIndexName(selectedGlobalIndex.name)}
@@ -3769,10 +3774,16 @@ function MarketBoardsPanel({
           activeKeywords.some((keyword) => board.name.includes(keyword))
         )
       : boardUniverse;
-  const visibleBoards = filteredBoards.slice(0, 8);
+  const [ascending, setAscending] = useState(false);
+  const [page, setPage] = useState(0);
+  const lastPage = Math.max(0, Math.ceil(filteredBoards.length / 8) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const ranked = ascending ? [...filteredBoards].reverse() : filteredBoards;
+  const visibleBoards = ranked.slice(currentPage * 8, currentPage * 8 + 8);
+  const up = filteredBoards.filter((b) => (b.changePercent ?? 0) > 0).length;
+  const down = filteredBoards.filter((b) => (b.changePercent ?? 0) < 0).length;
   const breadth = getMarketBreadth(boardUniverse);
   const activeMeta = industryMeta;
-  const hasYahooFallback = industryMeta.fallback === true;
 
   return (
     <section
@@ -4056,10 +4067,13 @@ function MarketBoardsPanel({
             {formatDateTimeLabel(activeMeta.updatedAt)}
           </p>
         </>
-      ) : industryBoards.length === 0 && status !== 'loading' ? (
+      ) : industryBoards.length === 0 ? (
         <div className="investments-market-news-empty">
-          <strong>{tf('investments.boards.emptyTitle', '暂无行业数据')}</strong>
-          <span>{tf('investments.boards.emptyDesc', '稍后刷新，或切换回热门题材。')}</span>
+          <strong>
+            {status === 'loading'
+              ? tf('investments.refreshing', '刷新中')
+              : tf('investments.boards.emptyTitle', '暂无行业数据')}
+          </strong>
         </div>
       ) : (
         <>
@@ -4075,6 +4089,7 @@ function MarketBoardsPanel({
                 className={hotIndustry === filter.id ? 'is-active' : ''}
                 onClick={() => {
                   setExpandedBoardCode('');
+                  setPage(0);
                   setHotIndustry(filter.id);
                 }}
               >
@@ -4082,27 +4097,64 @@ function MarketBoardsPanel({
               </button>
             ))}
           </div>
-          <div className="investments-market-board-overview">
-            <div>
-              <strong>
-                {visibleBoards.length || '--'}
-                {tf('investments.boards.summary', ' 个行业 · 涨 {up} / 跌 {down}')
-                  .replace('{up}', String(breadth.up))
-                  .replace('{down}', String(breadth.down))}
-              </strong>
-              <span>
-                {hasYahooFallback
-                  ? tf(
-                      'investments.boards.fallbackNotice',
-                      '东方财富行情暂不可用，当前使用 Yahoo 行业 ETF 参考。'
-                    )
-                  : tf('investments.boards.sortHint', '按涨跌幅排序；每条线展示当日行业走势。')}
-              </span>
-            </div>
+          <div className="sector-toolbar">
+            {!filteredBoards.length && <span>{tf('investments.empty.generic', '暂无数据')}</span>}
+            <strong>
+              {filteredBoards.length}
+              {tf('investments.boards.summary', ' 个行业 · 涨 {up} / 跌 {down}')
+                .replace('{up}', String(up))
+                .replace('{down}', String(down))}
+            </strong>
+            <small>
+              {formatMarketDataSource(activeMeta.source, tf)} ·{' '}
+              {activeMeta.freshness === 'stale' ? tf('investments.boards.cached', '缓存') : null}{' '}
+              {formatMarketTimestamp(activeMeta.updatedAt)}
+            </small>
+            <button
+              type="button"
+              onClick={() => {
+                setAscending(!ascending);
+                setPage(0);
+              }}
+            >
+              {ascending
+                ? tf('investments.boards.losers', '跌幅优先')
+                : tf('investments.boards.gainers', '涨幅优先')}
+            </button>
+            {lastPage > 0 && (
+              <>
+                <button
+                  type="button"
+                  disabled={!currentPage}
+                  onClick={() => setPage(currentPage - 1)}
+                  aria-label={tf('investments.boards.previous', '上一页')}
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                {currentPage + 1}/{lastPage + 1}
+                <button
+                  type="button"
+                  disabled={currentPage === lastPage}
+                  onClick={() => setPage(currentPage + 1)}
+                  aria-label={tf('investments.boards.next', '下一页')}
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </>
+            )}
           </div>
           <div className="investments-market-board-grid">
             {visibleBoards.map((board, index) => {
               const boardConstituents = constituents[board.code] || [];
+              if (board.code.startsWith('sina:'))
+                return (
+                  <article key={board.code} className="sector-sina">
+                    <strong>{board.name}</strong>
+                    <b className={getMarketTone(board.changePercent)}>
+                      {formatMarketPercent(board.changePercent)}
+                    </b>
+                  </article>
+                );
               return (
                 <article
                   className={`investments-market-board-card ${expandedBoardCode === board.code ? 'is-expanded' : ''}`}
@@ -4119,7 +4171,7 @@ function MarketBoardsPanel({
                     }}
                   >
                     <div>
-                      <span>{String(index + 1).padStart(2, '0')}</span>
+                      <span>{String(currentPage * 8 + index + 1).padStart(2, '0')}</span>
                       <strong title={board.name}>{board.name}</strong>
                     </div>
                     <b className={getMarketTone(board.changePercent)}>
@@ -4170,15 +4222,6 @@ function MarketBoardsPanel({
               );
             })}
           </div>
-          <p className="investments-market-source-note">
-            {tf('investments.boards.dataSourcePrefix', '数据源：')}
-            {formatMarketDataSource(activeMeta.source, tf)} ·{' '}
-            {activeMeta.freshness === 'stale'
-              ? tf('investments.boards.snapshotStale', '最近有效快照')
-              : tf('investments.boards.snapshotLive', '实时快照')}{' '}
-            · {tf('investments.boards.updatedAtPrefix', '更新于')}{' '}
-            {formatDateTimeLabel(activeMeta.updatedAt)}
-          </p>
         </>
       )}
     </section>
@@ -5043,7 +5086,7 @@ export function InvestmentsPage() {
         const [themesResult, industriesResult, conceptsResult, globalSectorsResult] =
           await Promise.allSettled([
             fetchEastmoneyMarketThemeBoardsSnapshot(trackedMarketThemes),
-            fetchEastmoneyMarketBoardsSnapshot('industry'),
+            fetchEastmoneyMarketBoardsSnapshot('industry', 600),
             fetchEastmoneyMarketBoardsSnapshot('concept', 200),
             fetchGlobalMarketSectorBoards()
           ]);
@@ -5051,9 +5094,11 @@ export function InvestmentsPage() {
         if (themesResult.status === 'fulfilled') {
           setMarketThemeBoards(themesResult.value.boards);
         }
-        if (industriesResult.status === 'fulfilled') {
+        if (industriesResult.status === 'fulfilled' && !industriesResult.value.meta.fallback) {
           setMarketIndustryBoards(industriesResult.value.boards);
           setMarketIndustryMeta(industriesResult.value.meta);
+        } else {
+          setMarketIndustryMeta((prev) => ({ ...prev, freshness: 'stale' }));
         }
         if (conceptsResult.status === 'fulfilled') {
           setMarketConceptBoards(conceptsResult.value.boards);
@@ -5181,16 +5226,18 @@ export function InvestmentsPage() {
       const [themesResult, industriesResult, conceptsResult, globalSectorsResult] =
         await Promise.allSettled([
           fetchEastmoneyMarketThemeBoardsSnapshot(trackedMarketThemes),
-          fetchEastmoneyMarketBoardsSnapshot('industry'),
+          fetchEastmoneyMarketBoardsSnapshot('industry', 600),
           fetchEastmoneyMarketBoardsSnapshot('concept', 200),
           fetchGlobalMarketSectorBoards()
         ]);
       if (themesResult.status === 'fulfilled') {
         setMarketThemeBoards(themesResult.value.boards);
       }
-      if (industriesResult.status === 'fulfilled') {
+      if (industriesResult.status === 'fulfilled' && !industriesResult.value.meta.fallback) {
         setMarketIndustryBoards(industriesResult.value.boards);
         setMarketIndustryMeta(industriesResult.value.meta);
+      } else {
+        setMarketIndustryMeta((prev) => ({ ...prev, freshness: 'stale' }));
       }
       if (conceptsResult.status === 'fulfilled') {
         setMarketConceptBoards(conceptsResult.value.boards);
@@ -5449,38 +5496,76 @@ export function InvestmentsPage() {
     setStockLookupStatus('idle');
   }
 
-  async function handleStockLookupSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const searchStock = useCallback(
+    async (query: string) => {
+      const requestId = stockLookupRequestRef.current + 1;
+      stockLookupRequestRef.current = requestId;
+      setStockLookupStatus('loading');
+      setStockLookupError('');
+      setStockLookupResults([]);
 
-    const query = stockLookupQuery.trim();
-    if (!query || stockLookupStatus === 'loading') return;
-
-    const requestId = stockLookupRequestRef.current + 1;
-    stockLookupRequestRef.current = requestId;
-    setStockLookupStatus('loading');
-    setStockLookupError('');
-    setStockLookupResults([]);
-
-    try {
-      const results = await fetchEastmoneyStockSearch(query);
-      if (stockLookupRequestRef.current !== requestId) return;
-      setStockLookupResults(results);
-      setStockLookupStatus(results.length > 0 ? 'idle' : 'empty');
-      if (results.length === 0) {
-        setStockLookupError(
-          tf('investments.watchlist.stockNoResults', '没有搜到匹配个股，换个名称或代码试试。')
-        );
+      try {
+        const results = await fetchEastmoneyStockSearch(query);
+        if (stockLookupRequestRef.current !== requestId) return;
+        setStockLookupResults(results);
+        setStockLookupStatus(results.length > 0 ? 'idle' : 'empty');
+        if (results.length === 0) {
+          setStockLookupError(
+            tf('investments.watchlist.stockNoResults', '没有搜到匹配个股，换个名称或代码试试。')
+          );
+        }
+      } catch (error) {
+        if (stockLookupRequestRef.current !== requestId) return;
+        const message = describeMarketFailure(error, tf, {
+          network: ['investments.stockSearch.network', '连不上行情服务(请检查网络)，稍后重试。'],
+          httpStatus: ['investments.stockSearch.httpStatus', '行情服务暂时不可用，请稍后重试。']
+        });
+        setStockLookupError(message);
+        setStockLookupStatus('error');
       }
-    } catch (error) {
-      if (stockLookupRequestRef.current !== requestId) return;
-      const message = describeMarketFailure(error, tf, {
-        network: ['investments.stockSearch.network', '连不上行情服务(请检查网络)，稍后重试。'],
-        httpStatus: ['investments.stockSearch.httpStatus', '行情服务暂时不可用，请稍后重试。']
-      });
-      setStockLookupError(message);
-      setStockLookupStatus('error');
-    }
+    },
+    [tf]
+  );
+  const stockTimer = useRef<number>();
+  useEffect(() => {
+    if (investmentWorkspace !== 'watchlist' || !stockLookupQuery.trim()) return;
+    stockTimer.current = window.setTimeout(() => void searchStock(stockLookupQuery.trim()), 350);
+    return () => window.clearTimeout(stockTimer.current);
+  }, [investmentWorkspace, stockLookupQuery, searchStock]);
+  function handleStockLookupSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    window.clearTimeout(stockTimer.current);
+    if (stockLookupQuery.trim() && stockLookupStatus !== 'loading')
+      void searchStock(stockLookupQuery.trim());
   }
+  const [fundMatches, setFundMatches] = useState<{ name: string; code: string }[]>([]);
+  useEffect(() => {
+    const query = fundLookupCode.trim();
+    if (!query || investmentWorkspace !== 'watchlist' || /^[0-9]{6}$/.test(query)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch('/api/market/fund-search?query=' + encodeURIComponent(query), {
+          signal: controller.signal
+        });
+        if (!response.ok) throw Error();
+        const { results } = await response.json();
+        if (controller.signal.aborted) return;
+        setFundMatches(results);
+        if (!results.length)
+          setFundLookupError(tf('investments.watchlist.noFund', '没有匹配的基金'));
+      } catch {
+        if (!controller.signal.aborted)
+          setFundLookupError(
+            tf('investments.watchlist.fundOffline', '联想暂不可用，可输入六位基金代码')
+          );
+      }
+    }, 350);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [fundLookupCode, investmentWorkspace, tf]);
 
   /** 取个股最新价;失败就返回 undefined(不阻塞添加)。 */
   async function fetchStockPriceForWatch(secId: string | undefined): Promise<number | undefined> {
@@ -5552,7 +5637,7 @@ export function InvestmentsPage() {
     event.preventDefault();
     if (fundLookupStatus === 'loading') return;
 
-    const code = fundLookupCode.replace(/\D/g, '').slice(0, 6);
+    const code = fundLookupCode.trim();
     if (!/^\d{6}$/.test(code)) {
       setFundLookupStatus('error');
       setFundLookupError('请输入 6 位基金代码。');
@@ -5819,21 +5904,21 @@ export function InvestmentsPage() {
               <div className="investments-lookups">
                 <form className="investments-fund-lookup" onSubmit={handleFundLookupSubmit}>
                   <label htmlFor="investment-fund-code">
-                    {tf('investments.watchlist.addFundLabel', '添加基金代码')}
+                    {tf('investments.watchlist.addFundLabel', '添加基金自选')}
                   </label>
                   <div className="investments-fund-lookup-row">
                     <input
                       id="investment-fund-code"
-                      inputMode="numeric"
-                      pattern="\d{6}"
-                      maxLength={6}
+                      autoComplete="off"
+                      maxLength={32}
                       value={fundLookupCode}
                       placeholder={tf(
                         'investments.watchlist.addFundPlaceholder',
                         tf('investments.watchlist.addFundPlaceholder', '例如 161725')
                       )}
                       onChange={(event) => {
-                        setFundLookupCode(event.target.value.replace(/\D/g, '').slice(0, 6));
+                        setFundMatches([]);
+                        setFundLookupCode(event.target.value);
                         if (fundLookupError) setFundLookupError('');
                         if (fundLookupStatus === 'error') setFundLookupStatus('idle');
                       }}
@@ -5842,7 +5927,9 @@ export function InvestmentsPage() {
                     <button
                       type="submit"
                       className="button-with-icon primary"
-                      disabled={fundLookupStatus === 'loading' || fundLookupCode.length < 6}
+                      disabled={
+                        fundLookupStatus === 'loading' || !/^[0-9]{6}$/.test(fundLookupCode.trim())
+                      }
                     >
                       <img src={INFO_ICON_URL} alt="" aria-hidden="true" />
                       {fundLookupStatus === 'loading'
@@ -5850,6 +5937,25 @@ export function InvestmentsPage() {
                         : tf('investments.watchlist.fundLookup', '获取资料')}
                     </button>
                   </div>
+                  {fundMatches.length > 0 && (
+                    <div className="investments-stock-lookup-results">
+                      {fundMatches.map((item) => (
+                        <button
+                          key={item.code}
+                          type="button"
+                          className="investments-stock-lookup-result"
+                          onClick={() => {
+                            setFundLookupCode(item.code);
+                            setFundMatches([]);
+                            setFundLookupError('');
+                          }}
+                        >
+                          <strong>{item.name}</strong>
+                          <span>{item.code}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {fundLookupError ? (
                     <p className="investments-fund-lookup-error" role="alert">
                       {fundLookupError}

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { fundSuggestions, sinaIndustries } from './marketSuggestions.js';
 import { fetchNewsExcerpt } from './newsExcerpt.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import dns from 'node:dns/promises';
@@ -919,9 +920,14 @@ async function fetchEastmoneyMarketPayload(upstreamUrl) {
   }
 }
 
-async function getResilientEastmoneyMarketSnapshot({ cacheKey, upstreamUrl, targetId }) {
+async function getResilientEastmoneyMarketSnapshot({
+  cacheKey,
+  upstreamUrl,
+  targetId,
+  load = fetchEastmoneyMarketPayload
+}) {
   try {
-    const payload = await fetchEastmoneyMarketPayload(upstreamUrl);
+    const payload = await load(upstreamUrl);
     const fetchedAt = new Date().toISOString();
     const snapshot = { payload, fetchedAt };
     eastmoneyMarketSnapshotCache.set(cacheKey, snapshot);
@@ -2146,6 +2152,11 @@ export async function handleRequest(req, res) {
       return;
     }
 
+    if (req.method === 'GET' && pathname === '/market/fund-search') {
+      const query = normalizeEastmoneyStockSearchQuery(url.searchParams.get('query'));
+      jsonResponse(res, 200, { ok: true, results: await fundSuggestions(query) });
+      return;
+    }
     if (req.method === 'GET' && pathname === '/market/eastmoney/stock-search') {
       const query = normalizeEastmoneyStockSearchQuery(url.searchParams.get('query'));
       const pageSize = Math.min(
@@ -2299,7 +2310,7 @@ export async function handleRequest(req, res) {
     if (req.method === 'GET' && pathname === '/market/eastmoney/boards') {
       const type = url.searchParams.get('type') === 'concept' ? 'concept' : 'industry';
       const pageSize = Math.min(
-        200,
+        type === 'industry' ? 600 : 200,
         Math.max(1, Number(url.searchParams.get('pageSize') || 8) || 8)
       );
       const sectorType = type === 'concept' ? '3' : '2';
@@ -2313,7 +2324,32 @@ export async function handleRequest(req, res) {
         const snapshot = await getResilientEastmoneyMarketSnapshot({
           cacheKey: 'boards:' + type + ':' + pageSize,
           upstreamUrl,
-          targetId: `boards:${type}`
+          targetId: `boards:${type}`,
+          load:
+            type === 'industry' && pageSize > 100
+              ? async (url) => {
+                  // Page by code so price changes cannot move rows between requests.
+                  const pageUrl = url
+                    .replace('fid=f3', 'fid=f12')
+                    .replace('pz=' + pageSize, 'pz=100');
+                  const first = await fetchEastmoneyMarketPayload(pageUrl);
+                  const total = Number(first.data.total);
+                  const count = Math.ceil(Math.min(total, pageSize) / 100);
+                  if (!Number.isFinite(count) || count < 1)
+                    throw new Error('Missing industry count');
+                  const rest = await Promise.all(
+                    Array.from({ length: count - 1 }, (_, i) =>
+                      fetchEastmoneyMarketPayload(pageUrl.replace('pn=1', 'pn=' + (i + 2)))
+                    )
+                  );
+                  const rows = [first, ...rest].flatMap((p) => p.data.diff);
+                  const diff = [...new Map(rows.map((row) => [row.f12, row])).values()];
+                  if (diff.length < Math.min(total, pageSize))
+                    throw new Error('Incomplete industry snapshot');
+                  diff.sort((a, b) => Number(b.f3) - Number(a.f3));
+                  return { data: { total, diff: diff.slice(0, pageSize) } };
+                }
+              : undefined
         });
         const diff = snapshot.payload?.data?.diff;
         if (!Array.isArray(diff) || diff.length === 0) {
@@ -2330,6 +2366,11 @@ export async function handleRequest(req, res) {
         });
       } catch (error) {
         if (type !== 'industry') throw error;
+        const domestic = await sinaIndustries(pageSize).catch(() => null);
+        if (domestic) {
+          jsonResponse(res, 200, { ok: true, ...domestic });
+          return;
+        }
         const fallback = await getYahooSectorBoards();
         jsonResponse(res, 200, {
           ok: true,

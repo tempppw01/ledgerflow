@@ -569,7 +569,7 @@ describe('InvestmentsPage', () => {
     );
 
     await openInvestmentWorkspace('基金自选');
-    await userEvent.type(screen.getByLabelText('添加基金代码'), '161725');
+    await userEvent.type(screen.getByLabelText('添加基金自选'), '161725');
     await userEvent.click(screen.getByRole('button', { name: /获取资料/ }));
 
     await waitFor(() => {
