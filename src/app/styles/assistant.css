@@ -285,46 +285,28 @@
   overflow: hidden;
 }
 
-.chat-investment-mode-content > .chat-investment-panel.chat-kawaii-panel {
-  padding-inline: 0;
-  padding-bottom: 0;
-  border-bottom: 0;
+.chat-investment-mode-content > .chat-investment-panel:not(.is-compact) {
+  padding: 0;
+  gap: 0;
+  background: var(--color-bg);
 }
-
-.chat-investment-mode-content > .chat-investment-panel.is-empty {
-  justify-content: stretch;
+.chat-investment-mode-content .chat-investment-welcome {
+  flex-shrink: 0;
 }
-
-.chat-investment-welcome {
-  flex: 0 0 auto;
-  width: 100%;
-  min-height: clamp(250px, 34vh, 360px);
-  grid-template-columns: minmax(0, 1fr) minmax(210px, 0.56fr);
+.chat-investment-mode-content .chat-investment-welcome .chat-mode-welcome-features b {
+  font-size: 18px;
 }
-
-.chat-investment-welcome .chat-investment-illustration {
-  width: min(100%, 280px);
-  max-height: 230px;
-}
-
-.chat-investment-panel.is-empty > .chat-investment-starter {
-  align-self: center;
-  width: min(100%, 900px);
-  margin: clamp(16px, 2.6vh, 28px) auto 0;
-}
-
 .chat-investment-starter-prompts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px;
 }
 
 .chat-investment-starter-prompts button {
   min-height: 44px;
   padding: 8px 13px;
   border: 1px solid color-mix(in srgb, var(--color-primary) 18%, var(--color-border-light));
-  border-radius: 999px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--color-bg-elevated) 92%, var(--color-primary-bg));
   color: var(--color-text-secondary);
   font: inherit;
@@ -377,11 +359,10 @@
     color: var(--color-primary-text);
   }
 }
-
 .chat-investment-mode-content .investments-ai-composer {
   flex: 0 0 auto;
-  width: min(100%, 780px);
-  margin: 0 auto 18px;
+  width: min(calc(100% - 32px), 780px);
+  margin: 10px auto 18px;
 }
 
 .chat-investment-mode-content .investments-ai-messages-area {
@@ -391,21 +372,8 @@
 }
 
 @media (max-width: 720px) {
-  .chat-investment-welcome {
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .chat-investment-welcome .chat-investment-illustration {
     display: none;
-  }
-
-  .chat-investment-mode-content > .chat-investment-panel.is-empty {
-    overflow-y: auto;
-  }
-
-  .chat-investment-panel.is-empty > .chat-investment-starter {
-    margin-block: 28px;
   }
 }
 
@@ -1752,8 +1720,7 @@
   width: 58px;
   height: 58px;
   flex: 0 0 auto;
-  background: url('/cdn/Illustrations/calculator.svg')
-    center / contain no-repeat;
+  background: url('/cdn/Illustrations/calculator.svg') center / contain no-repeat;
 }
 
 .chat-assistant-intro-illustration {
@@ -4397,9 +4364,14 @@
   overflow: hidden;
 }
 
-.is-compact .chat-composer-hint { align-self: center; padding: 0; }
+.is-compact .chat-composer-hint {
+  align-self: center;
+  padding: 0;
+}
 @media (max-width: 720px) {
-  .chat-composer-hint { font-size: 16px; }
+  .chat-composer-hint {
+    font-size: 16px;
+  }
 }
 
 .chat-input-textarea::placeholder {

@@ -1,4 +1,20 @@
 import { ReactNode, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import {
+  ReceiptText,
+  Share2,
+  Undo2,
+  Pencil,
+  Trash2,
+  Ellipsis,
+  X,
+  ChevronUp,
+  ChevronDown,
+  Wallet,
+  Shapes,
+  CalendarDays,
+  FileInput,
+  CircleCheck
+} from 'lucide-react';
 import { useDialogFocus } from '../../../shared/lib/useDialogFocus';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -22,7 +38,6 @@ import { PrintPreviewDialog } from '../ui/PrintPreviewDialog';
 import {
   ALIPAY_LOGO_URL,
   LANDMARK_ICON_URL,
-  PEN_TOOL_ICON_URL,
   WECHAT_LOGO_URL
 } from '../../../shared/config/brandAssets';
 import {
@@ -746,7 +761,11 @@ export function TransactionDetailDrawer({
   );
 
   return (
-    <div className="drawer-overlay" role="presentation" onClick={onClose}>
+    <div
+      className="drawer-overlay transaction-detail-overlay"
+      role="presentation"
+      onClick={onClose}
+    >
       <aside
         ref={drawerRef}
         className="drawer-panel transaction-detail-drawer"
@@ -757,12 +776,12 @@ export function TransactionDetailDrawer({
         onClick={(event) => event.stopPropagation()}
       >
         {/*
-          * WCAG 2.5.7(拖拽移动,AA):这个手柄原来只能拖。方向键解决的是 2.1.1,
-          * 而 2.5.7 要的是**单指、非拖拽**的入口 —— 所以两侧各放一个按钮,点一下就能改。
-          *
-          * 按钮是分隔条的**兄弟节点**而不是子节点:把可聚焦按钮嵌进一个
-          * role="separator" 的元素里,焦点顺序和语义都说不清楚。
-          */}
+         * WCAG 2.5.7(拖拽移动,AA):这个手柄原来只能拖。方向键解决的是 2.1.1,
+         * 而 2.5.7 要的是**单指、非拖拽**的入口 —— 所以两侧各放一个按钮,点一下就能改。
+         *
+         * 按钮是分隔条的**兄弟节点**而不是子节点:把可聚焦按钮嵌进一个
+         * role="separator" 的元素里,焦点顺序和语义都说不清楚。
+         */}
         <div className="drawer-resize-bar">
           <button
             type="button"
@@ -771,7 +790,7 @@ export function TransactionDetailDrawer({
             disabled={drawerValueNow <= drawerBounds.min}
             onClick={() => stepDrawerHeight(-DRAWER_KEYBOARD_STEP)}
           >
-            −
+            <ChevronDown size={16} aria-hidden />
           </button>
           <div
             className="drawer-resize-handle"
@@ -799,12 +818,15 @@ export function TransactionDetailDrawer({
             disabled={drawerValueNow >= drawerBounds.max}
             onClick={() => stepDrawerHeight(DRAWER_KEYBOARD_STEP)}
           >
-            ＋
+            <ChevronUp size={16} aria-hidden />
           </button>
         </div>
         <header className="drawer-header">
           <div>
-            <h3>{tf('txDrawer.title', '交易详情')}</h3>
+            <h3>
+              <ReceiptText size={19} aria-hidden />
+              {tf('txDrawer.title', '交易详情')}
+            </h3>
           </div>
           <button
             type="button"
@@ -812,7 +834,7 @@ export function TransactionDetailDrawer({
             onClick={onClose}
             aria-label={tf('txDrawer.closeAria', '关闭详情')}
           >
-            ✕
+            <X size={19} aria-hidden />
           </button>
         </header>
 
@@ -824,7 +846,7 @@ export function TransactionDetailDrawer({
             <div>
               <p className="transaction-detail-kicker">
                 {renderTypeLabel(transaction, tf)}
-                <span>{categoryName}</span>
+                {transaction.note || categoryName}
               </p>
               <strong
                 className={
@@ -837,31 +859,42 @@ export function TransactionDetailDrawer({
               </strong>
             </div>
             <p>
-              {formatDrawerDateTime(transaction.date, language)} · {renderAccountLabel(accountName)}
+              <CalendarDays size={14} aria-hidden />
+              {formatDrawerDateTime(transaction.date, language)}
             </p>
           </section>
-
-          {transaction.note ? <p className="transaction-detail-note">{transaction.note}</p> : null}
 
           <section
             className="transaction-detail-facts"
             aria-label={tf('txDrawer.factsAria', '基础信息')}
           >
             <div>
-              <span>{tf('txDrawer.field.category', '分类')}</span>
+              <span>
+                <Shapes size={16} aria-hidden />
+                {tf('txDrawer.field.category', '分类')}
+              </span>
               <strong>{categoryName}</strong>
             </div>
             <div>
-              <span>{tf('txDrawer.field.account', '账户')}</span>
+              <span>
+                <Wallet size={16} aria-hidden />
+                {tf('txDrawer.field.account', '账户')}
+              </span>
               <strong>{renderAccountLabel(accountName)}</strong>
             </div>
             <div>
-              <span>{tf('txDrawer.field.source', '来源')}</span>
+              <span>
+                <FileInput size={16} aria-hidden />
+                {tf('txDrawer.field.source', '来源')}
+              </span>
               <strong>{sourceLabel(source, tf)}</strong>
             </div>
             {transaction.status ? (
               <div>
-                <span>{tf('txDrawer.field.status', '状态')}</span>
+                <span>
+                  <CircleCheck size={16} aria-hidden />
+                  {tf('txDrawer.field.status', '状态')}
+                </span>
                 <strong>{statusLabel(transaction.status, tf)}</strong>
               </div>
             ) : null}
@@ -948,6 +981,7 @@ export function TransactionDetailDrawer({
 
         <footer className="drawer-footer">
           <button type="button" onClick={onShareBill}>
+            <Share2 size={17} aria-hidden />
             {tf('txDrawer.share', '分享')}
           </button>
           {onRefund &&
@@ -961,7 +995,8 @@ export function TransactionDetailDrawer({
               onClick={onRefund}
               title={tf('txDrawer.refund.hint', '为这笔支出发起退款，并自动回补账户余额')}
             >
-              {tf('txDrawer.refund.action', '↩️ 发起退款')}
+              <Undo2 size={17} aria-hidden />{' '}
+              {tf('txDrawer.refund.action', '发起退款').replace('↩️ ', '')}
             </button>
           ) : null}
           <button
@@ -969,14 +1004,13 @@ export function TransactionDetailDrawer({
             className="button-with-icon primary"
             onClick={() => navigate(`/transactions/${transaction.id}`)}
           >
-            <img src={PEN_TOOL_ICON_URL} alt="" aria-hidden="true" />
+            <Pencil size={16} aria-hidden />
             {tf('txDrawer.edit', '编辑')}
           </button>
-          <button type="button" className="danger" onClick={onDelete}>
-            {tf('txDrawer.delete', '删除')}
-          </button>
           <details className="transaction-detail-actions-more">
-            <summary>{tf('txDrawer.more', '更多')}</summary>
+            <summary aria-label={tf('txDrawer.more', '更多')} title={tf('txDrawer.more', '更多')}>
+              <Ellipsis aria-hidden size={20} />
+            </summary>
             <div>
               <button type="button" onClick={onCopyNote}>
                 {tf('txDrawer.copyNote', '复制备注')}
@@ -1003,6 +1037,10 @@ export function TransactionDetailDrawer({
               </button>
               <button type="button" onClick={onQuickAdd}>
                 {tf('txDrawer.quickAdd', '新增账目')}
+              </button>
+              <button type="button" className="danger" onClick={onDelete}>
+                <Trash2 size={15} aria-hidden />
+                {tf('txDrawer.delete', '删除')}
               </button>
             </div>
           </details>

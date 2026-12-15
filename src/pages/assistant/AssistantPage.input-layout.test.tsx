@@ -51,6 +51,7 @@ const aiSettingsMocks = vi.hoisted(() => ({
     showEmbeddingSummary: false,
     showEmbeddingDebug: false,
     embeddingModel: '',
+    embedding: { enabled: false, baseUrl: '', apiKey: '', model: '' },
     enableEmbeddingModel: false
   }
 }));

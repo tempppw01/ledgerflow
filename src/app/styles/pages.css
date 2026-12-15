@@ -2017,115 +2017,112 @@
 }
 
 /* Compact transaction voucher: hierarchy comes from type and spacing, not nested cards. */
-.transaction-detail-drawer {
-  width: min(760px, calc(100vw - 32px));
-  height: min(520px, calc(100dvh - 88px));
+.transaction-detail-overlay {
+  background: rgb(9 14 24 / 46%);
+  backdrop-filter: blur(4px);
+}
+.transaction-detail-overlay .transaction-detail-drawer {
+  width: min(540px, 100%);
+  height: min(568px, calc(100dvh - 24px));
   min-height: 0;
-  border-color: var(--color-divider);
-  border-radius: 14px 14px 0 0;
-  box-shadow: 0 -16px 40px rgba(15, 23, 42, 0.14);
+  background: var(--color-bg-elevated);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 64px rgb(0 0 0 / 18%);
+  position: relative;
 }
-
-.transaction-detail-drawer .drawer-resize-handle {
-  padding: 7px 0 3px;
+.transaction-detail-drawer .drawer-resize-bar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 2px;
+  padding: 0;
 }
-
-.transaction-detail-drawer .drawer-resize-handle span {
-  width: 40px;
-  height: 4px;
-}
-
-.transaction-detail-drawer .drawer-header {
-  min-height: 52px;
-  padding: 8px 18px 10px;
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.transaction-detail-drawer .drawer-header h3 {
-  font-size: var(--font-md);
-  font-weight: 650;
-  letter-spacing: 0.01em;
-}
-
-.transaction-detail-drawer .drawer-body {
-  display: block;
-  padding: 18px;
-}
-
-.transaction-detail-summary {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--color-divider);
-}
-
-.transaction-detail-kicker,
-.transaction-detail-summary > p {
-  margin: 0;
+.transaction-detail-drawer .drawer-resize-step-btn {
+  background: transparent;
+  border: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-sm);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
 }
-
-.transaction-detail-kicker {
+.transaction-detail-drawer .drawer-resize-handle {
+  min-width: 42px;
+  padding: 12px 0;
+}
+.transaction-detail-drawer .drawer-header {
+  display: flex;
+  min-height: 54px;
+  padding: 8px 18px;
+  border: 0;
+}
+.transaction-detail-drawer .drawer-header h3,
+.transaction-detail-kicker,
+.transaction-detail-summary > p,
+.transaction-detail-facts > div > span,
+.transaction-detail-drawer .drawer-footer button {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
 }
-
-.transaction-detail-summary > div > strong {
+.transaction-detail-drawer .drawer-header h3 {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.transaction-detail-drawer .drawer-header svg:first-child:not(button svg) {
+  color: var(--color-primary);
+}
+.transaction-detail-drawer .drawer-body {
   display: block;
-  font-size: clamp(25px, 4vw, 33px);
-  font-weight: 680;
-  letter-spacing: -0.035em;
-  line-height: 1;
+  padding: 0 24px 16px;
+  min-height: 0;
 }
-
-.transaction-detail-summary > p {
-  max-width: 46%;
-  text-align: right;
-  line-height: 1.5;
-}
-
-.transaction-detail-note {
-  margin: 16px 0;
-  color: var(--color-text);
-  font-size: var(--font-md);
-  line-height: 1.6;
-  white-space: pre-wrap;
+.transaction-detail-summary {
+  text-align: center;
+  padding: 16px 0 24px;
+  border-bottom: 1px dashed var(--color-border);
   overflow-wrap: anywhere;
 }
-
-.transaction-detail-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--color-divider);
-  border-left: 1px solid var(--color-divider);
+.transaction-detail-kicker,
+.transaction-detail-summary > p {
+  justify-content: center;
+  margin: 0;
 }
-
+.transaction-detail-kicker {
+  font-size: 16px;
+  font-weight: 600;
+}
+.transaction-detail-summary strong {
+  display: block;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 10px 0;
+  font-variant-numeric: tabular-nums;
+}
+.transaction-detail-summary > p,
+.transaction-detail-facts > div > span,
+.transaction-detail-more-content span {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.transaction-detail-facts {
+  padding: 10px 0;
+}
 .transaction-detail-facts > div {
   display: grid;
-  gap: 4px;
-  min-width: 0;
-  padding: 11px 12px;
-  border-right: 1px solid var(--color-divider);
-  border-bottom: 1px solid var(--color-divider);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  min-height: 44px;
 }
-
-.transaction-detail-facts span,
-.transaction-detail-more-content span {
-  color: var(--color-text-tertiary);
-  font-size: var(--font-xs);
-}
-
 .transaction-detail-facts strong,
 .transaction-detail-more-content strong {
-  min-width: 0;
-  font-size: var(--font-sm);
-  font-weight: 560;
+  text-align: right;
   overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 550;
 }
 
 .transaction-detail-alert {
@@ -2185,41 +2182,54 @@
 }
 
 .transaction-detail-drawer .drawer-footer {
+  display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
-  padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px));
+  flex-wrap: nowrap;
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
 }
-
 .transaction-detail-drawer .drawer-footer > button,
-.transaction-detail-drawer .drawer-footer > a > button {
-  min-height: 32px;
-  padding: 5px 10px;
-  font-size: var(--font-sm);
+.transaction-detail-actions-more > summary {
+  min-height: 42px;
+  padding: 8px 12px;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 14px;
 }
-
+.transaction-detail-drawer .drawer-footer > .primary {
+  flex: 1;
+}
 .transaction-detail-actions-more {
   position: relative;
-  margin-right: auto;
 }
-
 .transaction-detail-actions-more > summary {
-  padding: 7px 0;
+  display: grid;
+  place-items: center;
+  list-style: none;
 }
-
+.transaction-detail-actions-more > summary::after,
+.transaction-detail-actions-more > summary::-webkit-details-marker {
+  display: none;
+}
 .transaction-detail-actions-more > div {
   position: absolute;
-  bottom: calc(100% + 10px);
-  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
   z-index: 2;
   display: grid;
-  width: 142px;
+  width: 180px;
+  max-height: calc(100dvh - 115px);
+  overflow: auto;
   padding: 6px;
   border: 1px solid var(--color-border);
+  border-radius: 8px;
   background: var(--color-bg-elevated);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+  box-shadow: var(--shadow-lg);
 }
-
+.transaction-detail-actions-more button.danger {
+  color: var(--color-danger);
+  border-top: 1px solid var(--color-divider);
+}
 .transaction-detail-actions-more button {
   justify-content: flex-start;
   width: 100%;
@@ -2429,40 +2439,28 @@
   }
 }
 
-@media (max-width: 640px) {
-  .transaction-detail-drawer {
-    width: 100vw;
-    height: min(620px, calc(100dvh - 16px));
-    border-radius: 12px 12px 0 0;
+@media (max-width: 480px) {
+  .transaction-detail-drawer .drawer-body {
+    padding-inline: 16px;
   }
-
-  .transaction-detail-drawer .drawer-body,
-  .transaction-detail-drawer .drawer-header,
   .transaction-detail-drawer .drawer-footer {
-    padding-left: 14px;
-    padding-right: 14px;
+    padding-inline: 12px;
+    gap: 4px;
   }
-
-  .transaction-detail-summary {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .transaction-detail-summary > p {
-    max-width: none;
-    text-align: left;
-  }
-
-  .transaction-detail-drawer .drawer-footer {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
   .transaction-detail-drawer .drawer-footer > button,
-  .transaction-detail-drawer .drawer-footer > a,
-  .transaction-detail-actions-more {
-    flex: 0 0 auto;
+  .transaction-detail-actions-more > summary {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .transaction-detail-drawer .drawer-header h3 svg,
+  .transaction-detail-drawer .drawer-footer > button svg {
+    display: none;
+  }
+  .transaction-detail-drawer .drawer-resize-bar {
+    left: 55%;
+  }
+  .transaction-detail-summary strong {
+    font-size: 30px;
   }
 }
 

@@ -48,7 +48,11 @@ import type {
   RestoreTransactionResult,
   TransactionBatchOperation
 } from '../../../shared/store/useFinanceStore';
-import { AI_MODEL_PRESETS, mergeAiModelOptions } from '../../../shared/config/aiModels';
+import {
+  chatPresets,
+  resolveEmbeddingChannel,
+  mergeAiModelOptions
+} from '../../../shared/config/aiModels';
 import {
   clearSemanticRecallIndexCache,
   createEmptyBlockingSemanticRecallResult,
@@ -256,7 +260,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
   const [textInput, setTextInput] = useState('');
   const [imageDataUrls, setImageDataUrls] = useState<string[]>([]);
   const [pdfDataUrls, setPdfDataUrls] = useState<string[]>([]);
-  const [models, setModels] = useState<string[]>(() => [...AI_MODEL_PRESETS]);
+  const [models, setModels] = useState<string[]>(() => [...chatPresets(input.baseUrl)]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [entries, setEntries] = useState<DraftBillEntry[]>([]);
@@ -317,23 +321,11 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     entriesRef.current = entries;
   }, [entries]);
 
-  const embeddingOverrideActive =
-    Boolean(embeddingChannel.enabled) &&
-    Boolean(
-      embeddingChannel.baseUrl.trim() ||
-      embeddingChannel.apiKey.trim() ||
-      embeddingChannel.model.trim()
-    );
-
-  const effectiveEmbeddingBaseUrl = embeddingOverrideActive
-    ? embeddingChannel.baseUrl.trim() || input.baseUrl
-    : input.baseUrl;
-  const effectiveEmbeddingApiKey = embeddingOverrideActive
-    ? embeddingChannel.apiKey.trim() || input.apiKey
-    : input.apiKey;
-  const effectiveEmbeddingModel = embeddingOverrideActive
-    ? embeddingChannel.model.trim() || embeddingModel.trim()
-    : embeddingModel.trim();
+  const {
+    baseUrl: effectiveEmbeddingBaseUrl,
+    apiKey: effectiveEmbeddingApiKey,
+    model: effectiveEmbeddingModel
+  } = resolveEmbeddingChannel(input, embeddingModel, embeddingChannel);
 
   const refreshSemanticRecallCacheMeta = useCallback(() => {
     if (!effectiveEmbeddingBaseUrl.trim() || !effectiveEmbeddingModel.trim()) {
@@ -495,8 +487,9 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
 
   // 首次加载：尝试从本地缓存恢复模型列表（失败不阻塞主流程）。
   useEffect(() => {
+    setModels([...chatPresets(input.baseUrl)]);
     try {
-      const raw = window.localStorage.getItem(MODEL_CACHE_KEY);
+      const raw = window.localStorage.getItem(MODEL_CACHE_KEY + ':' + input.baseUrl);
       if (!raw) return;
       const parsed = JSON.parse(raw) as unknown;
       if (!Array.isArray(parsed)) return;
@@ -504,12 +497,12 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
         (item): item is string => typeof item === 'string' && item.trim().length > 0
       );
       if (list.length > 0) {
-        setModels((current) => mergeAiModelOptions('', AI_MODEL_PRESETS, [...list, ...current]));
+        setModels(mergeAiModelOptions('', chatPresets(input.baseUrl), list));
       }
     } catch {
       // ignore cache parse errors
     }
-  }, []);
+  }, [input.baseUrl]);
 
   const handleSetFile = async (file?: File) => {
     if (!file) return;
@@ -607,17 +600,20 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     setError('');
     try {
       const nextModels = await fetchAiModels(input.baseUrl, input.apiKey);
-      const mergedModels = mergeAiModelOptions(input.model, AI_MODEL_PRESETS, nextModels);
+      const mergedModels = mergeAiModelOptions(input.model, chatPresets(input.baseUrl), nextModels);
       setModels(mergedModels);
       try {
-        window.localStorage.setItem(MODEL_CACHE_KEY, JSON.stringify(mergedModels));
+        window.localStorage.setItem(
+          MODEL_CACHE_KEY + ':' + input.baseUrl,
+          JSON.stringify(nextModels)
+        );
       } catch {
         // ignore storage write errors
       }
       setToast({ visible: true, variant: 'success', message: '模型列表刷新成功' });
     } catch (err) {
       setError(err instanceof Error ? mapAssistantErrorMessage(err.message) : '模型拉取失败');
-      setModels((current) => mergeAiModelOptions(input.model, AI_MODEL_PRESETS, current));
+      setModels((current) => mergeAiModelOptions(input.model, chatPresets(input.baseUrl), current));
     } finally {
       setLoadingModels(false);
     }

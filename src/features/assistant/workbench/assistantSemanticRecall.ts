@@ -70,7 +70,10 @@ export function createEmptyBlockingSemanticRecallResult(model = ''): BlockingSem
   };
 }
 
-export function readSemanticRecallCacheMeta(baseUrl: string, model: string): SemanticRecallCacheMeta {
+export function readSemanticRecallCacheMeta(
+  baseUrl: string,
+  model: string
+): SemanticRecallCacheMeta {
   if (!baseUrl.trim() || !model.trim()) return createSemanticRecallMeta(model.trim());
   return getSemanticRecallCacheMeta(baseUrl, model.trim());
 }
@@ -120,7 +123,11 @@ export async function runBlockingSemanticRecall(params: {
     return {
       debug: {
         ...debugBase,
-        reason: !enableEmbeddingModel ? 'disabled' : !embeddingModel.trim() ? 'model-empty' : 'empty-question'
+        reason: !enableEmbeddingModel
+          ? 'disabled'
+          : !embeddingModel.trim()
+            ? 'model-empty'
+            : 'empty-question'
       },
       semanticContext: '',
       globalMemoryContext: ''
@@ -135,6 +142,7 @@ export async function runBlockingSemanticRecall(params: {
         baseUrl,
         apiKey,
         model: embeddingModel,
+        rerankModel: enableRerankModel ? rerankModel : undefined,
         question: cleanPrompt,
         transactions,
         categories,
@@ -150,7 +158,10 @@ export async function runBlockingSemanticRecall(params: {
         question: cleanPrompt,
         memories: globalMemories,
         signal
-      }).catch(() => null)
+      }).catch(() => {
+        signal?.throwIfAborted();
+        return null;
+      })
     ]);
 
     const semanticContext = recall?.context || '';

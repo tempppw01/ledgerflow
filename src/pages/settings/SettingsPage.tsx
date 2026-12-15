@@ -4,7 +4,7 @@ import { ensureLanguageResources } from '../../i18n';
 import { useNavigate } from 'react-router-dom';
 import { GlobalMemoryPage } from '../global-memory/GlobalMemoryPage';
 import { AssistantSkillsPanel } from './AssistantSkillsPanel';
-import { fetchEmbeddings } from '../../features/assistant/api/openaiEmbeddingClient';
+import { fetchEmbeddings, fetchRerank } from '../../features/assistant/api/openaiEmbeddingClient';
 import { fetchAiModels, sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import { useAuth } from '../../features/auth/ui/authContext';
 import { useDemoMode } from '../../features/auth/ui/demoMode';
@@ -23,7 +23,11 @@ import {
 } from '../../shared/api/relationalDataClient';
 import { CIRCLE_USER_ICON_URL, MONITOR_ICON_URL } from '../../shared/config/brandAssets';
 import {
-  AI_MODEL_PRESETS,
+  chatPresets,
+  resolveEmbeddingChannel,
+  JINA_URL,
+  JINA_EMBED,
+  JINA_RERANK,
   getAiModelDisplayLabel,
   mergeAiModelOptions
 } from '../../shared/config/aiModels';
@@ -68,6 +72,11 @@ const AI_PROVIDER_PRESETS: Array<{
 ];
 
 const EMBEDDING_MODEL_PRESETS = [
+  JINA_EMBED,
+  'jina-embeddings-v5-text-nano',
+  'jina-embeddings-v5-omni-small',
+  'jina-embeddings-v5-omni-nano',
+  'jina-embeddings-v4',
   'jina-embeddings-v3',
   'text-embedding-3-small',
   'text-embedding-3-large',
@@ -77,6 +86,10 @@ const EMBEDDING_MODEL_PRESETS = [
 ];
 
 const RERANK_MODEL_PRESETS = [
+  JINA_RERANK,
+  'jina-reranker-v3',
+  'jina-reranker-m0',
+  'jina-reranker-v2-base-multilingual',
   'bge-reranker-v2-m3',
   'bge-reranker-large',
   'gte-rerank-v2',
@@ -96,6 +109,7 @@ const EMBEDDING_MODEL_KEYWORDS = [
 function isLikelyEmbeddingModelName(modelId: string): boolean {
   const value = modelId.trim().toLowerCase();
   if (!value) return false;
+  if (value.includes('rerank')) return false;
   return EMBEDDING_MODEL_KEYWORDS.some((keyword) => value.includes(keyword));
 }
 
@@ -426,12 +440,11 @@ export function SettingsPage({
     : embeddingChannel.enabled
       ? t('settings.embeddingChannel.statusEnabled')
       : t('settings.embeddingChannel.statusDisabled');
-  const embeddingEffectiveBaseUrl = embeddingOverrideActive
-    ? embeddingChannel.baseUrl.trim() || baseUrl
-    : baseUrl;
-  const embeddingEffectiveModel = embeddingOverrideActive
-    ? embeddingChannel.model.trim() || embeddingModel.trim()
-    : embeddingModel.trim();
+  const {
+    baseUrl: embeddingEffectiveBaseUrl,
+    model: embeddingEffectiveModel,
+    apiKey: embeddingEffectiveKey
+  } = resolveEmbeddingChannel({ baseUrl, apiKey }, embeddingModel, embeddingChannel);
   const [embeddingPanelExpanded, setEmbeddingPanelExpanded] = useState(embeddingPanelHasContent);
   const embeddingPanelToggleText = embeddingPanelExpanded
     ? t('settings.embeddingChannel.collapse')
@@ -629,19 +642,9 @@ export function SettingsPage({
   };
 
   const handleTestEmbeddingChannel = useCallback(async () => {
-    const overrideActive =
-      Boolean(embeddingChannel.enabled) &&
-      Boolean(
-        embeddingChannel.baseUrl.trim() ||
-        embeddingChannel.apiKey.trim() ||
-        embeddingChannel.model.trim()
-      );
-
-    const effectiveBaseUrl = overrideActive ? embeddingChannel.baseUrl.trim() || baseUrl : baseUrl;
-    const effectiveApiKey = overrideActive ? embeddingChannel.apiKey.trim() || apiKey : apiKey;
-    const effectiveModel = overrideActive
-      ? embeddingChannel.model.trim() || embeddingModel.trim()
-      : embeddingModel.trim();
+    const effectiveBaseUrl = embeddingEffectiveBaseUrl;
+    const effectiveApiKey = embeddingEffectiveKey;
+    const effectiveModel = embeddingEffectiveModel;
 
     if (!effectiveBaseUrl.trim()) {
       setEmbeddingTestStatus({
@@ -696,6 +699,16 @@ export function SettingsPage({
         model: effectiveModel,
         inputs: ['ledgerflow embedding test']
       });
+      const testRank = enableRerankModel && rerankModel.startsWith('jina-reranker-');
+      if (testRank)
+        await fetchRerank({
+          baseUrl: effectiveBaseUrl,
+          apiKey: effectiveApiKey,
+          model: rerankModel,
+          query: 'coffee',
+          documents: ['coffee', 'train'],
+          topN: 1
+        });
       const latencyMs = Math.round(performance.now() - startedAt);
       const dim = Array.isArray(vectors?.[0]) ? vectors[0].length : 0;
       if (dim <= 0) {
@@ -714,7 +727,12 @@ export function SettingsPage({
         ok: true,
         message: {
           key: 'settings.embeddingChannel.test.success',
-          params: { dim, latency: latencyMs, baseUrl: effectiveBaseUrl, model: effectiveModel }
+          params: {
+            dim,
+            latency: latencyMs,
+            baseUrl: effectiveBaseUrl,
+            model: testRank ? effectiveModel + ' + ' + rerankModel : effectiveModel
+          }
         }
       });
     } catch (error) {
@@ -727,7 +745,14 @@ export function SettingsPage({
           : { key: 'settings.embeddingChannel.test.unknownError' }
       });
     }
-  }, [apiKey, baseUrl, embeddingChannel, embeddingModel, embeddingModelCandidates]);
+  }, [
+    embeddingEffectiveKey,
+    embeddingEffectiveBaseUrl,
+    embeddingEffectiveModel,
+    embeddingModelCandidates,
+    enableRerankModel,
+    rerankModel
+  ]);
   const handleFetchModels = useCallback(async () => {
     if (!baseUrl.trim()) {
       setModelFetchStatus({
@@ -1299,6 +1324,7 @@ export function SettingsPage({
                       const next = e.target.value;
                       if (!next || next === '__custom__') return;
                       setBaseUrl(next);
+                      if (chatPresets(baseUrl).includes(model)) setModel(chatPresets(next)[0]);
                       showSaveToast();
                     }}
                   >
@@ -1505,6 +1531,45 @@ export function SettingsPage({
               </div>
 
               <div className="settings-subpanel-summary">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmbeddingChannel({
+                      enabled: true,
+                      baseUrl: JINA_URL,
+                      model: JINA_EMBED,
+                      apiKey: embeddingChannel.baseUrl === JINA_URL ? embeddingChannel.apiKey : ''
+                    });
+                    setRerankModel(JINA_RERANK);
+                    setEnableEmbeddingModel(true);
+                    setEnableRerankModel(true);
+                    setEmbeddingPanelExpanded(true);
+                    showSaveToast();
+                  }}
+                >
+                  {t('settings.embeddingChannel.useJina')}
+                </button>
+                <a href="https://jina.ai/zh-CN/models" target="_blank" rel="noreferrer">
+                  Jina AI ↗
+                </a>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={enableEmbeddingModel}
+                    onChange={(e) => setEnableEmbeddingModel(e.target.checked)}
+                  />
+                  {t('settings.embeddingToggle.label')}
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={enableRerankModel}
+                    onChange={(e) => setEnableRerankModel(e.target.checked)}
+                  />
+                  {t('settings.rerankToggle.label')}
+                </label>
+              </div>
+              <div className="settings-subpanel-summary">
                 <span>
                   {t('settings.embeddingChannel.summaryEffectiveModel')}:
                   <strong>
@@ -1568,11 +1633,22 @@ export function SettingsPage({
                         value={embeddingChannel.baseUrl}
                         placeholder="https://api.example.com/v1"
                         onChange={(e) => {
-                          setEmbeddingChannel({ baseUrl: e.target.value });
+                          setEmbeddingChannel({ baseUrl: e.target.value, apiKey: '' });
                           showSaveToast();
                         }}
                       />
                     </div>
+                    <ModelSelector
+                      label={t('settings.model.rerankLabel')}
+                      hint={t('settings.model.rerankHint')}
+                      value={rerankModel}
+                      presets={
+                        embeddingEffectiveBaseUrl === JINA_URL
+                          ? RERANK_MODEL_PRESETS.filter((m) => m.startsWith('jina-'))
+                          : RERANK_MODEL_PRESETS
+                      }
+                      onChange={(value) => handleSelectModel(setRerankModel, value)}
+                    />
 
                     <div className="field settings-embedding-api-field">
                       <label>{t('settings.embeddingChannel.apiKeyLabel')}</label>
@@ -1645,7 +1721,7 @@ export function SettingsPage({
                 label={t('settings.model.defaultLabel')}
                 hint={t('settings.model.defaultHint')}
                 value={model}
-                presets={AI_MODEL_PRESETS}
+                presets={chatPresets(baseUrl)}
                 onChange={(value) => handleSelectModel(setModel, value)}
               />
               <ModelSelector

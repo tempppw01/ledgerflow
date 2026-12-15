@@ -96,6 +96,7 @@ const aiSettingsMocks = vi.hoisted(() => {
     showEmbeddingSummary: false,
     showEmbeddingDebug: false,
     embeddingModel: '',
+    embedding: { enabled: false, baseUrl: '', apiKey: '', model: '' },
     enableEmbeddingModel: false,
     webSearch: {
       provider: 'tavily',
@@ -569,9 +570,11 @@ describe('AssistantPage', () => {
     expect(
       container.querySelector('.chat-investment-mode-content .chat-mode-welcome')
     ).not.toBeNull();
-    expect(
-      container.querySelector('.chat-investment-mode-content .chat-investment-starter')
-    ).not.toBeNull();
+    const column = container.querySelector('.chat-investment-mode-content .chat-messages-inner');
+    expect(column?.querySelectorAll('.chat-investment-starter-prompts button')).toHaveLength(4);
+    expect(column?.querySelectorAll('.chat-mode-welcome-features b')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: '拉伸显示' }));
+    expect(column).toHaveClass('is-wide');
     expect(
       container.querySelector('.chat-investment-mode-content .investments-ai-composer')
     ).not.toBeNull();

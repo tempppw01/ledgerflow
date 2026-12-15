@@ -34,6 +34,8 @@ export async function extractGlobalMemoriesFromConversation(params: {
   apiKey: string;
   model: string;
   embeddingModel: string;
+  embeddingBaseUrl: string;
+  embeddingApiKey: string;
   history: AssistantChatHistoryItemLite[];
   source: GlobalMemorySourceKind;
   signal?: AbortSignal;
@@ -62,7 +64,10 @@ export async function extractGlobalMemoriesFromConversation(params: {
     ]
   });
 
-  const normalized = reply.content.trim().replace(/^```json\s*/i, '').replace(/```$/i, '');
+  const normalized = reply.content
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/```$/i, '');
   const parsed = JSON.parse(normalized) as ExtractedMemoryRow[];
   if (!Array.isArray(parsed)) return [];
 
@@ -101,12 +106,16 @@ export async function extractGlobalMemoriesFromConversation(params: {
   if (!candidates.length) return [];
 
   const vectors = await fetchEmbeddings({
-    baseUrl,
-    apiKey,
+    baseUrl: params.embeddingBaseUrl,
+    apiKey: params.embeddingApiKey,
     model: embeddingModel.trim(),
-    inputs: candidates.map((item) => item.embeddingText || `${item.title}\n${item.content}\n${item.type}`),
+    inputs: candidates.map(
+      (item) => item.embeddingText || `${item.title}\n${item.content}\n${item.type}`
+    ),
     signal
   });
 
-  return candidates.filter((_, index) => Array.isArray(vectors[index]) && vectors[index].length > 0);
+  return candidates.filter(
+    (_, index) => Array.isArray(vectors[index]) && vectors[index].length > 0
+  );
 }

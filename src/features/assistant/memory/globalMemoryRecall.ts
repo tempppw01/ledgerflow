@@ -1,4 +1,4 @@
-import { fetchEmbeddings } from '../api/openaiEmbeddingClient';
+import { fetchEmbeddings, fetchRerank } from '../api/openaiEmbeddingClient';
 import { sendAiChat } from '../api/openaiCompatibleClient';
 import type { GlobalMemoryItem } from '../../../shared/store/globalMemory';
 
@@ -160,6 +160,18 @@ async function rerankMemoryHits(params: {
   const { baseUrl, apiKey, model, question, candidates, signal } = params;
   if (!candidates.length) return [];
 
+  if (model.startsWith('jina-reranker-')) {
+    const results = await fetchRerank({
+      baseUrl,
+      apiKey,
+      model,
+      query: question,
+      documents: candidates.map((item) => [item.title, item.content, item.type].join(' ')),
+      topN: 4,
+      signal
+    });
+    return results.map((row) => ({ ...candidates[row.index], rerankScore: row.relevance_score }));
+  }
   const candidateLines = candidates
     .map(
       (item, index) =>
@@ -182,7 +194,10 @@ async function rerankMemoryHits(params: {
     ]
   });
 
-  const normalized = reply.content.trim().replace(/^```json\s*/i, '').replace(/```$/i, '');
+  const normalized = reply.content
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/```$/i, '');
   const parsed = JSON.parse(normalized) as Array<{ id?: unknown; score?: unknown }>;
   if (!Array.isArray(parsed)) return candidates.slice(0, 4);
 
@@ -241,6 +256,7 @@ export async function buildGlobalMemoryRecallContext(params: {
     apiKey,
     model: embeddingModel,
     inputs: [cleanQuestion],
+    query: true,
     signal
   });
   const queryVector = normalizeVector(queryVectorRaw || []);
@@ -265,7 +281,7 @@ export async function buildGlobalMemoryRecallContext(params: {
     .filter(
       (item): item is GlobalMemoryRecallHit => item !== null && item.score >= MIN_MEMORY_SCORE
     )
-    .sort((a, b) => (b.score - a.score) || Number(b.title.length > a.title.length))
+    .sort((a, b) => b.score - a.score || Number(b.title.length > a.title.length))
     .slice(0, MAX_MEMORY_RECALL);
 
   if (!hits.length) return null;
@@ -284,7 +300,7 @@ export async function buildGlobalMemoryRecallContext(params: {
         hits = reranked;
       }
     } catch {
-      // keep embedding ranking
+      signal?.throwIfAborted();
     }
   }
 

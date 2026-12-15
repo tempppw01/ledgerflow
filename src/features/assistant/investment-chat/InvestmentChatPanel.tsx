@@ -67,7 +67,7 @@ import {
 } from '../../investments/model/investmentMarketContext';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { calculateMonthlyCashflow } from '../../investments/model/monthlyCashflow';
-import { AI_MODEL_PRESETS, mergeAiModelOptions } from '../../../shared/config/aiModels';
+import { chatPresets, mergeAiModelOptions } from '../../../shared/config/aiModels';
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
 import { AiModelFamilyIcon } from '../../../shared/ui/brandIcons';
 import { resolveAiModelFamily } from '../../../shared/ui/brandIconResolvers';
@@ -249,7 +249,7 @@ export function InvestmentChatComposer({
   const [webEnabled, setWebEnabled] = useState(defaultWebEnabled);
   const [suggestionsCollapsed, setSuggestionsCollapsed] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
-  const [models, setModels] = useState<string[]>(() => [...AI_MODEL_PRESETS]);
+  const [models, setModels] = useState<string[]>(() => [...chatPresets(baseUrl)]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [error, setError] = useState('');
   const [failedTurn, setFailedTurn] = useState<{
@@ -423,9 +423,9 @@ export function InvestmentChatComposer({
     setLoadingModels(true);
     try {
       const nextModels = await fetchAiModels(baseUrl, apiKey);
-      setModels(mergeAiModelOptions(model, AI_MODEL_PRESETS, nextModels));
+      setModels(mergeAiModelOptions(model, chatPresets(baseUrl), nextModels));
     } catch {
-      setModels((current) => mergeAiModelOptions(model, AI_MODEL_PRESETS, current));
+      setModels((current) => mergeAiModelOptions(model, chatPresets(baseUrl), current));
     } finally {
       setLoadingModels(false);
     }
@@ -1230,6 +1230,7 @@ export function InvestmentChatComposer({
 type InvestmentChatPanelProps = {
   showComposer?: boolean;
   showHero?: boolean;
+  wide?: boolean;
   defaultWebEnabled?: boolean;
   contextNote?: string;
   focus?: {
@@ -1245,6 +1246,7 @@ type InvestmentChatPanelProps = {
 export function InvestmentChatPanel({
   showComposer = true,
   showHero = true,
+  wide = false,
   defaultWebEnabled = false,
   contextNote = '',
   focus = null,
@@ -1793,7 +1795,7 @@ export function InvestmentChatPanel({
 
       <section
         ref={floatingPanelRef}
-        className={`${showHero ? 'chat-kawaii-panel chat-assistant-panel ' : ''}chat-investment-panel ${
+        className={`chat-investment-panel ${
           isCompact ? 'is-compact' : ''
         } ${messages.length === 0 ? 'is-empty' : ''} ${activeTurnMessageId ? 'has-active-turn' : ''} ${
           floating ? `is-floating is-floating-${floatingPosition}` : ''
@@ -1958,99 +1960,45 @@ export function InvestmentChatPanel({
           </header>
         ) : null}
 
-        <div
-          className="investment-chat-context-strip"
-          aria-label={tf('investmentAi.contextAria', 'AI 已同步的投资上下文')}
-        >
-          <span>
-            <b>{contextStats.positions}</b> {tf('investmentAi.context.positions', '笔持仓')}
-          </span>
-          <span>
-            <b>{contextStats.watchlist}</b> {tf('investmentAi.context.watchlist', '只自选')}
-          </span>
-          <span>
-            <b>{contextStats.goals}</b> {tf('investmentAi.context.goals', '个目标')}
-          </span>
-          <span
-            className={agentReady ? 'is-agent-ready' : 'is-agent-offline'}
-            title={
-              agentReady
-                ? tf('investmentAi.readyHint', '已配置 AI 模型\uFF0C可直接读取持仓、自选与今日行情')
-                : tf(
-                    'investmentAi.notReadyHint',
-                    '尚未配置 AI 模型 Key\uFF0C配置后助手才能生成分析'
-                  )
-            }
+        {!showHero || messages.length > 0 ? (
+          <div
+            className="investment-chat-context-strip"
+            aria-label={tf('investmentAi.contextAria', 'AI 已同步的投资上下文')}
           >
-            <i aria-hidden="true" />
-            {agentReady
-              ? tf('investmentAi.agentReady', 'Agent 已连接')
-              : tf('investmentAi.agentPending', '待配置 AI Key')}
-          </span>
-          {focus ? (
-            <strong title={focus.label}>
-              {tf('investmentAi.focusLabel', '正在看：{name}').replace('{name}', focus.label)}
-            </strong>
-          ) : null}
-        </div>
-
-        {showHero && messages.length === 0 ? (
-          <section
-            className="chat-mode-welcome chat-investment-welcome"
-            aria-label={tf('investmentAi.title', 'AI 投资助手')}
-          >
-            <div className="chat-mode-welcome-copy">
-              <div className="chat-mode-welcome-eyebrow">
-                {tf('investmentAi.title', 'AI 投资助手')}
-                <span>·</span> {tf('investmentAi.welcomeEyebrow', '看懂市场，也看懂自己的持仓')}
-              </div>
-              <h2>
-                {tf('investmentAi.welcomeHeadlineLead', '投资上的问题，')}
-                <em>{tf('investmentAi.welcomeHeadlineAccent', '一起理清楚')}</em>
-              </h2>
-              <p>
-                {tf(
-                  'investmentAi.welcomeDescription',
-                  '聊基金、股票和资产配置；结合你的持仓与公开信息分析，不承诺收益。'
-                )}
-              </p>
-              <div className="chat-mode-welcome-features">
-                <div>
-                  <b>01</b>
-                  <span>
-                    {tf('investmentAi.welcomeFeatureMarket', '看市场')}
-                    <small>
-                      {tf('investmentAi.welcomeFeatureMarketNote', '梳理行情与近期变化')}
-                    </small>
-                  </span>
-                </div>
-                <div>
-                  <b>02</b>
-                  <span>
-                    {tf('investmentAi.welcomeFeatureHoldings', '看持仓')}
-                    <small>
-                      {tf('investmentAi.welcomeFeatureHoldingsNote', '结合你的自选与投资组合')}
-                    </small>
-                  </span>
-                </div>
-                <div>
-                  <b>03</b>
-                  <span>
-                    {tf('investmentAi.welcomeFeatureJudge', '做判断')}
-                    <small>
-                      {tf('investmentAi.welcomeFeatureJudgeNote', '说明依据与需要留意的风险')}
-                    </small>
-                  </span>
-                </div>
-              </div>
-            </div>
-            <img
-              className="chat-mode-welcome-illustration chat-investment-illustration"
-              src={INVESTMENT_HERO_ILLUSTRATION_URL}
-              alt=""
-              aria-hidden="true"
-            />
-          </section>
+            <span>
+              <b>{contextStats.positions}</b> {tf('investmentAi.context.positions', '笔持仓')}
+            </span>
+            <span>
+              <b>{contextStats.watchlist}</b> {tf('investmentAi.context.watchlist', '只自选')}
+            </span>
+            <span>
+              <b>{contextStats.goals}</b> {tf('investmentAi.context.goals', '个目标')}
+            </span>
+            <span
+              className={agentReady ? 'is-agent-ready' : 'is-agent-offline'}
+              title={
+                agentReady
+                  ? tf(
+                      'investmentAi.readyHint',
+                      '已配置 AI 模型\uFF0C可直接读取持仓、自选与今日行情'
+                    )
+                  : tf(
+                      'investmentAi.notReadyHint',
+                      '尚未配置 AI 模型 Key\uFF0C配置后助手才能生成分析'
+                    )
+              }
+            >
+              <i aria-hidden="true" />
+              {agentReady
+                ? tf('investmentAi.agentReady', 'Agent 已连接')
+                : tf('investmentAi.agentPending', '待配置 AI Key')}
+            </span>
+            {focus ? (
+              <strong title={focus.label}>
+                {tf('investmentAi.focusLabel', '正在看：{name}').replace('{name}', focus.label)}
+              </strong>
+            ) : null}
+          </div>
         ) : null}
 
         {messages.length > 0 ? (
@@ -2104,7 +2052,7 @@ export function InvestmentChatPanel({
                 {tf('investmentAi.clearContext', '清空上下文')}
               </button>
             </div>
-            <div className="chat-messages-inner">
+            <div className={wide ? 'chat-messages-inner is-wide' : 'chat-messages-inner'}>
               {messages.map((item) => (
                 <article
                   key={item.id}
@@ -2212,35 +2160,66 @@ export function InvestmentChatPanel({
             <p>{tf('investmentAi.emptyCompactHint', '例如：这只基金现在适合继续定投吗？')}</p>
           </div>
         ) : (
-          <article className="chat-msg chat-investment-starter">
-            <Avatar />
-            <div className="chat-msg-body">
-              <div className="chat-msg-header">{tf('investmentAi.starterHeader', '投资助手')}</div>
-              <div className="chat-msg-content">
-                <p>
-                  {tf(
-                    'investmentAi.welcomeHint',
-                    '可以从你的持仓、基金定投或今天的市场开始问。我会把结论和判断依据说清楚。'
-                  )}
-                </p>
-                <div
-                  className="chat-investment-starter-prompts"
-                  aria-label={tf('investmentAi.quickPromptsAria', '快捷问题')}
-                >
-                  {INVESTMENT_STARTER_PROMPTS.map((prompt) => (
-                    <button
-                      key={prompt.key}
-                      type="button"
-                      onClick={() => handleStarterPrompt(tf(prompt.key, prompt.fallback))}
-                      disabled={Boolean(activeTurnMessageId)}
-                    >
-                      {tf(prompt.key, prompt.fallback)}
-                    </button>
-                  ))}
+          <div className="chat-messages-area">
+            <div className={wide ? 'chat-messages-inner is-wide' : 'chat-messages-inner'}>
+              <section
+                className="chat-mode-welcome chat-investment-welcome"
+                aria-label={tf('investmentAi.title', 'AI 投资助手')}
+              >
+                <div className="chat-mode-welcome-copy">
+                  <div className="chat-mode-welcome-eyebrow">
+                    {tf('investmentAi.title', 'AI 投资助手')}
+                    <span>·</span> {tf('investmentAi.welcomeEyebrow', '看懂市场，也看懂自己的持仓')}
+                  </div>
+                  <h2>
+                    {tf('investmentAi.welcomeHeadlineLead', '投资上的问题，')}
+                    <em>{tf('investmentAi.welcomeHeadlineAccent', '一起理清楚')}</em>
+                  </h2>
+                  <p>
+                    {tf(
+                      'investmentAi.welcomeDescription',
+                      '聊基金、股票和资产配置；结合你的持仓与公开信息分析，不承诺收益。'
+                    )}
+                  </p>
+                  <div className="chat-mode-welcome-features">
+                    <div>
+                      <b>{contextStats.positions}</b>
+                      <span>{tf('investmentAi.context.positions', '笔持仓')}</span>
+                    </div>
+                    <div>
+                      <b>{contextStats.watchlist}</b>
+                      <span>{tf('investmentAi.context.watchlist', '只自选')}</span>
+                    </div>
+                    <div>
+                      <b>{contextStats.goals}</b>
+                      <span>{tf('investmentAi.context.goals', '个目标')}</span>
+                    </div>
+                  </div>
                 </div>
+                <img
+                  className="chat-mode-welcome-illustration chat-investment-illustration"
+                  src={INVESTMENT_HERO_ILLUSTRATION_URL}
+                  alt=""
+                  aria-hidden="true"
+                />
+              </section>
+              <div
+                className="chat-investment-starter-prompts"
+                aria-label={tf('investmentAi.quickPromptsAria', '快捷问题')}
+              >
+                {INVESTMENT_STARTER_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt.key}
+                    type="button"
+                    onClick={() => handleStarterPrompt(tf(prompt.key, prompt.fallback))}
+                    disabled={Boolean(activeTurnMessageId)}
+                  >
+                    {tf(prompt.key, prompt.fallback)}
+                  </button>
+                ))}
               </div>
             </div>
-          </article>
+          </div>
         )}
 
         {showComposer ? (

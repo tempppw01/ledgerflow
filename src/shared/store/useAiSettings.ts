@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { ENV } from '../config/env';
+import { JINA_EMBED, JINA_RERANK } from '../config/aiModels';
 import {
   isWebSearchProvider,
   WEB_SEARCH_PROVIDER_DEFINITIONS,
@@ -479,9 +480,9 @@ export const useAiSettings = create<AiSettingsState>()(
       baseUrl: ENV.aiBaseUrl,
       apiKey: readLocalApiKey() || readSessionApiKey() || ENV.aiApiKey,
       model: ENV.aiDefaultModel,
-      embeddingModel: 'jina-embeddings-v3',
+      embeddingModel: JINA_EMBED,
       enableEmbeddingModel: false,
-      rerankModel: 'bge-reranker-v2-m3',
+      rerankModel: JINA_RERANK,
       enableRerankModel: true,
       memoryDays: 3,
       memoryBackend: 'local',
@@ -630,13 +631,13 @@ export const useAiSettings = create<AiSettingsState>()(
           next.model = ENV.aiDefaultModel;
         }
         if (!next.embeddingModel?.trim()) {
-          next.embeddingModel = 'jina-embeddings-v3';
+          next.embeddingModel = JINA_EMBED;
         }
         if (typeof next.enableEmbeddingModel !== 'boolean') {
           next.enableEmbeddingModel = Boolean(next.embeddingModel?.trim());
         }
         if (!next.rerankModel?.trim()) {
-          next.rerankModel = 'bge-reranker-v2-m3';
+          next.rerankModel = JINA_RERANK;
         }
         if (typeof next.enableRerankModel !== 'boolean') {
           next.enableRerankModel = true;

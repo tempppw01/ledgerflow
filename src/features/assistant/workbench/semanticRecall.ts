@@ -1,7 +1,7 @@
 import type { Account } from '../../../entities/account/types';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionItem } from '../../../entities/transaction/types';
-import { fetchEmbeddings } from '../api/openaiEmbeddingClient';
+import { fetchEmbeddings, fetchRerank } from '../api/openaiEmbeddingClient';
 import { resolveTransactionLocalDay } from '../../../shared/lib/localDate';
 
 const EMBEDDING_CACHE_PREFIX = 'ledgerflow-assistant-embedding-index-v1';
@@ -64,7 +64,10 @@ function cacheKey(baseUrl: string, model: string): string {
   return `${EMBEDDING_CACHE_PREFIX}:${encodeURIComponent(baseUrl)}:${encodeURIComponent(model)}`;
 }
 
-export function getSemanticRecallCacheMeta(baseUrl: string, model: string): {
+export function getSemanticRecallCacheMeta(
+  baseUrl: string,
+  model: string
+): {
   exists: boolean;
   model: string;
   updatedAt: number;
@@ -157,15 +160,13 @@ function buildTransactionDocs(
     });
 }
 
-async function ensureIndex(
-  params: {
-    baseUrl: string;
-    apiKey: string;
-    model: string;
-    docs: Array<{ id: string; hash: string; text: string }>;
-    signal?: AbortSignal;
-  }
-): Promise<EmbeddingDoc[]> {
+async function ensureIndex(params: {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  docs: Array<{ id: string; hash: string; text: string }>;
+  signal?: AbortSignal;
+}): Promise<EmbeddingDoc[]> {
   const { baseUrl, apiKey, model, docs, signal } = params;
   const cache = readCache(baseUrl, model);
   const cachedById = new Map((cache?.docs || []).map((item) => [item.id, item]));
@@ -231,7 +232,11 @@ function search(
   minScore = MIN_SCORE
 ): SearchResult[] {
   return docs
-    .map((doc) => ({ id: doc.id, score: cosineSimilarity(doc.vector, queryVector), text: doc.text }))
+    .map((doc) => ({
+      id: doc.id,
+      score: cosineSimilarity(doc.vector, queryVector),
+      text: doc.text
+    }))
     .filter((item) => Number.isFinite(item.score) && item.score >= minScore)
     .sort((a, b) => b.score - a.score)
     .slice(0, topK);
@@ -242,11 +247,20 @@ export async function buildSemanticRecallContext(params: {
   apiKey: string;
   model: string;
   question: string;
+  rerankModel?: string;
   transactions: TransactionItem[];
   categories: Category[];
   accounts: Account[];
   signal?: AbortSignal;
-}): Promise<{ context: string; hitCount: number; topScore: number; averageScore: number; latencyMs: number; indexedDocs: number; hits: SemanticRecallHit[] } | null> {
+}): Promise<{
+  context: string;
+  hitCount: number;
+  topScore: number;
+  averageScore: number;
+  latencyMs: number;
+  indexedDocs: number;
+  hits: SemanticRecallHit[];
+} | null> {
   const { baseUrl, apiKey, model, question, transactions, categories, accounts, signal } = params;
   const startedAt = performance.now();
   const cleanQuestion = question.trim();
@@ -269,13 +283,33 @@ export async function buildSemanticRecallContext(params: {
     apiKey,
     model,
     inputs: [cleanQuestion],
+    query: true,
     signal
   });
   const queryVector = normalizeVector(queryVectorRaw || []);
   if (queryVector.length === 0) return null;
 
-  const hits = search(indexedDocs, queryVector);
-  if (hits.length === 0) return null;
+  const rerank = params.rerankModel?.trim();
+  const useJina = rerank?.startsWith('jina-reranker-');
+  const candidates = search(indexedDocs, queryVector, useJina ? TOP_K * 2 : TOP_K);
+  if (!candidates.length) return null;
+  let hits = candidates.slice(0, TOP_K);
+  if (useJina && rerank && candidates.length > 1) {
+    try {
+      const results = await fetchRerank({
+        baseUrl,
+        apiKey,
+        model: rerank,
+        query: cleanQuestion,
+        documents: candidates.map((item) => item.text),
+        topN: TOP_K,
+        signal
+      });
+      hits = results.map((row) => candidates[row.index]);
+    } catch {
+      signal?.throwIfAborted();
+    }
+  }
 
   const context = hits
     .map((item, index) => `${index + 1}. [相似度 ${item.score.toFixed(2)}] ${item.text}`)
@@ -287,7 +321,7 @@ export async function buildSemanticRecallContext(params: {
   return {
     context,
     hitCount: hits.length,
-    topScore: hits[0]?.score || 0,
+    topScore: Math.max(...hits.map((item) => item.score)),
     averageScore,
     latencyMs,
     indexedDocs: indexedDocs.length,

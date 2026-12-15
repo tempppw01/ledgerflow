@@ -34,6 +34,7 @@ import { useAiSettings } from '../../shared/store/useAiSettings';
 import { useGlobalMemoryStore } from '../../shared/store/useGlobalMemoryStore';
 import { sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import { extractGlobalMemoriesFromConversation } from '../../features/assistant/memory/extractGlobalMemories';
+import { resolveEmbeddingChannel } from '../../shared/config/aiModels';
 import { automaticMemoryHistory } from '../../features/assistant/agent/assistantSkills';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { useSmartBudgetStore } from '../../shared/store/useSmartBudgetStore';
@@ -878,7 +879,16 @@ export function AssistantPage() {
   const upsertCreditDraft = useAppPreferences((s) => s.upsertCreditDraft);
   const removeCreditDraft = useAppPreferences((s) => s.removeCreditDraft);
   const showEmbeddingDebug = useAiSettings((s) => s.showEmbeddingDebug);
-  const embeddingModel = useAiSettings((s) => s.embeddingModel);
+  const embeddingChannel = useAiSettings((s) => s.embedding);
+  const {
+    model: embeddingModel,
+    baseUrl: embeddingBaseUrl,
+    apiKey: embeddingApiKey
+  } = resolveEmbeddingChannel(
+    { baseUrl, apiKey },
+    useAiSettings((s) => s.embeddingModel),
+    embeddingChannel
+  );
   const enableEmbeddingModel = useAiSettings((s) => s.enableEmbeddingModel);
   const globalMemories = useGlobalMemoryStore((s) => s.memories);
   const addGlobalMemory = useGlobalMemoryStore((s) => s.addMemory);
@@ -1571,6 +1581,8 @@ export function AssistantPage() {
       apiKey,
       model,
       embeddingModel,
+      embeddingBaseUrl,
+      embeddingApiKey,
       history: recentConversation,
       source: mode === 'credit' ? 'assistant_chat' : 'assistant_chat'
     })
@@ -1595,6 +1607,8 @@ export function AssistantPage() {
     baseUrl,
     chatHistory,
     embeddingModel,
+    embeddingBaseUrl,
+    embeddingApiKey,
     enableEmbeddingModel,
     globalMemories,
     mode,
@@ -2503,7 +2517,7 @@ export function AssistantPage() {
 
       {mode === 'investment' ? (
         <div className="chat-investment-mode-content">
-          <InvestmentChatPanel showHero showComposer defaultWebEnabled />
+          <InvestmentChatPanel showHero showComposer wide={isWideLayout} defaultWebEnabled />
         </div>
       ) : (
         <>

@@ -3217,13 +3217,6 @@ export function TransactionsPage() {
                 {tf('txPage.common.cancel', `取消`)}
               </button>
               <h3>{tf('txPage.quickAdd.title', `记一笔`)}</h3>
-              <button
-                type="button"
-                className="quick-add-header-action is-primary"
-                onClick={() => handleSaveQuickAdd(false)}
-              >
-                {tf('txPage.quickAdd.done', `完成`)}
-              </button>
             </header>
 
             <div className="quick-add-body">

@@ -187,6 +187,8 @@ describe('TransactionDetailDrawer', () => {
 
   it('点击分享账单触发回调', () => {
     const onShareBill = vi.fn();
+    const onDelete = vi.fn();
+    const onQuickAdd = vi.fn();
 
     render(
       <MemoryRouter>
@@ -200,15 +202,19 @@ describe('TransactionDetailDrawer', () => {
           onCopyNote={() => undefined}
           onCopyJson={() => undefined}
           onShareBill={onShareBill}
-          onDelete={() => undefined}
+          onDelete={onDelete}
           onAiRecategorize={() => undefined}
-          onQuickAdd={() => undefined}
+          onQuickAdd={onQuickAdd}
         />
       </MemoryRouter>
     );
 
     fireEvent.click(screen.getByRole('button', { name: '分享' }));
     expect(onShareBill).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByLabelText('更多'));
+    fireEvent.click(screen.getByRole('button', { name: '删除' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onQuickAdd).not.toHaveBeenCalled();
   });
 
   it('仅对已完成普通交易显示退款入口', () => {
