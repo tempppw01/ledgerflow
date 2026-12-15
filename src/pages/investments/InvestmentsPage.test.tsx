@@ -1027,6 +1027,9 @@ describe('InvestmentsPage', () => {
     );
     await openInvestmentWorkspace('大盘行情');
     await userEvent.click(await screen.findByRole('button', { name: /美股 道琼斯/ }));
+    expect(
+      within(screen.getByLabelText('全球主要指数行情')).getAllByRole('button', { pressed: true })
+    ).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'K 线' }));
 
     const chart = await screen.findByRole('img', { name: '道琼斯K线图' });

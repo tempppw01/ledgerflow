@@ -21,7 +21,7 @@ import type {
 } from '../../entities/investment/types';
 import { sendAiChatStream } from '../../features/assistant/api/openaiCompatibleClient';
 import { useTranslation } from 'react-i18next';
-import { Search, X } from 'lucide-react';
+import { ChartNoAxesCombined, Layers, Star, Newspaper, Search, X } from 'lucide-react';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
 import { describeRequestFailure } from '../../shared/lib/requestErrorText';
 
@@ -693,17 +693,6 @@ function formatMarketNewsTime(value: string | undefined, tf: TfFallback, languag
   }
 
   return value;
-}
-
-function formatMarketClock(value: string | undefined, language?: string) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString(toLocaleLanguage(language), {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false
-  });
 }
 
 function formatMarketTimestamp(value: string | undefined, language?: string) {
@@ -2813,7 +2802,6 @@ function MarketOverviewPanel({
         <div className="investments-global-quotes-head">
           <div>
             <strong>{tf('investments.market.globalQuotesTitle', '全球主要指数')}</strong>
-            <span>{tf('investments.market.quoteTimeHint', '报价时间显示在各指数下方')}</span>
           </div>
           {globalStatus === 'loading' ? (
             <small>{tf('investments.market.updating', '更新中…')}</small>
@@ -2832,10 +2820,10 @@ function MarketOverviewPanel({
                   key={`cn:${index.secId}`}
                   className={`investments-global-quote-card ${tone} ${
                     flashingQuoteIds.has(`cn:${index.secId}`) ? 'is-updating' : ''
-                  } ${selectedSecId === index.secId ? 'is-selected' : ''}`}
+                  } ${!selectedGlobalId && selectedSecId === index.secId ? 'is-selected' : ''}`}
                   role="button"
                   tabIndex={0}
-                  aria-pressed={selectedSecId === index.secId}
+                  aria-pressed={!selectedGlobalId && selectedSecId === index.secId}
                   onClick={() => {
                     setSelectedGlobalId(null);
                     onSelect(index.secId);
@@ -5639,34 +5627,35 @@ export function InvestmentsPage() {
   return (
     <div className="page-stack investments-page investments-management-page investments-console-page vi-page">
       <header className="investments-console-header">
-        <div>
-          <p className="investments-console-eyebrow">{tf('investments.eyebrow', '投资管理')}</p>
-          <h2>{tf('investments.title', '投资理财')}</h2>
-        </div>
-        <div
+        <h2>{tf('investments.title', '投资理财')}</h2>
+        <dl
           className="investments-console-stat"
           aria-label={tf('investments.overviewAria', '当前投资概览')}
         >
-          <div className="investments-console-stat-row">
-            <strong>{formatCurrencyAuto(positionSummary.totalCurrentValue)}</strong>
-            <time dateTime={new Date().toISOString()}>
-              {new Date().toLocaleDateString('zh-CN')}
-            </time>
+          <div>
+            <dt>{tf('investments.holdings.marketValue', '当前市值')}</dt>
+            <dd>{formatCurrencyAuto(positionSummary.totalCurrentValue)}</dd>
           </div>
-          <span>
-            {tf('investments.stat.watchCount', '{count} 只自选').replace(
-              '{count}',
-              String(investmentWatchlist.length)
-            )}{' '}
-            · {tf('investments.marketIndexPrefix', '大盘')}{' '}
-            {formatMarketPercent(averageMarketChange)}
-          </span>
-          <small>
-            {tf('investments.dataUpdatedPrefix', '数据更新')} ·{' '}
-            {formatMarketClock(marketOverview?.updatedAt, language) ||
-              tf('investments.refreshPending', '待刷新')}
-          </small>
-        </div>
+          <div>
+            <dt>{tf('investments.tab.watchlist', '自选')}</dt>
+            <dd>{investmentWatchlist.length}</dd>
+          </div>
+          <div>
+            <dt>{tf('investments.indexMean', 'A 股指数平均涨跌')}</dt>
+            <dd className={getMarketTone(averageMarketChange)}>
+              {formatMarketPercent(averageMarketChange)}
+            </dd>
+          </div>
+          <div>
+            <dt>{tf('investments.dataUpdatedPrefix', '数据更新')}</dt>
+            <dd>
+              <time dateTime={marketOverview?.updatedAt}>
+                {formatMarketTimestamp(marketOverview?.updatedAt, language) ||
+                  tf('investments.refreshPending', '待刷新')}
+              </time>
+            </dd>
+          </div>
+        </dl>
       </header>
 
       <MarketClosureBanner />
@@ -5677,12 +5666,16 @@ export function InvestmentsPage() {
       >
         {(
           [
-            ['overview', tf('investments.tab.overview', '今日总览 & 大盘行情')],
-            ['boards', tf('investments.tab.boards', '板块监控')],
-            ['watchlist', tf('investments.tab.watchlist', '基金自选')],
-            ['news', tf('investments.tab.news', '市场快讯')]
+            [
+              'overview',
+              tf('investments.tab.overview', '今日总览 & 大盘行情'),
+              ChartNoAxesCombined
+            ],
+            ['boards', tf('investments.tab.boards', '板块监控'), Layers],
+            ['watchlist', tf('investments.tab.watchlist', '基金自选'), Star],
+            ['news', tf('investments.tab.news', '市场快讯'), Newspaper]
           ] as const
-        ).map(([key, label]) => (
+        ).map(([key, label, Icon]) => (
           <button
             key={key}
             type="button"
@@ -5690,6 +5683,7 @@ export function InvestmentsPage() {
             aria-current={investmentWorkspace === key ? 'page' : undefined}
             onClick={() => setInvestmentWorkspace(key)}
           >
+            <Icon size={16} aria-hidden="true" />
             {label}
           </button>
         ))}
@@ -5822,135 +5816,136 @@ export function InvestmentsPage() {
                 </div>
               </div>
 
-              <form className="investments-fund-lookup" onSubmit={handleFundLookupSubmit}>
-                <label htmlFor="investment-fund-code">
-                  {tf('investments.watchlist.addFundLabel', '添加基金代码')}
-                </label>
-                <div className="investments-fund-lookup-row">
-                  <input
-                    id="investment-fund-code"
-                    inputMode="numeric"
-                    pattern="\d{6}"
-                    maxLength={6}
-                    value={fundLookupCode}
-                    placeholder={tf(
-                      'investments.watchlist.addFundPlaceholder',
-                      tf('investments.watchlist.addFundPlaceholder', '例如 161725')
-                    )}
-                    onChange={(event) => {
-                      setFundLookupCode(event.target.value.replace(/\D/g, '').slice(0, 6));
-                      if (fundLookupError) setFundLookupError('');
-                      if (fundLookupStatus === 'error') setFundLookupStatus('idle');
-                    }}
-                    disabled={fundLookupStatus === 'loading'}
-                  />
-                  <button
-                    type="submit"
-                    className="button-with-icon primary"
-                    disabled={fundLookupStatus === 'loading' || fundLookupCode.length < 6}
-                  >
-                    <img src={INFO_ICON_URL} alt="" aria-hidden="true" />
-                    {fundLookupStatus === 'loading'
-                      ? tf('investments.watchlist.fundLookupLoading', '获取中')
-                      : tf('investments.watchlist.fundLookup', '获取资料')}
-                  </button>
-                </div>
-                {fundLookupError ? (
-                  <p className="investments-fund-lookup-error" role="alert">
-                    {fundLookupError}
-                  </p>
-                ) : null}
-              </form>
-
-              <form
-                className="investments-fund-lookup investments-stock-lookup"
-                onSubmit={handleStockLookupSubmit}
-              >
-                <label htmlFor="investment-stock-query">
-                  {tf('investments.watchlist.addStockLabel', '添加个股自选')}
-                </label>
-                <div className="investments-fund-lookup-row">
-                  <input
-                    id="investment-stock-query"
-                    ref={stockInputRef}
-                    type="search"
-                    autoComplete="off"
-                    value={stockLookupQuery}
-                    placeholder={tf(
-                      'investments.watchlist.addStockPlaceholder',
-                      tf('investments.watchlist.addStockPlaceholder', '搜索股票名、代码或拼音')
-                    )}
-                    onChange={(event) => changeStockQuery(event.target.value)}
-                  />
-                  {stockLookupQuery ? (
-                    <button
-                      type="button"
-                      className="investments-stock-lookup-clear"
-                      aria-label={tf('investments.watchlist.clearStockQuery', '清除股票搜索')}
-                      title={tf('investments.watchlist.clearStockQuery', '清除股票搜索')}
-                      onClick={() => {
-                        changeStockQuery('');
-                        stockInputRef.current?.focus();
+              <div className="investments-lookups">
+                <form className="investments-fund-lookup" onSubmit={handleFundLookupSubmit}>
+                  <label htmlFor="investment-fund-code">
+                    {tf('investments.watchlist.addFundLabel', '添加基金代码')}
+                  </label>
+                  <div className="investments-fund-lookup-row">
+                    <input
+                      id="investment-fund-code"
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      value={fundLookupCode}
+                      placeholder={tf(
+                        'investments.watchlist.addFundPlaceholder',
+                        tf('investments.watchlist.addFundPlaceholder', '例如 161725')
+                      )}
+                      onChange={(event) => {
+                        setFundLookupCode(event.target.value.replace(/\D/g, '').slice(0, 6));
+                        if (fundLookupError) setFundLookupError('');
+                        if (fundLookupStatus === 'error') setFundLookupStatus('idle');
                       }}
+                      disabled={fundLookupStatus === 'loading'}
+                    />
+                    <button
+                      type="submit"
+                      className="button-with-icon primary"
+                      disabled={fundLookupStatus === 'loading' || fundLookupCode.length < 6}
                     >
-                      <X size={16} aria-hidden="true" />
+                      <img src={INFO_ICON_URL} alt="" aria-hidden="true" />
+                      {fundLookupStatus === 'loading'
+                        ? tf('investments.watchlist.fundLookupLoading', '获取中')
+                        : tf('investments.watchlist.fundLookup', '获取资料')}
                     </button>
-                  ) : null}
-                  <button
-                    type="submit"
-                    className="button-with-icon primary"
-                    disabled={stockLookupStatus === 'loading' || !stockLookupQuery.trim()}
-                  >
-                    <Search size={15} aria-hidden="true" />
-                    {stockLookupStatus === 'loading'
-                      ? tf('investments.watchlist.stockSearching', '搜索中')
-                      : tf('investments.watchlist.searchStock', '搜索个股')}
-                  </button>
-                </div>
-                {stockLookupError ? (
-                  <p
-                    className={
-                      stockLookupStatus === 'error'
-                        ? 'investments-fund-lookup-message is-error'
-                        : 'investments-fund-lookup-message'
-                    }
-                    role={stockLookupStatus === 'error' ? 'alert' : 'status'}
-                  >
-                    {stockLookupError}
-                  </p>
-                ) : null}
-                {stockLookupResults.length > 0 ? (
-                  <div
-                    className="investments-stock-lookup-results"
-                    aria-label={tf(
-                      'investments.watchlist.stockResultsAria',
-                      tf('investments.watchlist.stockResultsAria', '个股搜索结果')
-                    )}
-                  >
-                    {stockLookupResults.map((result) => (
-                      <button
-                        key={result.secId}
-                        type="button"
-                        className="investments-stock-lookup-result"
-                        disabled={addingStockCode !== null}
-                        aria-busy={addingStockCode === result.code}
-                        onClick={() => handleAddStockWatchItem(result)}
-                      >
-                        <span>
-                          <strong>{result.name}</strong>
-                          <small>{result.code}</small>
-                        </span>
-                        <em>
-                          {result.securityTypeName ||
-                            tf('investments.watchlist.stockFallback', '个股')}{' '}
-                          · {result.secId}
-                        </em>
-                      </button>
-                    ))}
                   </div>
-                ) : null}
-              </form>
+                  {fundLookupError ? (
+                    <p className="investments-fund-lookup-error" role="alert">
+                      {fundLookupError}
+                    </p>
+                  ) : null}
+                </form>
 
+                <form
+                  className="investments-fund-lookup investments-stock-lookup"
+                  onSubmit={handleStockLookupSubmit}
+                >
+                  <label htmlFor="investment-stock-query">
+                    {tf('investments.watchlist.addStockLabel', '添加个股自选')}
+                  </label>
+                  <div className="investments-fund-lookup-row">
+                    <input
+                      id="investment-stock-query"
+                      ref={stockInputRef}
+                      type="search"
+                      autoComplete="off"
+                      value={stockLookupQuery}
+                      placeholder={tf(
+                        'investments.watchlist.addStockPlaceholder',
+                        tf('investments.watchlist.addStockPlaceholder', '搜索股票名、代码或拼音')
+                      )}
+                      onChange={(event) => changeStockQuery(event.target.value)}
+                    />
+                    {stockLookupQuery ? (
+                      <button
+                        type="button"
+                        className="investments-stock-lookup-clear"
+                        aria-label={tf('investments.watchlist.clearStockQuery', '清除股票搜索')}
+                        title={tf('investments.watchlist.clearStockQuery', '清除股票搜索')}
+                        onClick={() => {
+                          changeStockQuery('');
+                          stockInputRef.current?.focus();
+                        }}
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    ) : null}
+                    <button
+                      type="submit"
+                      className="button-with-icon primary"
+                      disabled={stockLookupStatus === 'loading' || !stockLookupQuery.trim()}
+                    >
+                      <Search size={15} aria-hidden="true" />
+                      {stockLookupStatus === 'loading'
+                        ? tf('investments.watchlist.stockSearching', '搜索中')
+                        : tf('investments.watchlist.searchStock', '搜索个股')}
+                    </button>
+                  </div>
+                  {stockLookupError ? (
+                    <p
+                      className={
+                        stockLookupStatus === 'error'
+                          ? 'investments-fund-lookup-message is-error'
+                          : 'investments-fund-lookup-message'
+                      }
+                      role={stockLookupStatus === 'error' ? 'alert' : 'status'}
+                    >
+                      {stockLookupError}
+                    </p>
+                  ) : null}
+                  {stockLookupResults.length > 0 ? (
+                    <div
+                      className="investments-stock-lookup-results"
+                      aria-label={tf(
+                        'investments.watchlist.stockResultsAria',
+                        tf('investments.watchlist.stockResultsAria', '个股搜索结果')
+                      )}
+                    >
+                      {stockLookupResults.map((result) => (
+                        <button
+                          key={result.secId}
+                          type="button"
+                          className="investments-stock-lookup-result"
+                          disabled={addingStockCode !== null}
+                          aria-busy={addingStockCode === result.code}
+                          onClick={() => handleAddStockWatchItem(result)}
+                        >
+                          <span>
+                            <strong>{result.name}</strong>
+                            <small>{result.code}</small>
+                          </span>
+                          <em>
+                            {result.securityTypeName ||
+                              tf('investments.watchlist.stockFallback', '个股')}{' '}
+                            · {result.secId}
+                          </em>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </form>
+              </div>
               {investmentWatchlist.length === 0 && stockLookupResults.length === 0 ? (
                 <div className="investments-watchlist-empty">
                   <strong>{tf('investments.watchlist.emptyTitle', '还没有自选基金或个股')}</strong>

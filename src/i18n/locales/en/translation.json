@@ -43,6 +43,8 @@
     "operationFailed": "Account operation failed.",
     "loginPasswordPlaceholder": "Enter your password",
     "registerTitle": "Create the first account",
+    "signup": "Create account",
+    "signupDescription": "Your account will have a separate ledger.",
     "loginTitle": "Sign in to LedgerFlow",
     "registerDescription": "This account will securely take over the current default ledger. Existing data will not be deleted.",
     "loginDescription": "After you sign in, only your accounts, transactions, and financial records will be loaded.",
@@ -2347,6 +2349,7 @@
     }
   },
   "investments": {
+    "indexMean": "A-share index avg. change",
     "eyebrow": "INVESTMENT CONTROL",
     "title": "Investments",
     "overviewAria": "Current investment overview",

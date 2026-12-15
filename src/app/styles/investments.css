@@ -18,7 +18,10 @@
   display: grid;
   height: auto;
   min-height: calc(100dvh - var(--topbar-height, 56px) - 24px);
-  gap: 20px;
+  gap: 0;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  container: investments / inline-size;
   overflow: visible;
   box-sizing: border-box;
   width: 100%;
@@ -28,81 +31,74 @@
 
 .investments-console-header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 4px 0 18px;
-  border-bottom: 1px solid var(--color-divider);
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 4px 12px;
 }
-
-.investments-console-header > div:first-child {
-  display: grid;
-  gap: 6px;
-}
-
-.investments-console-eyebrow {
-  margin: 0;
-  color: var(--color-primary-text);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.investments-console-header h1,
-.investments-console-header h2,
-.investments-console-header p {
-  margin: 0;
-}
-
-.investments-console-header h1,
 .investments-console-header h2 {
-  color: var(--color-text-primary);
-  font-size: 28px;
-  line-height: 1.15;
+  margin: 0;
 }
-
-.investments-console-header p:not(.investments-console-eyebrow) {
-  color: var(--color-text-secondary);
-  line-height: 1.5;
-}
-
 .investments-console-stat {
   display: grid;
-  min-width: 156px;
-  gap: 3px;
-  padding-left: 18px;
-  border-left: 2px solid var(--color-primary);
-  text-align: right;
-}
-
-.investments-console-stat-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.investments-console-stat strong {
-  color: var(--color-text-primary);
-  font-family: var(--font-number);
-  font-size: 20px;
+  grid-template-columns: repeat(4, auto);
+  margin: 0;
+  gap: 16px;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
 }
-
-.investments-console-stat span {
-  color: var(--color-text-secondary);
+.investments-console-stat div {
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--color-divider);
+}
+.investments-console-stat dt {
   font-size: 12px;
+  color: var(--color-text-secondary);
 }
-
-.investments-console-stat time,
-.investments-console-stat small {
-  color: var(--color-text-tertiary);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+.investments-console-stat dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
-
-.investments-console-stat small {
-  display: block;
+.investments-console-stat div:first-child dd {
+  color: var(--color-primary-text);
+}
+.investments-console-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.investments-lookups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  align-items: start;
+  padding-block: 12px;
+  border-block: 1px solid var(--color-divider);
+}
+.investments-lookups .investments-fund-lookup {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+}
+.investments-lookups .investments-fund-lookup > * {
+  grid-column: 1;
+}
+@container investments (max-width: 650px) {
+  .investments-console-stat {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .investments-console-stat div:nth-child(odd) {
+    padding: 0;
+    border: 0;
+  }
+  .investments-console-tabs button svg {
+    display: none;
+  }
 }
 
 .investments-console-tabs {
@@ -172,7 +168,7 @@
 .investments-workspace-news,
 .investments-workspace-watchlist {
   min-width: 0;
-  padding: 22px 0 2px;
+  padding: 14px 0 2px;
 }
 
 .investments-workspace-market > .investments-market-panel {
@@ -449,7 +445,7 @@
    */
   grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.8fr);
   gap: 0;
-  padding: 18px 4px 20px;
+  padding: 14px 4px 16px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-border-light) 82%, transparent);
 }
 
@@ -1087,6 +1083,10 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0;
   border-block: 1px solid var(--color-divider);
+}
+
+.investments-global-quotes-head {
+  padding-inline: 2px;
 }
 
 .investments-global-quote-card {
@@ -7783,33 +7783,15 @@
     padding-inline: 14px;
   }
 
-  .investments-console-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .investments-console-stat {
-    padding-left: 12px;
-    text-align: left;
-  }
-
-  .investments-console-stat-row {
-    justify-content: flex-start;
-  }
-
-  .investments-console-tabs button {
-    min-height: 44px;
-    padding: 8px 10px;
-    line-height: 1.3;
-    text-align: center;
-    white-space: normal;
-  }
-
   .investments-console-tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: visible;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .investments-console-tabs button {
+    padding: 6px 2px;
+    white-space: normal;
+    min-height: 44px;
+    font-size: 12px;
   }
 
   .investments-market-history-head {
@@ -8327,16 +8309,12 @@
 /* Keep A-share and overseas benchmark quotes together in one horizontally browsable rail. */
 @media (min-width: 681px) {
   .investments-global-quote-grid {
-    display: grid;
-    grid-auto-columns: minmax(144px, 1fr);
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    grid-template-columns: repeat(auto-fit, minmax(154px, 1fr));
+    border-bottom: 0;
   }
-
   .investments-global-quote-card {
-    min-width: 144px;
+    border-bottom: 1px solid var(--color-divider);
+    padding: 8px;
   }
 }
 

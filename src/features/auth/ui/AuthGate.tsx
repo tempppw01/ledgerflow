@@ -158,6 +158,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           ? await registerAccount({ email, password, displayName })
           : await loginAccount({ email, password });
       setUser(result.user);
+      setHasAccounts(true);
       setPassword('');
       /*
        * 登录表单是**就地**渲染在当前路径上的:未登录时打开 `/` 就用 `/` 渲染,登录后 URL 不变、
@@ -196,8 +197,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
       setResetToken('');
       setPassword('');
       setPasswordConfirmation('');
+      setDisplayName('');
+      setRegistrationOpen(false);
     }
-  }, []);
+    await loadStatus();
+  }, [loadStatus]);
 
   const updateProfile = useCallback(async (input: { displayName: string }) => {
     const result = await updateAccountProfile(input);
@@ -246,7 +250,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   const title =
     mode === 'register'
-      ? tf('auth.registerTitle', '创建第一个账号')
+      ? hasAccounts
+        ? tf('auth.signup', '创建账号')
+        : tf('auth.registerTitle', '创建第一个账号')
       : mode === 'forgot'
         ? tf('auth.forgotTitle', '找回密码')
         : mode === 'reset'
@@ -254,7 +260,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
           : tf('auth.loginTitle', '登录 LedgerFlow');
   const description =
     mode === 'register'
-      ? tf('auth.registerDescription', '该账号将安全接管当前默认账本\uFF0C原有数据不会被删除\u3002')
+      ? hasAccounts
+        ? tf('auth.signupDescription', '注册后将创建独立账本。')
+        : tf(
+            'auth.registerDescription',
+            '该账号将安全接管当前默认账本\uFF0C原有数据不会被删除\u3002'
+          )
       : mode === 'forgot'
         ? tf(
             'auth.forgotDescription',
@@ -268,7 +279,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
           : tf('auth.loginDescription', '登录后只会加载属于你的账户、交易和财务资料。');
   const submitLabel =
     mode === 'register'
-      ? tf('auth.createAccount', '创建账号并接管账本')
+      ? hasAccounts
+        ? tf('auth.signup', '创建账号')
+        : tf('auth.createAccount', '创建账号并接管账本')
       : mode === 'forgot'
         ? tf('auth.sendResetEmail', '发送重置邮件')
         : mode === 'reset'
@@ -327,6 +340,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                   <button
                     type="button"
                     className="auth-forgot-button"
+                    disabled={submitting}
                     onClick={() => {
                       setMode('forgot');
                       setError('');
@@ -409,6 +423,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="auth-mode-button"
+            disabled={submitting}
             onClick={() => {
               clearPasswordResetTokenFromUrl();
               setMode('login');
@@ -426,8 +441,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="auth-mode-button"
+            disabled={submitting}
             onClick={() => {
               setMode((current) => (current === 'register' ? 'login' : 'register'));
+              setPassword('');
               setError('');
               setErrorField('');
               setNotice('');
