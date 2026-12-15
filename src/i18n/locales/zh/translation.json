@@ -489,7 +489,9 @@
         "selectPlaceholder": "请选择模型",
         "modelId": "模型 ID：{{model}}",
         "remoteOptions": "已同步服务商列表，共 {{count}} 个模型",
-        "presetOptions": "{{count}} 个常用模型可直接切换"
+        "remoteOptionsOne": "已同步服务商列表，共 {{count}} 个模型",
+        "presetOptions": "{{count}} 个常用模型可直接切换",
+        "presetOptionsOne": "{{count}} 个常用模型可直接切换"
       },
       "fetchModels": {
         "button": "拉取模型",

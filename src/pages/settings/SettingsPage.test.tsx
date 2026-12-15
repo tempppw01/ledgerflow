@@ -239,6 +239,16 @@ describe('SettingsPage AI 模型设置', () => {
     expect(modelSelect).toHaveValue('gpt-6.2-sol');
   });
 
+  it('拉取到单个模型时使用单数文案', async () => {
+    aiMocks.fetchAiModels.mockResolvedValue(['deepseek-v4-pro']);
+
+    openAiSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'settings.openai.fetchModels.button' }));
+
+    expect(await screen.findByText('settings.openai.fetchModels.successOne')).toBeInTheDocument();
+    expect(screen.getByText('settings.openai.currentModel.remoteOptionsOne')).toBeInTheDocument();
+  });
+
   it('未选择模型时展示空状态，并禁用模型测试', () => {
     useAiSettings.setState({ model: '' });
 

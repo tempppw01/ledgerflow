@@ -489,7 +489,9 @@
         "selectPlaceholder": "Select a model",
         "modelId": "Model ID: {{model}}",
         "remoteOptions": "Provider catalog synced · {{count}} models",
-        "presetOptions": "{{count}} common models ready to switch"
+        "remoteOptionsOne": "Provider catalog synced · {{count}} model",
+        "presetOptions": "{{count}} common models ready to switch",
+        "presetOptionsOne": "{{count}} common model ready to switch"
       },
       "fetchModels": {
         "button": "Fetch models",

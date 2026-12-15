@@ -445,14 +445,22 @@ export function SettingsPage({
   );
   const modelDisplayLabel = model.trim() ? getAiModelDisplayLabel(model) : '';
   const hasDistinctModelDisplayLabel = Boolean(modelDisplayLabel) && modelDisplayLabel !== model;
+  const remoteModelCount = modelFetchStatus.models.length;
+  const presetModelCount = chatPresets(baseUrl).length;
   const modelPickerSummary =
-    modelFetchStatus.models.length > 0
-      ? t('settings.openai.currentModel.remoteOptions', {
-          count: modelFetchStatus.models.length
-        })
-      : t('settings.openai.currentModel.presetOptions', {
-          count: chatPresets(baseUrl).length
-        });
+    remoteModelCount > 0
+      ? t(
+          remoteModelCount === 1
+            ? 'settings.openai.currentModel.remoteOptionsOne'
+            : 'settings.openai.currentModel.remoteOptions',
+          { count: remoteModelCount }
+        )
+      : t(
+          presetModelCount === 1
+            ? 'settings.openai.currentModel.presetOptionsOne'
+            : 'settings.openai.currentModel.presetOptions',
+          { count: presetModelCount }
+        );
   const embeddingPanelHasContent = Boolean(
     embeddingChannel.enabled ||
     embeddingChannel.baseUrl.trim() ||
