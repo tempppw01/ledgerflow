@@ -67,6 +67,61 @@ describe('CategoriesAccountsPage', () => {
     financeStoreMock.state.updateAccountBalance.mockClear();
   });
 
+  it('includes hidden accounts in totals and searches beyond the first eight', async () => {
+    const previous = financeStoreMock.state.accounts;
+    try {
+      financeStoreMock.state.accounts = Array.from({ length: 9 }, (_, i) => ({
+        ...previous[0],
+        id: String(i),
+        sortOrder: i,
+        name: 'Bank' + i,
+        balance: i === 8 ? -1 : 10
+      }));
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter>
+          <CategoriesAccountsPage />
+        </MemoryRouter>
+      );
+      await user.click(screen.getByRole('button', { name: /资金账户 9/ }));
+      expect(screen.queryByText('Bank8')).toBeNull();
+      expect(screen.getByText('¥79.00')).toBeInTheDocument();
+      await user.type(screen.getByRole('searchbox'), 'Bank8');
+      expect(screen.getByText('Bank8')).toBeInTheDocument();
+      expect(screen.getByText('¥79.00')).toBeInTheDocument();
+    } finally {
+      financeStoreMock.state.accounts = previous;
+    }
+  });
+
+  it('validates duplicate names and precise opening balances with offline presets', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    try {
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter>
+          <CategoriesAccountsPage />
+        </MemoryRouter>
+      );
+      await user.click(screen.getByRole('button', { name: /资金账户 3/ }));
+      await user.click(screen.getByRole('button', { name: /新增账户/ }));
+      const save = screen.getByRole('button', { name: '保存账户' });
+      await user.click(screen.getByRole('button', { name: '支付宝' }));
+      await user.click(save);
+      expect(screen.getByRole('alert')).toHaveTextContent('已存在');
+      await user.click(screen.getByRole('button', { name: '招商银行' }));
+      const amount = screen.getByLabelText('初始余额');
+      await user.type(amount, '123.456');
+      await user.click(save);
+      expect(screen.getByRole('alert')).toHaveTextContent('小数');
+      await user.type(amount, '{Backspace}');
+      await user.click(save);
+      expect(financeStoreMock.state.addAccount).toHaveBeenCalledWith('招商银行', 'debit', 123.45);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('uses the top-right balance as the only balance edit entry', async () => {
     const user = userEvent.setup();
 
@@ -177,9 +232,7 @@ describe('CategoriesAccountsPage', () => {
     expect(await screen.findByText('餐饮')).toBeInTheDocument();
     expect(screen.getByText('外卖')).toBeInTheDocument();
     // 一级分类显示子分类的合计,并和点击后的筛选结果一致。
-    expect(
-      screen.getByRole('button', { name: '查看分类 餐饮 的 1 条交易' })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '查看分类 餐饮 的 1 条交易' })).toBeInTheDocument();
     expect(screen.queryByText('工资')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: '收入分类' }));
@@ -345,16 +398,13 @@ describe('CategoriesAccountsPage', () => {
 
     await screen.findByText('工作餐');
     const node = screen.getByText('工作餐').closest('.category-node') as HTMLElement;
-    const child = Array.from(
-      document.querySelectorAll('.category-node')
-    ).find((el) => el.textContent?.includes('外卖') && el !== node) as HTMLElement | undefined;
+    const child = Array.from(document.querySelectorAll('.category-node')).find(
+      (el) => el.textContent?.includes('外卖') && el !== node
+    ) as HTMLElement | undefined;
     if (!child) throw new Error('child category node not found');
 
     await user.click(within(child).getByRole('button', { name: '编辑' }));
-    await user.selectOptions(
-      screen.getByLabelText('设置分类 外卖 的上级'),
-      'cat-work'
-    );
+    await user.selectOptions(screen.getByLabelText('设置分类 外卖 的上级'), 'cat-work');
     await user.click(within(child).getByRole('button', { name: '保存' }));
 
     expect(financeStoreMock.state.updateCategory).not.toHaveBeenCalled();
@@ -397,6 +447,7 @@ describe('CategoriesAccountsPage', () => {
       </MemoryRouter>
     );
 
+    await user.click(screen.getByRole('button', { name: /标签库/ }));
     const coffeeLabel = await screen.findByText('#咖啡');
     const coffeeRow = coffeeLabel.closest('li');
     expect(coffeeRow).not.toBeNull();
@@ -413,7 +464,13 @@ describe('CategoriesAccountsPage', () => {
     );
   });
   describe('两级分类的折叠', () => {
-    const rootCategory = { id: 'cat-food', name: '餐饮', kind: 'expense', icon: '🍜', sortOrder: 1 };
+    const rootCategory = {
+      id: 'cat-food',
+      name: '餐饮',
+      kind: 'expense',
+      icon: '🍜',
+      sortOrder: 1
+    };
     const childCategory = {
       id: 'cat-lunch',
       name: '午餐外卖',

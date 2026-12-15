@@ -7,17 +7,17 @@ import {
   type KeyboardEvent as ReactKeyboardEvent
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  findDuplicateCategory,
-  useFinanceStore
-} from '../../shared/store/useFinanceStore';
+import { Layers, Tags, Wallet, Search, Pencil, Plus, Landmark } from 'lucide-react';
+import { AccountPresetPicker } from '../../features/accounts/ui/AccountPresetPicker';
+import './workspace.css';
+import { findDuplicateCategory, useFinanceStore } from '../../shared/store/useFinanceStore';
 import { formatCurrencyFixed2 } from '../../shared/lib/format';
 import { useTFallback } from '../../shared/lib/useTFallback';
 import { EmptyState } from '../../shared/ui/EmptyState';
-import { LoadingSkeleton } from '../../shared/ui/LoadingSkeleton';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { ALIPAY_LOGO_URL, WECHAT_LOGO_URL } from '../../shared/config/brandAssets';
 import {
+  ACCOUNT_PRESETS,
   GENERAL_ACCOUNT_TYPES,
   getAccountDisplayIconKind,
   getAccountDisplayIconUrl,
@@ -111,6 +111,31 @@ function inferCategoryAppearance(name: string, kind: 'income' | 'expense') {
 
 type CreateCategoryResult = 'created' | 'invalid' | 'duplicate';
 
+const presets = ACCOUNT_PRESETS.filter((p) => GENERAL_ACCOUNT_TYPES.includes(p.type));
+const bankAliases: Record<string, string> = {
+  工行: '工商银行',
+  建行: '建设银行',
+  农行: '农业银行',
+  中行: '中国银行',
+  招行: '招商银行',
+  交行: '交通银行',
+  浦发: '浦发银行',
+  邮储: '中国邮政储蓄银行',
+  民生: '中国民生银行',
+  兴业: '兴业银行',
+  中信: '中信银行',
+  光大: '中国光大银行',
+  平安: '平安银行',
+  广发: '广发银行',
+  北京: '北京银行',
+  上海: '上海银行'
+};
+const localBanks = Object.values(bankAliases);
+
+function validAmount(raw: string) {
+  return /^[+-]?(?:\d{1,12}(?:\.\d{0,2})?|\.\d{1,2})$/.test(raw.trim());
+}
+
 export function CategoriesAccountsPage() {
   const navigate = useNavigate();
   const tf = useTFallback();
@@ -178,9 +203,8 @@ export function CategoriesAccountsPage() {
   }, [showRootCategoryForm]);
   const [accountName, setAccountName] = useState('');
   const [accountType, setAccountType] = useState<AccountType | ''>('');
-  const [accountInitialBalance, setAccountInitialBalance] = useState('0');
+  const [accountInitialBalance, setAccountInitialBalance] = useState('');
   const [adjustAmounts, setAdjustAmounts] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
   const [pendingDeleteAccountId, setPendingDeleteAccountId] = useState<string | null>(null);
   const [pendingDeleteCategoryId, setPendingDeleteCategoryId] = useState<string | null>(null);
   const [pendingRemoveTagLabel, setPendingRemoveTagLabel] = useState<string | null>(null);
@@ -193,14 +217,49 @@ export function CategoriesAccountsPage() {
   const [editingTagKey, setEditingTagKey] = useState<string | null>(null);
   const [editTagName, setEditTagName] = useState('');
   const [editingBalanceAccountId, setEditingBalanceAccountId] = useState<string | null>(null);
-  const [workspace, setWorkspace] = useState<'categories' | 'accounts'>('categories');
-
+  const [workspace, setWorkspace] = useState<'categories' | 'accounts' | 'tags'>('categories');
+  const [query, setQuery] = useState('');
+  const [banks, setBanks] = useState(localBanks);
+  const [manualType, setManualType] = useState(false);
+  const keyword = query.trim().toLowerCase();
+  const matches = (name: string) => name.toLowerCase().includes(keyword);
   const ACCOUNT_COLLAPSE_THRESHOLD = 8;
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setLoading(false), 120);
-    return () => window.clearTimeout(timer);
-  }, []);
+    if (!showAccountForm || banks !== localBanks) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    // Only download a static directory. Account names and balances stay local.
+    fetch('https://cdn.jsdelivr.net/npm/@ionepub/node-bank@1.0.1/list.json', {
+      signal: controller.signal,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer'
+    })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((rows: unknown) => {
+        if (!Array.isArray(rows) || controller.signal.aborted) return;
+        const names = rows.flatMap((row) =>
+          typeof row === 'string' ? (row.match(/^[一-龥]{2,20}银行(?=\(|$)/)?.[0] ?? []) : []
+        );
+        if (names.length) setBanks([...new Set([...localBanks, ...names])]);
+      })
+      .catch(() => {})
+      .finally(() => clearTimeout(timer));
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [showAccountForm, banks]);
+
+  function closeAccountForm() {
+    setAccountName('');
+    setAccountInitialBalance('');
+    setAccountType('');
+    setManualType(false);
+    setAccountError('');
+    setShowAccountForm(false);
+  }
+  const amountError = tf('categoriesAccounts.invalidAmount', '金额最多 12 位整数、2 位小数。');
 
   /**
    * 真正落地一条分类。一级分类表单与行内「加子分类」共用同一条路径,
@@ -248,6 +307,7 @@ export function CategoriesAccountsPage() {
       setCategoryError(describeCreateFailure(result, categoryName));
       return;
     }
+    setQuery('');
     setCategoryName('');
     setCategoryError('');
     setShowRootCategoryForm(false);
@@ -289,23 +349,34 @@ export function CategoriesAccountsPage() {
   function submitAccount(e: FormEvent) {
     e.preventDefault();
     const normalized = normalizeNameInput(accountName);
-    if (!isValidName(normalized)) {
+    if (!isValidName(normalized) || /[<>]/.test(accountName)) {
       setAccountError(
         tf('categoriesAccounts.error.accountName', '账户名称需为 1-24 个字符，且不能包含 < 或 >。')
       );
       return;
     }
+    if (/\d{12,}/.test(normalized.replace(/[ -]/g, '')))
+      return setAccountError(
+        tf('categoriesAccounts.cardPrivacy', '请使用账户别名或尾号，不要填写完整卡号。')
+      );
+    if (
+      accounts.some(
+        (item) => normalizeNameInput(item.name).toLowerCase() === normalized.toLowerCase()
+      )
+    )
+      return setAccountError(
+        tf('categoriesAccounts.duplicate', '账户名称已存在，可添加用途或尾号区分。')
+      );
     if (!accountType) {
       setAccountError(tf('categoriesAccounts.error.accountType', '请选择账户类型后再添加账户。'));
       return;
     }
-    const initialBalance = Number(accountInitialBalance || '0');
-    addAccount(normalized, accountType, Number.isFinite(initialBalance) ? initialBalance : 0);
-    setAccountName('');
-    setAccountType('');
-    setAccountInitialBalance('0');
-    setAccountError('');
-    setShowAccountForm(false);
+    if (accountInitialBalance && !validAmount(accountInitialBalance))
+      return setAccountError(amountError);
+    addAccount(normalized, accountType, Number(accountInitialBalance));
+    setQuery('');
+    setShowAllAccounts(true);
+    closeAccountForm();
   }
 
   const managedAccounts = useMemo(
@@ -416,18 +487,10 @@ export function CategoriesAccountsPage() {
       });
   }, [activeKindCategories, categoryUsageMap]);
 
-  const childCategoryCount = useMemo(
-    () => orderedCategories.filter((item) => Boolean(item.parentId)).length,
-    [orderedCategories]
+  const visibleTree = categoryTree.filter(
+    ({ root, children }) => matches(root.name) || children.some((child) => matches(child.name))
   );
-
-  const displayAccounts = useMemo(
-    () =>
-      showAllAccounts ? managedAccounts : managedAccounts.slice(0, ACCOUNT_COLLAPSE_THRESHOLD),
-    [managedAccounts, showAllAccounts]
-  );
-
-  const hiddenAccountCount = Math.max(0, managedAccounts.length - displayAccounts.length);
+  const visibleTags = tagGroups.filter((tag) => matches(tag.label));
 
   const accountBalanceMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -448,11 +511,8 @@ export function CategoriesAccountsPage() {
       Number(
         accountBalanceMap.get(accountId) ?? current.balance ?? current.initialBalance ?? 0
       ).toFixed(2);
-    const parsed = Number(raw || '0');
-    if (!Number.isFinite(parsed)) {
-      return;
-    }
-    const normalized = roundMoney(parsed);
+    if (!validAmount(raw)) return;
+    const normalized = roundMoney(Number(raw));
     updateAccountBalance(accountId, normalized);
     setEditingBalances((prev) => ({ ...prev, [accountId]: normalized.toFixed(2) }));
     setEditingBalanceAccountId((prev) => (prev === accountId ? null : prev));
@@ -492,8 +552,9 @@ export function CategoriesAccountsPage() {
   };
 
   const applySingleAdjustment = (accountId: string) => {
-    const value = Number(adjustAmounts[accountId] || '0');
-    if (!Number.isFinite(value) || value === 0) {
+    const raw = adjustAmounts[accountId] || '';
+    const value = Number(raw);
+    if (!validAmount(raw) || value === 0) {
       return;
     }
     const category = categories.find((item) => item.kind === (value > 0 ? 'income' : 'expense'));
@@ -558,7 +619,10 @@ export function CategoriesAccountsPage() {
     const normalized = normalizeNameInput(editCategoryName);
     if (!isValidName(normalized)) {
       setCategoryActionError(
-        tf('categoriesAccounts.error.categoryName', '分类名称需为 1-24 个字符\uFF0C且不能包含 < 或 >。')
+        tf(
+          'categoriesAccounts.error.categoryName',
+          '分类名称需为 1-24 个字符\uFF0C且不能包含 < 或 >。'
+        )
       );
       return;
     }
@@ -603,7 +667,7 @@ export function CategoriesAccountsPage() {
 
   const accountCards = useMemo(
     () =>
-      displayAccounts.map((item) => {
+      managedAccounts.map((item) => {
         const computedBalance =
           accountBalanceMap.get(item.id) ?? Number(item.balance ?? item.initialBalance ?? 0);
         return {
@@ -611,8 +675,15 @@ export function CategoriesAccountsPage() {
           computedBalance
         };
       }),
-    [displayAccounts, accountBalanceMap]
+    [managedAccounts, accountBalanceMap]
   );
+  const filteredAccounts = accountCards.filter(
+    (item) => matches(item.name) || matches(getAccountTypeLabel(item.type))
+  );
+  const displayAccounts = showAllAccounts
+    ? filteredAccounts
+    : filteredAccounts.slice(0, ACCOUNT_COLLAPSE_THRESHOLD);
+  const hiddenAccountCount = filteredAccounts.length - displayAccounts.length;
 
   const removeTagFromAllTransactions = (tagLabel: string) => {
     const normalized = tagLabel.trim().toLowerCase();
@@ -816,10 +887,9 @@ export function CategoriesAccountsPage() {
             className="category-node-main is-toggle"
             aria-expanded={!isCollapsed}
             aria-controls={`category-children-${item.id}`}
-            aria-label={(
-              isCollapsed
-                ? tf('categoriesAccounts.expandCategoryAria', '展开 {name} 的子分类')
-                : tf('categoriesAccounts.collapseCategoryAria', '收起 {name} 的子分类')
+            aria-label={(isCollapsed
+              ? tf('categoriesAccounts.expandCategoryAria', '展开 {name} 的子分类')
+              : tf('categoriesAccounts.collapseCategoryAria', '收起 {name} 的子分类')
             ).replace('{name}', String(item.name))}
             onClick={() => toggleCategoryCollapsed(item.id, childCount > 0)}
           >
@@ -875,12 +945,18 @@ export function CategoriesAccountsPage() {
               aria-label={tf('categoriesAccounts.addChildAria', '新建子分类')}
               onClick={() => openInlineChildForm(item.id)}
             >
-              <span aria-hidden="true">↳</span>
-              {tf('categoriesAccounts.addChild', '子分类')}
+              <Plus size={14} aria-hidden />
+              {tf('categoriesAccounts.subLabel', '子分类')}
             </button>
           ) : null}
-          <button type="button" className="category-action" onClick={() => startEditCategory(item)}>
-            {tf('categoriesAccounts.edit', '编辑')}
+          <button
+            type="button"
+            className="category-action"
+            title={tf('categoriesAccounts.edit', '编辑')}
+            aria-label={tf('categoriesAccounts.edit', '编辑')}
+            onClick={() => startEditCategory(item)}
+          >
+            <Pencil size={15} aria-hidden />
           </button>
           {/*
             排序与删除收进「更多操作」:原来每一行都平铺 +子分类 / 编辑 / ↑ / ↓ / 删除
@@ -889,9 +965,7 @@ export function CategoriesAccountsPage() {
           */}
           <button
             type="button"
-            className={`category-icon-action category-more-toggle${
-              isActionOpen ? ' is-open' : ''
-            }`}
+            className={`category-icon-action category-more-toggle${isActionOpen ? ' is-open' : ''}`}
             aria-expanded={isActionOpen}
             aria-label={tf('categoriesAccounts.moreActionsAria', '{name} 的更多操作').replace(
               '{name}',
@@ -939,147 +1013,149 @@ export function CategoriesAccountsPage() {
       </li>
     );
   };
+  const searchLabel =
+    workspace === 'categories'
+      ? tf('categoriesAccounts.searchCategory', '搜索分类或子分类')
+      : workspace === 'accounts'
+        ? tf('categoriesAccounts.searchAccount', '搜索账户或类型')
+        : tf('categoriesAccounts.searchTag', '搜索标签');
+  function switchView(next: typeof workspace) {
+    setWorkspace(next);
+    setQuery('');
+  }
+  const noResults = (
+    <div className="ledger-empty" role="status">
+      {tf('categoriesAccounts.noMatch', '没有匹配结果')}{' '}
+      <button type="button" onClick={() => setQuery('')}>
+        {tf('categoriesAccounts.clear', '清除搜索')}
+      </button>
+    </div>
+  );
   return (
-    <div className="categories-accounts-page vi-page">
-      <header className="categories-console-header">
-        <div>
-          <p className="categories-console-eyebrow">
-            {tf('categoriesAccounts.eyebrow', '记账设置')}
-          </p>
-          <h2>{tf('nav.categoriesAccounts', '账户与分类')}</h2>
-        </div>
-        <div
-          className="categories-console-stat"
-          aria-label={tf('categoriesAccounts.statAria', '账户与分类概览')}
+    <div className="categories-accounts-page vi-page ledger-settings">
+      <div className="ledger-nav">
+        <nav
+          className="categories-console-tabs"
+          aria-label={tf('categoriesAccounts.tabsAria', '账户与分类工作区')}
         >
-          <strong>{categories.length + managedAccounts.length}</strong>
-          <span>{tf('categoriesAccounts.statUnit', '项基础设置')}</span>
-        </div>
-      </header>
-
-      <nav
-        className="categories-console-tabs"
-        aria-label={tf('categoriesAccounts.tabsAria', '账户与分类工作区')}
-      >
-        <button
-          type="button"
-          className={workspace === 'categories' ? 'is-active' : undefined}
-          aria-current={workspace === 'categories' ? 'page' : undefined}
-          onClick={() => setWorkspace('categories')}
-        >
-          <span className="categories-tab-icon" aria-hidden="true">▤</span>
-          {tf('categoriesAccounts.tabCategories', '分类与标签')}{' '}
-          <span>{categories.length + tagGroups.length}</span>
-        </button>
-        <button
-          type="button"
-          className={workspace === 'accounts' ? 'is-active' : undefined}
-          aria-current={workspace === 'accounts' ? 'page' : undefined}
-          onClick={() => setWorkspace('accounts')}
-        >
-          <span className="categories-tab-icon" aria-hidden="true">▣</span>
-          {tf('categoriesAccounts.tabAccounts', '资金账户')} <span>{managedAccounts.length}</span>
-        </button>
-      </nav>
-
+          <button
+            type="button"
+            className={workspace === 'categories' ? 'is-active' : undefined}
+            aria-current={workspace === 'categories' ? 'page' : undefined}
+            onClick={() => switchView('categories')}
+          >
+            <Layers size={17} />
+            {tf('categoriesAccounts.categoryTab', '收支分类')} <span>{categories.length}</span>
+          </button>
+          <button
+            type="button"
+            className={workspace === 'tags' ? 'is-active' : undefined}
+            aria-current={workspace === 'tags' ? 'page' : undefined}
+            onClick={() => switchView('tags')}
+          >
+            <Tags size={17} />
+            {tf('categoriesAccounts.tagLibraryTitle', '标签库')} <span>{tagGroups.length}</span>
+          </button>
+          <button
+            type="button"
+            className={workspace === 'accounts' ? 'is-active' : undefined}
+            aria-current={workspace === 'accounts' ? 'page' : undefined}
+            onClick={() => switchView('accounts')}
+          >
+            <Wallet size={17} />
+            {tf('categoriesAccounts.tabAccounts', '资金账户')} <span>{managedAccounts.length}</span>
+          </button>
+        </nav>
+        <label className="ledger-search">
+          <Search size={16} />
+          <input
+            type="search"
+            value={query}
+            aria-label={searchLabel}
+            placeholder={searchLabel}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+      </div>
       {workspace === 'categories' ? (
         <section className="categories-console-workspace">
-          <header className="categories-accounts-head">
-            <div>
-              <span className="categories-console-kicker">
-                {tf('categoriesAccounts.categoriesKicker', '分类与标签')}
-              </span>
-              <h2>{tf('categoriesAccounts.categoriesTitle', '分类与标签管理')}</h2>
-            </div>
+          <h2 className="ledger-sr">
+            {tf('categoriesAccounts.categoriesTitle', '分类与标签管理')}
+          </h2>
+          <div className="ledger-bar">
             <div
-              className="categories-accounts-metrics"
-              aria-label={tf('categoriesAccounts.categoriesMetricsAria', '分类统计')}
+              className="category-kind-switch"
+              role="tablist"
+              aria-label={tf('categoriesAccounts.kindTabsAria', '分类收支类型')}
             >
-              <span className="metric-chip">
-                {tf('categoriesAccounts.metricRoot', '一级分类')}{' '}
-                <strong>{rootCategoryOptions.length}</strong>
-              </span>
-              <span className="metric-chip">
-                {tf('categoriesAccounts.metricChild', '子分类')}{' '}
-                <strong>{childCategoryCount}</strong>
-              </span>
-              <span className="metric-chip">
-                {tf('categoriesAccounts.metricTag', '标签')} <strong>{tagGroups.length}</strong>
-              </span>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={categoryKind === 'expense'}
+                className={categoryKind === 'expense' ? 'is-active' : undefined}
+                onClick={() => {
+                  setQuery('');
+                  setCategoryKind('expense');
+                  setEditingCategoryId(null);
+                }}
+              >
+                {tf('categoriesAccounts.kindExpense', '支出分类')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={categoryKind === 'income'}
+                className={categoryKind === 'income' ? 'is-active' : undefined}
+                onClick={() => {
+                  setQuery('');
+                  setCategoryKind('income');
+                  setEditingCategoryId(null);
+                }}
+              >
+                {tf('categoriesAccounts.kindIncome', '收入分类')}
+              </button>
             </div>
-          </header>
 
-          <div
-            className="category-kind-switch"
-            role="tablist"
-            aria-label={tf('categoriesAccounts.kindTabsAria', '分类收支类型')}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={categoryKind === 'expense'}
-              className={categoryKind === 'expense' ? 'is-active' : undefined}
-              onClick={() => {
-                setCategoryKind('expense');
-                setEditingCategoryId(null);
-              }}
-            >
-              {tf('categoriesAccounts.kindExpense', '支出分类')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={categoryKind === 'income'}
-              className={categoryKind === 'income' ? 'is-active' : undefined}
-              onClick={() => {
-                setCategoryKind('income');
-                setEditingCategoryId(null);
-              }}
-            >
-              {tf('categoriesAccounts.kindIncome', '收入分类')}
-            </button>
+            <div className="category-root-create-tools">
+              <button
+                type="button"
+                className="primary ledger-create"
+                aria-expanded={showRootCategoryForm}
+                onClick={() => setShowRootCategoryForm((value) => !value)}
+              >
+                <Plus size={16} aria-hidden />
+                {tf('categoriesAccounts.addRoot', '一级分类')}
+              </button>
+            </div>
           </div>
-
-          <div className="category-root-create-tools">
-            <button
-              type="button"
-              className="category-add-root-trigger"
-              aria-expanded={showRootCategoryForm}
-              onClick={() => setShowRootCategoryForm((value) => !value)}
-            >
-              <span aria-hidden="true">＋</span>
-              {tf('categoriesAccounts.addRoot', '一级分类')}
-            </button>
-            {showRootCategoryForm ? (
-              <form onSubmit={submitCategory} className="category-root-create-form">
-                <input
-                  ref={categoryNameInputRef}
-                  placeholder={
-                    categoryKind === 'expense'
-                      ? tf('categoriesAccounts.newExpensePlaceholder', '新增支出分类')
-                      : tf('categoriesAccounts.newIncomePlaceholder', '新增收入分类')
-                  }
-                  value={categoryName}
-                  onChange={(event) => {
-                    setCategoryName(event.target.value);
-                    if (categoryError) setCategoryError('');
-                  }}
-                  maxLength={24}
-                  aria-label={tf('categoriesAccounts.newCategoryNameAria', '新增分类名称')}
-                />
-                <button className="primary" type="submit">
-                  {tf('categoriesAccounts.add', '添加')}
-                </button>
-                <button type="button" onClick={() => setShowRootCategoryForm(false)}>
-                  {tf('confirmDialog.cancel', '取消')}
-                </button>
-                {categoryError ? <small className="error">{categoryError}</small> : null}
-              </form>
-            ) : null}
-          </div>
-
-          {loading ? (
-            <LoadingSkeleton lines={4} />
+          {showRootCategoryForm ? (
+            <form onSubmit={submitCategory} className="category-root-create-form">
+              <input
+                ref={categoryNameInputRef}
+                placeholder={
+                  categoryKind === 'expense'
+                    ? tf('categoriesAccounts.newExpensePlaceholder', '新增支出分类')
+                    : tf('categoriesAccounts.newIncomePlaceholder', '新增收入分类')
+                }
+                value={categoryName}
+                onChange={(event) => {
+                  setCategoryName(event.target.value);
+                  if (categoryError) setCategoryError('');
+                }}
+                maxLength={24}
+                aria-label={tf('categoriesAccounts.newCategoryNameAria', '新增分类名称')}
+              />
+              <button className="primary" type="submit">
+                {tf('categoriesAccounts.add', '添加')}
+              </button>
+              <button type="button" onClick={() => setShowRootCategoryForm(false)}>
+                {tf('confirmDialog.cancel', '取消')}
+              </button>
+              {categoryError ? <small className="error">{categoryError}</small> : null}
+            </form>
+          ) : null}
+          {keyword && !visibleTree.length ? (
+            noResults
           ) : categoryTree.length === 0 ? (
             <EmptyState
               title={tf('categoriesAccounts.emptyCategoriesTitle', '暂无分类')}
@@ -1091,27 +1167,27 @@ export function CategoriesAccountsPage() {
             />
           ) : (
             <section className="categories-fold-block">
-              <div className="category-block-head">
-                <strong>{tf('categoriesAccounts.structureTitle', '分类结构')}</strong>
-                <div className="category-block-tools">
-                  <small>
-                    {categoryKind === 'expense'
-                      ? tf('categoriesAccounts.kindExpenseShort', '支出')
-                      : tf('categoriesAccounts.kindIncomeShort', '收入')}
-                  </small>
-                </div>
+              <div className="ledger-caption">
+                <strong>
+                  {tf('categoriesAccounts.metricRoot', '一级分类')} {categoryTree.length} ·{' '}
+                  {tf('categoriesAccounts.metricChild', '子分类')}{' '}
+                  {activeKindCategories.length - categoryTree.length}
+                </strong>
+                <span>{tf('categoriesAccounts.rowHead', '关联交易 / 操作')}</span>
               </div>
               <ul className="category-tree">
-                {categoryTree.map(({ root, children, totalCount }) => {
+                {visibleTree.map(({ root, children, totalCount }) => {
                   /*
                    * 有子分类:按「被收起的 id」判定(默认展开,保持原行为)。
                    * 没有子分类:默认收起,只有用户点开过才展开 —— 否则十几个空分类
                    * 同时显示「还没有子分类」,全是噪音。
                    */
                   const isCollapsed =
-                    children.length > 0
-                      ? collapsedCategoryIds.includes(root.id)
-                      : !expandedEmptyCategoryIds.includes(root.id);
+                    keyword && children.some((child) => matches(child.name))
+                      ? false
+                      : children.length > 0
+                        ? collapsedCategoryIds.includes(root.id)
+                        : !expandedEmptyCategoryIds.includes(root.id);
                   return (
                     <li key={root.id} className="category-group">
                       <ul className="category-group-list" id={`category-children-${root.id}`}>
@@ -1133,10 +1209,7 @@ export function CategoriesAccountsPage() {
                         {/* 展开后原地新增子分类:不用再滚回页面顶部的表单。 */}
                         {isCollapsed || inlineChildParentId !== root.id ? null : (
                           <li className="category-node is-inline-add">
-                            <form
-                              className="category-inline-add-form"
-                              onSubmit={submitInlineChild}
-                            >
+                            <form className="category-inline-add-form" onSubmit={submitInlineChild}>
                               <span className="category-node-caret-spacer" aria-hidden="true" />
                               <input
                                 ref={inlineChildInputRef}
@@ -1176,25 +1249,27 @@ export function CategoriesAccountsPage() {
                                 {tf('confirmDialog.cancel', '取消')}
                               </button>
                             </form>
-                            {inlineChildError ? <small className="error">{inlineChildError}</small> : null}
+                            {inlineChildError ? (
+                              <small className="error">{inlineChildError}</small>
+                            ) : null}
                           </li>
                         )}
                         {/* 展开后确实没有子分类时给个明确交代,否则「展开了却什么都没有」很像坏了。 */}
-                        {isCollapsed || children.length > 0 || inlineChildParentId === root.id
-                          ? null
-                          : (
-                              <li className="category-node is-child category-empty-children">
-                                <span className="category-node-main">
-                                  <span className="category-node-caret-spacer" aria-hidden="true" />
-                                  <small>
-                                    {tf(
-                                      'categoriesAccounts.emptyChildrenHint',
-                                      '还没有子分类,点右侧「+子分类」添加'
-                                    )}
-                                  </small>
-                                </span>
-                              </li>
-                            )}
+                        {isCollapsed ||
+                        children.length > 0 ||
+                        inlineChildParentId === root.id ? null : (
+                          <li className="category-node is-child category-empty-children">
+                            <span className="category-node-main">
+                              <span className="category-node-caret-spacer" aria-hidden="true" />
+                              <small>
+                                {tf(
+                                  'categoriesAccounts.emptyChildrenHint',
+                                  '还没有子分类,点右侧「+子分类」添加'
+                                )}
+                              </small>
+                            </span>
+                          </li>
+                        )}
                       </ul>
                     </li>
                   );
@@ -1202,185 +1277,235 @@ export function CategoriesAccountsPage() {
               </ul>
             </section>
           )}
-
-          <section className="categories-fold-block categories-fold-block-tags">
-            <div className="category-block-head">
-              <strong>{tf('categoriesAccounts.tagLibraryTitle', '标签库')}</strong>
-            </div>
-            {tagGroups.length === 0 ? (
-              <EmptyState
-                title={tf('categoriesAccounts.emptyTagsTitle', '暂无标签')}
-                description={tf(
-                  'categoriesAccounts.emptyTagsDescription',
-                  '在交易里加标签后会自动汇总到这里。'
-                )}
-                icon="🏷️"
-              />
-            ) : (
-              <ul className="tag-manage-list">
-                {tagGroups.map((tag) => (
-                  <li key={tag.key} className="tag-manage-item">
-                    {editingTagKey === tag.key ? (
-                      <form
-                        className="tag-rename-form"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          renameTag(tag.label, editTagName);
+        </section>
+      ) : workspace === 'tags' ? (
+        <section className="categories-fold-block categories-fold-block-tags">
+          <div className="category-block-head">
+            <strong>{tf('categoriesAccounts.tagLibraryTitle', '标签库')}</strong>
+          </div>
+          {keyword && !visibleTags.length ? (
+            noResults
+          ) : tagGroups.length === 0 ? (
+            <EmptyState
+              title={tf('categoriesAccounts.emptyTagsTitle', '暂无标签')}
+              description={tf(
+                'categoriesAccounts.emptyTagsDescription',
+                '在交易里加标签后会自动汇总到这里。'
+              )}
+              icon="🏷️"
+            />
+          ) : (
+            <ul className="tag-manage-list">
+              {visibleTags.map((tag) => (
+                <li key={tag.key} className="tag-manage-item">
+                  {editingTagKey === tag.key ? (
+                    <form
+                      className="tag-rename-form"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        renameTag(tag.label, editTagName);
+                      }}
+                    >
+                      <input
+                        value={editTagName}
+                        onChange={(event) => setEditTagName(event.target.value)}
+                        maxLength={24}
+                        aria-label={tf(
+                          'categoriesAccounts.renameTagAria',
+                          '重命名标签 {name}'
+                        ).replace('{name}', String(tag.label))}
+                        autoFocus
+                      />
+                      <button className="primary" type="submit">
+                        {tf('common.save', '保存')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingTagKey(null);
+                          setEditTagName('');
                         }}
                       >
-                        <input
-                          value={editTagName}
-                          onChange={(event) => setEditTagName(event.target.value)}
-                          maxLength={24}
-                          aria-label={tf(
-                            'categoriesAccounts.renameTagAria',
-                            '重命名标签 {name}'
-                          ).replace('{name}', String(tag.label))}
-                          autoFocus
-                        />
-                        <button className="primary" type="submit">
-                          {tf('common.save', '保存')}
-                        </button>
+                        {tf('confirmDialog.cancel', '取消')}
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className="tag-manage-name">#{tag.label}</span>
+                      <button
+                        type="button"
+                        className="category-count-chip"
+                        onClick={() =>
+                          navigate(`/transactions?keyword=${encodeURIComponent(tag.label)}`)
+                        }
+                      >
+                        {tag.count} {tf('categoriesAccounts.countItems', '条')}
+                      </button>
+                      <span className="tag-manage-actions">
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditingTagKey(null);
-                            setEditTagName('');
-                          }}
+                          className="category-action"
+                          onClick={() => startEditTag(tag)}
                         >
-                          {tf('confirmDialog.cancel', '取消')}
+                          {tf('categoriesAccounts.rename', '重命名')}
                         </button>
-                      </form>
-                    ) : (
-                      <>
-                        <span className="tag-manage-name">#{tag.label}</span>
-                        <button
-                          type="button"
-                          className="category-count-chip"
-                          onClick={() =>
-                            navigate(`/transactions?keyword=${encodeURIComponent(tag.label)}`)
+                        <select
+                          aria-label={tf(
+                            'categoriesAccounts.mergeTargetAria',
+                            '选择 {name} 的合并目标'
+                          ).replace('{name}', String(tag.label))}
+                          value={mergeTargetByTag[tag.key] || ''}
+                          onChange={(event) =>
+                            setMergeTargetByTag((prev) => ({
+                              ...prev,
+                              [tag.key]: event.target.value
+                            }))
                           }
                         >
-                          {tag.count} {tf('categoriesAccounts.countItems', '条')}
+                          <option value="">
+                            {tf('categoriesAccounts.mergeIntoPlaceholder', '合并到…')}
+                          </option>
+                          {tagGroups
+                            .filter((item) => item.key !== tag.key)
+                            .map((item) => (
+                              <option key={item.key} value={item.label}>
+                                {item.label}
+                              </option>
+                            ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="category-action"
+                          onClick={() =>
+                            mergeTagIntoAnother(tag.label, mergeTargetByTag[tag.key] || '')
+                          }
+                        >
+                          {tf('categoriesAccounts.merge', '合并')}
                         </button>
-                        <span className="tag-manage-actions">
-                          <button
-                            type="button"
-                            className="category-action"
-                            onClick={() => startEditTag(tag)}
-                          >
-                            {tf('categoriesAccounts.rename', '重命名')}
-                          </button>
-                          <select
-                            aria-label={tf(
-                              'categoriesAccounts.mergeTargetAria',
-                              '选择 {name} 的合并目标'
-                            ).replace('{name}', String(tag.label))}
-                            value={mergeTargetByTag[tag.key] || ''}
-                            onChange={(event) =>
-                              setMergeTargetByTag((prev) => ({
-                                ...prev,
-                                [tag.key]: event.target.value
-                              }))
-                            }
-                          >
-                            <option value="">
-                              {tf('categoriesAccounts.mergeIntoPlaceholder', '合并到…')}
-                            </option>
-                            {tagGroups
-                              .filter((item) => item.key !== tag.key)
-                              .map((item) => (
-                                <option key={item.key} value={item.label}>
-                                  {item.label}
-                                </option>
-                              ))}
-                          </select>
-                          <button
-                            type="button"
-                            className="category-action"
-                            onClick={() =>
-                              mergeTagIntoAnother(tag.label, mergeTargetByTag[tag.key] || '')
-                            }
-                          >
-                            {tf('categoriesAccounts.merge', '合并')}
-                          </button>
-                          <button
-                            type="button"
-                            className="category-icon-action is-danger"
-                            aria-label={tf(
-                              'categoriesAccounts.deleteTagAria',
-                              '删除标签 {name}'
-                            ).replace('{name}', String(tag.label))}
-                            onClick={() => setPendingRemoveTagLabel(tag.label)}
-                          >
-                            {tf('categoriesAccounts.delete', '删除')}
-                          </button>
-                        </span>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                        <button
+                          type="button"
+                          className="category-icon-action is-danger"
+                          aria-label={tf(
+                            'categoriesAccounts.deleteTagAria',
+                            '删除标签 {name}'
+                          ).replace('{name}', String(tag.label))}
+                          onClick={() => setPendingRemoveTagLabel(tag.label)}
+                        >
+                          {tf('categoriesAccounts.delete', '删除')}
+                        </button>
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : (
         <section className="accounts-console-workspace">
-          <header className="categories-accounts-head">
-            <div>
-              <span className="categories-console-kicker">
-                {tf('categoriesAccounts.accountsKicker', '账户与资金')}
-              </span>
-              <h2>{tf('categoriesAccounts.accountsTitle', '账户管理')}</h2>
-            </div>
-            <div
-              className="categories-accounts-metrics"
-              aria-label={tf('categoriesAccounts.accountsMetricsAria', '账户统计')}
-            >
-              <span className="metric-chip metric-chip-highlight">
-                {tf('categoriesAccounts.totalBalance', '当前总余额')}{' '}
-                <strong>{formatCurrencyFixed2(totalBalance)}</strong>
-              </span>
-              <span className="metric-chip">
-                {tf('categoriesAccounts.negativeBalance', '负余额')}{' '}
-                <strong>{negativeAccounts}</strong>
-              </span>
-            </div>
-          </header>
+          <h2 className="ledger-sr">{tf('categoriesAccounts.accountsTitle', '账户管理')}</h2>
+          <div className="ledger-bar">
+            <dl className="ledger-totals">
+              <div>
+                <dt>{tf('categoriesAccounts.totalBalance', '当前总余额')}</dt>
+                <dd>{formatCurrencyFixed2(totalBalance)}</dd>
+              </div>
+              <div>
+                <dt>{tf('categoriesAccounts.negativeBalance', '负余额')}</dt>
+                <dd>{negativeAccounts}</dd>
+              </div>
+            </dl>
+            {!showAccountForm && (
+              <button
+                className="primary ledger-create"
+                type="button"
+                onClick={() => setShowAccountForm(true)}
+              >
+                <Plus size={16} aria-hidden />
+                {tf('categoriesAccounts.newAccount', '新增账户')}
+              </button>
+            )}
+          </div>
 
           {showAccountForm ? (
             <form onSubmit={submitAccount} className="account-create-form">
+              <strong>{tf('categoriesAccounts.quickFill', '常用账户')}</strong>
+              <AccountPresetPicker
+                presets={presets}
+                onSelect={(preset) => {
+                  setAccountName(preset.name);
+                  setAccountType(preset.type);
+                  setManualType(false);
+                  setAccountError('');
+                }}
+              />
               <div className="account-create-grid">
                 <div className="field">
-                  <label>{tf('categoriesAccounts.accountName', '账户名称')}</label>
+                  <label htmlFor="ledger-name">
+                    {tf('categoriesAccounts.accountName', '账户名称')}
+                  </label>
                   <input
-                    placeholder={tf(
-                      'categoriesAccounts.accountNamePlaceholder',
-                      '如：招商银行卡 / 零钱 / 花呗'
-                    )}
+                    autoFocus
+                    id="ledger-name"
+                    autoComplete="off"
+                    placeholder={tf('categoriesAccounts.alias', '如：工资卡、招商银行 1234')}
                     value={accountName}
                     onChange={(e) => {
-                      setAccountName(e.target.value);
+                      const name = e.target.value;
+                      setAccountName(name);
+                      if (!manualType)
+                        setAccountType(
+                          presets.find((p) => name.startsWith(p.name))?.type ??
+                            (name.includes('银行') ? 'debit' : '')
+                        );
                       if (accountError) setAccountError('');
                     }}
                     maxLength={24}
                   />
+                  {accountName.trim() && !banks.includes(accountName.trim()) && (
+                    <div className="ledger-bank-options">
+                      {banks
+                        .filter(
+                          (bank) =>
+                            bank.includes(accountName.trim()) ||
+                            bankAliases[accountName.trim()] === bank
+                        )
+                        .sort(
+                          (a, b) =>
+                            Number(b === bankAliases[accountName.trim()]) -
+                              Number(a === bankAliases[accountName.trim()]) || a.length - b.length
+                        )
+                        .slice(0, 5)
+                        .map((bank) => (
+                          <button
+                            type="button"
+                            key={bank}
+                            onClick={() => {
+                              setAccountName(bank);
+                              if (!manualType) setAccountType('debit');
+                              setAccountError('');
+                            }}
+                          >
+                            <Landmark size={14} />
+                            {bank}
+                          </button>
+                        ))}
+                    </div>
+                  )}
                 </div>
                 <div className="field">
-                  <label>{tf('categoriesAccounts.accountTypeLabel', '账户类型')}</label>
-                  {/*
-                    这里是有意保留 emoji 的:原生 <select> 的 <option> 只能放文本,
-                    塞不进 SVG(浏览器对 option 内的元素支持不可靠)。
-                    账户卡片那边的回退图标已改成线性 SVG(见 AccountIcon),
-                    这一处属于「原生控件限制」而不是遗漏。
-
-                    选项不手写:直接来自 GENERAL_ACCOUNT_TYPES,
-                    这样「列表里能管理的类型」和「这里能创建的类型」不会各走各的。
-                  */}
+                  <label htmlFor="ledger-type">
+                    {tf('categoriesAccounts.accountTypeLabel', '账户类型')}
+                  </label>
                   <select
+                    id="ledger-type"
                     aria-label={tf('categoriesAccounts.accountTypeLabel', '账户类型')}
                     value={accountType}
-                    onChange={(e) => setAccountType(e.target.value as AccountType | '')}
+                    onChange={(e) => {
+                      setManualType(Boolean(e.target.value));
+                      setAccountType(e.target.value as AccountType | '');
+                      setAccountError('');
+                    }}
                   >
                     <option value="">
                       {tf('categoriesAccounts.accountTypePlaceholder', '请选择类型')}
@@ -1396,24 +1521,29 @@ export function CategoriesAccountsPage() {
                   </select>
                 </div>
                 <div className="field">
-                  <label>{tf('categoriesAccounts.initialBalance', '初始余额')}</label>
+                  <label htmlFor="ledger-opening">
+                    {tf('categoriesAccounts.initialBalance', '初始余额')}
+                  </label>
                   <input
-                    type="number"
-                    placeholder="0"
+                    id="ledger-opening"
+                    inputMode="decimal"
+                    placeholder={tf('categoriesAccounts.optionalZero', '选填，默认 0.00')}
                     value={accountInitialBalance}
-                    onChange={(e) => setAccountInitialBalance(e.target.value)}
+                    onChange={(e) => {
+                      setAccountInitialBalance(e.target.value);
+                      setAccountError('');
+                    }}
                   />
                 </div>
               </div>
+              {accountError && (
+                <small className="error" role="alert">
+                  {accountError}
+                </small>
+              )}
               <div className="account-create-actions">
                 <div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAccountForm(false);
-                      setAccountError('');
-                    }}
-                  >
+                  <button type="button" onClick={closeAccountForm}>
                     {tf('confirmDialog.cancel', '取消')}
                   </button>
                   <button className="primary" type="submit">
@@ -1422,20 +1552,9 @@ export function CategoriesAccountsPage() {
                 </div>
               </div>
             </form>
-          ) : (
-            <div className="account-create-toolbar">
-              <div>
-                <strong>{tf('categoriesAccounts.tabAccounts', '资金账户')}</strong>
-              </div>
-              <button className="primary" type="button" onClick={() => setShowAccountForm(true)}>
-                {tf('categoriesAccounts.addAccount', '＋ 新增账户')}
-              </button>
-            </div>
-          )}
-          {accountError ? <small className="error">{accountError}</small> : null}
-
-          {loading ? (
-            <LoadingSkeleton lines={4} />
+          ) : null}
+          {keyword && !filteredAccounts.length ? (
+            noResults
           ) : managedAccounts.length === 0 ? (
             <EmptyState
               title={tf('categoriesAccounts.emptyAccountsTitle', '暂无账户')}
@@ -1448,7 +1567,7 @@ export function CategoriesAccountsPage() {
           ) : (
             <>
               <div className="account-card-grid">
-                {accountCards.map((item) => {
+                {displayAccounts.map((item) => {
                   const balanceValue =
                     editingBalances[item.id] ?? Number(item.computedBalance || 0).toFixed(2);
                   const isEditingBalance = editingBalanceAccountId === item.id;
@@ -1499,6 +1618,8 @@ export function CategoriesAccountsPage() {
                               <input
                                 className="account-balance-input account-card-balance-editor-input"
                                 type="number"
+                                step="0.01"
+                                aria-invalid={!validAmount(balanceValue)}
                                 inputMode="decimal"
                                 aria-label={`account-balance-editor-${item.id}`}
                                 placeholder={tf(
@@ -1518,7 +1639,16 @@ export function CategoriesAccountsPage() {
                                 autoFocus
                               />
                               <div className="account-card-balance-editor-actions">
-                                <button type="button" onClick={() => applyAccountBalance(item.id)}>
+                                {!validAmount(balanceValue) && (
+                                  <small className="error" role="alert">
+                                    {amountError}
+                                  </small>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={!validAmount(balanceValue)}
+                                  onClick={() => applyAccountBalance(item.id)}
+                                >
                                   {tf('common.save', '保存')}
                                 </button>
                                 <button
@@ -1538,20 +1668,13 @@ export function CategoriesAccountsPage() {
                                     ? 'account-card-balance-negative'
                                     : 'account-card-balance-positive'
                                 }`}
-                                onDoubleClick={() =>
-                                  startEditBalance(item.id, item.computedBalance)
-                                }
-                                title={tf('categoriesAccounts.balanceEditTitle', '双击编辑余额')}
+                                onClick={() => startEditBalance(item.id, item.computedBalance)}
+                                title={tf('categoriesAccounts.calibrate', '校准余额')}
                                 aria-label={`account-balance-display-${item.id}`}
                               >
-                                {formatCurrencyFixed2(item.computedBalance)}
+                                {formatCurrencyFixed2(item.computedBalance)}{' '}
+                                <Pencil size={14} aria-hidden />
                               </button>
-                              <small>
-                                {tf(
-                                  'categoriesAccounts.balanceAutoHint',
-                                  '按交易自动汇总，双击可校准'
-                                )}
-                              </small>
                             </>
                           )}
                         </div>
@@ -1565,6 +1688,7 @@ export function CategoriesAccountsPage() {
                             <input
                               className="account-balance-input"
                               type="number"
+                              step="0.01"
                               placeholder={tf(
                                 'categoriesAccounts.adjustmentPlaceholder',
                                 '+收入 / -支出'
@@ -1578,7 +1702,17 @@ export function CategoriesAccountsPage() {
                               }
                             />
                           </label>
-                          <button type="button" onClick={() => applySingleAdjustment(item.id)}>
+                          {adjustAmounts[item.id] && !validAmount(adjustAmounts[item.id]) && (
+                            <small className="error">{amountError}</small>
+                          )}
+                          <button
+                            type="button"
+                            disabled={
+                              !validAmount(adjustAmounts[item.id] || '') ||
+                              !Number(adjustAmounts[item.id])
+                            }
+                            onClick={() => applySingleAdjustment(item.id)}
+                          >
                             {tf('categoriesAccounts.addAdjustment', '添加单笔调整')}
                           </button>
                           <button
@@ -1615,11 +1749,11 @@ export function CategoriesAccountsPage() {
                 })}
               </div>
 
-              {managedAccounts.length > ACCOUNT_COLLAPSE_THRESHOLD ? (
+              {filteredAccounts.length > ACCOUNT_COLLAPSE_THRESHOLD ? (
                 <div className="row" style={{ justifyContent: 'space-between', marginTop: 10 }}>
                   <small style={{ color: 'var(--color-text-secondary)' }}>
                     {tf('categoriesAccounts.shownPrefix', '已显示')} {displayAccounts.length}/
-                    {managedAccounts.length}
+                    {filteredAccounts.length}
                   </small>
                   <button type="button" onClick={() => setShowAllAccounts((prev) => !prev)}>
                     {showAllAccounts

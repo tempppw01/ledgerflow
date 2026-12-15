@@ -1,0 +1,202 @@
+.ledger-settings {
+  container-type: inline-size;
+  min-width: 0;
+}
+.ledger-sr {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ledger-nav,
+.ledger-bar,
+.ledger-caption,
+.ledger-totals,
+.ledger-bank-options,
+.ledger-empty {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.ledger-nav {
+  border-bottom: 1px solid var(--color-divider);
+}
+.ledger-nav .categories-console-tabs {
+  border: 0;
+}
+.ledger-nav .categories-console-tabs button,
+.ledger-settings .ledger-create,
+.ledger-settings .category-add-child-action,
+.ledger-bank-options button,
+.ledger-settings .account-card-balance-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.ledger-nav .categories-console-tabs button {
+  min-height: 52px;
+  font-size: 15px;
+}
+.ledger-nav .categories-console-tabs button.is-active,
+.ledger-nav .categories-console-tabs button.is-active span {
+  color: var(--color-primary);
+}
+.ledger-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--color-text-secondary);
+}
+.ledger-search svg {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+}
+.ledger-settings .ledger-search input {
+  height: 36px;
+  min-width: 0;
+  padding-left: 34px;
+  width: 100%;
+}
+.ledger-settings .ledger-create {
+  height: 38px;
+  font-weight: 600;
+}
+.ledger-settings .category-kind-switch {
+  border-radius: 8px;
+  padding: 3px;
+}
+.ledger-settings .category-kind-switch button {
+  border-radius: 5px;
+  min-height: 30px;
+}
+.ledger-caption {
+  font-size: 12px;
+  background: var(--color-surface-muted);
+  border-block: 1px solid var(--color-divider);
+  color: var(--color-text-secondary);
+  padding: 10px 12px;
+}
+.ledger-settings .category-node {
+  padding-inline: 10px;
+  min-height: 50px;
+}
+.ledger-settings .category-add-child-action {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-secondary);
+}
+.ledger-settings .category-node:hover .category-add-child-action,
+.ledger-settings .category-action:hover {
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 9%, transparent);
+}
+.ledger-settings .category-node-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 17px;
+}
+.ledger-settings .category-count-chip {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.ledger-totals {
+  margin: 0;
+  gap: 24px;
+}
+.ledger-totals dt {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.ledger-totals dd {
+  margin: 4px 0 0;
+  font-size: 21px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ledger-settings .account-create-form {
+  display: grid;
+  gap: 14px;
+  padding: 16px 0;
+  border-block: 1px solid var(--color-divider);
+}
+.ledger-settings .account-preset-picker,
+.ledger-bank-options {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.ledger-settings .account-preset-chip,
+.ledger-bank-options button {
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.ledger-settings .account-create-grid {
+  grid-template-columns: 1.5fr 1fr 1fr;
+  align-items: start;
+}
+.ledger-settings .account-create-grid .field {
+  min-width: 0;
+}
+.ledger-settings .account-create-grid :is(input, select) {
+  height: 40px;
+  width: 100%;
+}
+.ledger-empty {
+  justify-content: center;
+  padding-block: 36px;
+}
+@container (max-width:720px) {
+  .ledger-nav {
+    border: 0;
+    gap: 10px;
+  }
+  .ledger-nav .categories-console-tabs,
+  .ledger-search {
+    width: 100%;
+  }
+  .ledger-nav .categories-console-tabs button {
+    flex: 1 0 auto;
+    min-height: 42px;
+    padding: 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .ledger-settings .account-create-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ledger-settings .category-node {
+    padding-inline: 0;
+  }
+}
+@container (max-width:420px) {
+  .ledger-nav .categories-console-tabs button span {
+    display: none;
+  }
+  .ledger-settings .category-kind-switch button,
+  .ledger-settings .ledger-create {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .ledger-settings .category-node-actions {
+    gap: 1px;
+  }
+  .ledger-settings .category-add-child-action {
+    padding-inline: 4px;
+  }
+  .ledger-settings .ledger-totals {
+    gap: 12px;
+  }
+  .ledger-totals dd {
+    font-size: 17px;
+  }
+}
