@@ -9,7 +9,8 @@ import {
   EyeOff,
   SlidersHorizontal,
   ListFilter,
-  Plus
+  Plus,
+  FileUp
 } from 'lucide-react';
 import {
   TransactionDatePreset,
@@ -24,7 +25,6 @@ import {
   getMinColumnWidth,
   MAX_COLUMN_WIDTH
 } from '../model/transactionColumns';
-import { BillImportMode } from '../../../shared/lib/billImport';
 import { CALENDAR_ICON_URL } from '../../../shared/config/brandAssets';
 import { DatePicker } from '../../../shared/ui/DatePicker';
 import { useTFallback } from '../../../shared/lib/useTFallback';
@@ -38,12 +38,7 @@ interface TransactionFiltersProps {
   onDateFromChange: (value: string) => void;
   onDateToChange: (value: string) => void;
   onClear: () => void;
-  onExport: () => void;
-  onImportWechat: () => void;
-  onImportAlipay: () => void;
-  importMode: BillImportMode;
-  onImportModeChange: (mode: BillImportMode) => void;
-  onCheckDuplicates: () => void;
+  onOpenImportCenter: () => void;
   columnOptions: Array<{ key: TransactionColumnKey; label: string }>;
   /** 当前真实列序 —— 列序原来只能拖表头,WCAG 2.5.7 要求有非拖拽入口。 */
   columnOrder: TransactionColumnKey[];
@@ -76,12 +71,7 @@ export function TransactionFilters({
   onDateFromChange,
   onDateToChange,
   onClear,
-  onExport,
-  onImportWechat,
-  onImportAlipay,
-  importMode,
-  onImportModeChange,
-  onCheckDuplicates,
+  onOpenImportCenter,
   columnOptions,
   columnOrder,
   visibleColumns,
@@ -135,8 +125,7 @@ export function TransactionFilters({
       ({ key }) => visibleColumns[key] !== (key !== 'orderNo' && key !== 'merchantOrderNo')
     )
       ? 1
-      : 0) +
-    (importMode !== 'incremental' ? 1 : 0);
+      : 0);
 
   useEffect(() => {
     if (!menuOpen) {
@@ -459,6 +448,24 @@ export function TransactionFilters({
           </button>
         </div>
 
+        <button
+          type="button"
+          className="transaction-filter-trigger transaction-filter-import-trigger"
+          onClick={onOpenImportCenter}
+          aria-label={tf('transactions.importCenter.open', '导入账单')}
+          title={tf('transactions.importCenter.open', '导入账单')}
+        >
+          <FileUp size={16} aria-hidden="true" />
+          <span className="transaction-filter-trigger-label">
+            <span className="transaction-filter-trigger-label-full">
+              {tf('transactions.importCenter.open', '导入账单')}
+            </span>
+            <span className="transaction-filter-trigger-label-short" aria-hidden="true">
+              {tf('transactions.importCenter.shortOpen', '导入')}
+            </span>
+          </span>
+        </button>
+
         {onToggleColumnFilters && (
           <button
             type="button"
@@ -726,57 +733,6 @@ export function TransactionFilters({
                               </span>
                             </div>
                           ))}
-                        </div>
-                      </section>
-
-                      <section className="transaction-filter-dialog-section transaction-filter-dialog-import">
-                        <div className="transaction-filter-dialog-section-heading">
-                          <span className="transaction-filter-dialog-index">03</span>
-                          <div>
-                            <h3>{tf('transactions.filters.importTitle', '导入与整理')}</h3>
-                          </div>
-                        </div>
-                        <div className="transaction-filter-dialog-import-controls">
-                          <div className="field" style={{ marginBottom: 0 }}>
-                            <label htmlFor="tx-import-mode">
-                              {tf('transactions.filters.importMode', '账单导入模式')}
-                            </label>
-                            <select
-                              id="tx-import-mode"
-                              aria-label={tf(
-                                'transactions.filters.importMode',
-                                tf('transactions.filters.importMode', '账单导入模式')
-                              )}
-                              value={importMode}
-                              onChange={(event) =>
-                                onImportModeChange(event.target.value as BillImportMode)
-                              }
-                            >
-                              <option value="incremental">
-                                {tf('transactions.filters.importIncremental', '增量（跳过重复）')}
-                              </option>
-                              <option value="merge">
-                                {tf('transactions.filters.importMerge', '合并（覆盖重复）')}
-                              </option>
-                              <option value="overwrite">
-                                {tf('transactions.filters.importOverwrite', '覆盖（清空后导入）')}
-                              </option>
-                            </select>
-                          </div>
-                          <div className="transaction-filter-actions-grid transaction-filter-actions-grid-inline transaction-filter-actions-grid-compact">
-                            <button type="button" onClick={onExport}>
-                              {tf('transactions.filters.exportCsv', '导出 CSV')}
-                            </button>
-                            <button type="button" onClick={onCheckDuplicates}>
-                              {tf('transactions.filters.checkDuplicates', '检测重复')}
-                            </button>
-                            <button type="button" onClick={onImportWechat}>
-                              {tf('transactions.filters.importWechat', '导入微信')}
-                            </button>
-                            <button type="button" onClick={onImportAlipay}>
-                              {tf('transactions.filters.importAlipay', '导入支付宝')}
-                            </button>
-                          </div>
                         </div>
                       </section>
                     </div>

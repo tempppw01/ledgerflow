@@ -8,6 +8,7 @@ import {
   AboutPage,
   AssistantPage,
   BalanceChangesPage,
+  BillImportDocsPage,
   CategoriesAccountsPage,
   ExchangePage,
   FinancePage,
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
       { path: 'smart-budget', element: <SmartBudgetPage /> },
       { path: 'global-memory', element: <GlobalMemoryPage /> },
       { path: 'help', element: <HelpPage /> },
+      { path: 'docs/bill-import', element: <BillImportDocsPage /> },
       { path: 'tags', element: <Navigate to="/categories-accounts" replace /> },
       { path: '*', element: <NotFoundPage /> }
     ]

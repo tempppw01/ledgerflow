@@ -23,6 +23,7 @@
     "skipToContent": "Skip to main content"
   },
   "docTitle": {
+    "billImportDocs": "Bill import guide",
     "newTransaction": "New entry",
     "editTransaction": "Edit entry",
     "notFound": "Page not found"
@@ -1078,6 +1079,46 @@
       "clearFilters": "Clear filters",
       "maxExpense": "Max expense",
       "noExpenseData": "No identifiable expense records"
+    },
+    "importCenter": {
+      "open": "Import bills",
+      "shortOpen": "Import",
+      "eyebrow": "Bill import center · Local parsing",
+      "title": "Import bills",
+      "description": "Choose a source and import strategy. Files are parsed in this browser.",
+      "close": "Close import center",
+      "sourcesTitle": "Choose a bill source",
+      "sourcesDescription": "Start with an official bill file and confirm the preview before writing.",
+      "wechatTitle": "WeChat Pay",
+      "wechatDescription": "Import a WeChat Pay bill CSV.",
+      "wechatAction": "Import WeChat",
+      "alipayTitle": "Alipay",
+      "alipayDescription": "Import an Alipay bill CSV.",
+      "alipayAction": "Import Alipay",
+      "readSourceGuide": "Read the guide",
+      "modeTitle": "Confirm import strategy",
+      "modeDescription": "Incremental mode is the default and matches records by their identity.",
+      "modes": {
+        "incremental": {
+          "title": "Incremental",
+          "description": "Skip duplicate records and keep existing bills."
+        },
+        "merge": {
+          "title": "Merge and update",
+          "description": "Update matching records with the file contents."
+        },
+        "overwrite": {
+          "title": "Overwrite",
+          "description": "Move existing bills to the recycle bin before writing this file."
+        }
+      },
+      "overwriteWarning": "Overwrite mode moves existing bills to the recycle bin first. A preview confirmation is still required.",
+      "toolsTitle": "Organize and verify",
+      "toolsDescription": "Export the current result or check for duplicate bills before or after importing.",
+      "export": "Export current result CSV",
+      "duplicates": "Check duplicate bills",
+      "fullGuide": "Read the full import guide",
+      "done": "Done"
     },
     "filters": {
       "title": "Transaction log",
@@ -4604,6 +4645,120 @@
     "title": "Home debug log",
     "clear": "Clear log",
     "empty": "No debug log yet"
+  },
+  "billImportDocs": {
+    "brand": "LedgerFlow Docs · Bill Import",
+    "navigation": "Bill import documentation",
+    "onThisPage": "On this page",
+    "kicker": "LedgerFlow Docs / Bill Import",
+    "title": "WeChat and Alipay bill import guide",
+    "intro": "Bring official bill files into LedgerFlow with a clear review step. This guide covers export, preview, deduplication, categorization, and troubleshooting.",
+    "readingTime": "8 min read",
+    "version": "For version 0.59.0+",
+    "localOnly": "Parsed locally in your browser",
+    "openCenter": "Open import center",
+    "backTransactions": "Back to transactions",
+    "sections": {
+      "overview": {
+        "title": "Overview",
+        "body": "The import flow has four steps: choose a source, choose a strategy, select a file, and confirm the preview. The center supports WeChat Pay and Alipay bills while preserving available notes, order numbers, and statuses."
+      },
+      "quickStart": {
+        "title": "Quick start",
+        "steps": {
+          "1": "Export the bill file from the payment client and save it on this device.",
+          "2": "Choose the source and import mode in the center, then select a CSV, TXT, or XLSX file.",
+          "3": "Review the preview, confirm categories and accounts, and complete the import."
+        }
+      },
+      "privacy": {
+        "title": "Privacy and processing",
+        "body": "The file is parsed in this browser and is not uploaded to a bill-import service. The result is written to the current LedgerFlow database. On a shared computer, verify the active browser user and database first."
+      },
+      "providerNote": "Payment client versions can differ. Follow the menus and prompts shown by your current client. Confirm the time range and file contents before exporting.",
+      "wechat": {
+        "title": "Import WeChat Pay",
+        "body": "Open the bill-related area in WeChat Pay, follow the prompts to request or export a bill, choose the time range, and complete any verification. Return to LedgerFlow and select Import WeChat."
+      },
+      "alipay": {
+        "title": "Import Alipay",
+        "body": "Open the bill or transaction history area in Alipay, follow the prompts to choose a time range and export the bill. Return to LedgerFlow and select Import Alipay."
+      },
+      "modes": {
+        "title": "Import modes",
+        "headers": { "mode": "Mode", "when": "Use it when", "result": "What happens" },
+        "rows": {
+          "incremental": {
+            "mode": "Incremental",
+            "when": "Routine sync",
+            "result": "Unchanged duplicates are skipped and changed records can be updated."
+          },
+          "merge": {
+            "mode": "Merge",
+            "when": "Correcting history",
+            "result": "Matching records are updated with the current file."
+          },
+          "overwrite": {
+            "mode": "Overwrite",
+            "when": "Rebuilding a ledger",
+            "result": "Existing bills move to the recycle bin before the file is written, after preview confirmation."
+          }
+        }
+      },
+      "formats": {
+        "title": "File formats",
+        "body": "CSV, TXT, and XLSX are supported. The parser detects comma or tab separators and common headers. CSV files exported by the app can be imported again."
+      },
+      "fields": {
+        "title": "Field recognition",
+        "body": "Date and amount are core fields. Notes, counterparties, statuses, order numbers, and merchant order numbers are used when available. A row with an unreadable date is skipped when a date column exists."
+      },
+      "dedupe": {
+        "title": "Duplicate bills",
+        "body": "The importer prefers an order number, then a merchant order number. Without either, it combines the local date, amount, type, and note to identify a record. You can also run the duplicate checker from the center."
+      },
+      "statuses": {
+        "title": "Statuses and refunds",
+        "body": "Failed, reversed, and unpaid rows are skipped. A full refund produces no new effective bill, while a partial refund is imported as the net amount."
+      },
+      "categories": {
+        "title": "Categories and accounts",
+        "body": "Categories are inferred from the counterparty, product, or note and can use learned categorization rules. Accounts prefer a matching WeChat or Alipay account, then fall back to the first available account."
+      },
+      "faq": {
+        "title": "FAQ",
+        "items": {
+          "1": {
+            "q": "Why are some rows missing after import?",
+            "a": "Failed, reversed, unpaid, unreadable-date, neutral-transfer, and fully refunded rows are common reasons."
+          },
+          "2": {
+            "q": "Is the file uploaded?",
+            "a": "Parsing happens locally in the browser. The bill file is not uploaded to the bill-import service."
+          },
+          "3": {
+            "q": "Which mode should I choose?",
+            "a": "Use Incremental for routine additions. Use Merge when a revised file should update existing records."
+          },
+          "4": {
+            "q": "Does Overwrite permanently delete data?",
+            "a": "No. Existing bills move to the recycle bin first, and a preview confirmation is still required."
+          },
+          "5": {
+            "q": "Why must I create a category and account first?",
+            "a": "Every imported bill needs a category and a funding account. Set them up on Accounts and categories first."
+          },
+          "6": {
+            "q": "How do I handle an unrecognized file?",
+            "a": "Confirm the file is CSV, TXT, or XLSX and that its first row includes headers such as date and amount."
+          }
+        }
+      },
+      "troubleshooting": {
+        "title": "Troubleshooting",
+        "body": "Try exporting a smaller time range first. If the issue remains, check the extension, headers, date column, and amount column, then keep the exact preview message for diagnosis."
+      }
+    }
   },
   "crashScreen": {
     "title": "Something went wrong",

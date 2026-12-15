@@ -24,12 +24,7 @@ function renderFilters(overrides: Partial<ComponentProps<typeof TransactionFilte
         onDateFromChange={() => undefined}
         onDateToChange={() => undefined}
         onClear={() => undefined}
-        onExport={() => undefined}
-        onImportWechat={() => undefined}
-        onImportAlipay={() => undefined}
-        importMode="incremental"
-        onImportModeChange={() => undefined}
-        onCheckDuplicates={() => undefined}
+        onOpenImportCenter={() => undefined}
         columnOptions={[{ key: 'date', label: '日期' }]}
         columnOrder={['date']}
         onColumnReorder={() => undefined}
@@ -81,7 +76,7 @@ describe('TransactionFilters', () => {
     expect(screen.getByRole('button', { name: '隐私模式' })).toBeInTheDocument();
   });
 
-  it('打开高级筛选对话框后展示分区设置与导入整理操作', () => {
+  it('打开高级筛选对话框后只展示筛选与表格设置', () => {
     renderFilters();
 
     fireEvent.click(screen.getByRole('button', { name: '筛选设置' }));
@@ -89,11 +84,16 @@ describe('TransactionFilters', () => {
     expect(screen.getByRole('dialog', { name: '筛选与显示设置' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '来源筛选' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '表格显示' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '导入与整理' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '导出 CSV' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '检测重复' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '导入微信' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '导入支付宝' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '导入与整理' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '导出 CSV' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '导入微信' })).not.toBeInTheDocument();
+  });
+
+  it('从工具栏打开导入中心入口', () => {
+    const onOpenImportCenter = vi.fn();
+    renderFilters({ onOpenImportCenter });
+    fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+    expect(onOpenImportCenter).toHaveBeenCalledTimes(1);
   });
 
   it('点击完成后关闭高级筛选对话框', () => {
@@ -119,7 +119,11 @@ describe('列序:不依赖拖拽的上移/下移', () => {
 
   it('点「上移」把当前列移到上一列的key上,并调用同一个 onColumnReorder', () => {
     const onColumnReorder = vi.fn();
-    renderFilters({ columnOptions: columns, columnOrder: ['date', 'type', 'note'], onColumnReorder });
+    renderFilters({
+      columnOptions: columns,
+      columnOrder: ['date', 'type', 'note'],
+      onColumnReorder
+    });
     fireEvent.click(screen.getByRole('button', { name: '筛选设置' }));
 
     fireEvent.click(screen.getByRole('button', { name: '上移 类型' }));

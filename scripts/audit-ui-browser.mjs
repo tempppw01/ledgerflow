@@ -82,6 +82,7 @@ const ROUTES = [
   '/salary-tools',
   '/finance',
   '/help',
+  '/docs/bill-import',
   '/about',
   '/investments/flow', // 重定向到 /investments,顺带验重定向不报错
   '/这条路径不存在-用来验404' // 通配 404 页也要能安全渲染

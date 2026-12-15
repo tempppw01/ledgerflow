@@ -55,6 +55,7 @@ export const ROUTE_TITLES: RouteTitle[] = [
   { path: '/assistant', key: 'nav.assistant', fallback: 'AI 助手' },
   { path: '/settings', key: 'nav.settings', fallback: '设置' },
   { path: '/help', key: 'nav.help', fallback: '帮助' },
+  { path: '/docs/bill-import', key: 'docTitle.billImportDocs', fallback: '账单导入指南' },
   { path: '/about', key: 'nav.about', fallback: '关于' },
   // /tags 是重定向到账户与分类的旧路径,保留自己的标题以免重定向途中闪一下"页面不存在"
   { path: '/tags', key: 'nav.categoriesAccounts', fallback: '账户与分类' },

@@ -85,6 +85,7 @@ import { DatePicker } from '../../shared/ui/DatePicker';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { TransactionDetailDrawer } from '../../features/transactions/components/TransactionDetailDrawer';
 import { TransactionFilters } from '../../features/transactions/components/TransactionFilters';
+import { BillImportCenterDialog } from '../../features/transactions/components/BillImportCenterDialog';
 import { AmountKeypad } from '../../features/transactions/components/AmountKeypad';
 import {
   TransactionQuickFilters,
@@ -451,6 +452,8 @@ export function TransactionsPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [importSource, setImportSource] = useState<BillSource | null>(null);
   const [importMode, setImportMode] = useState<BillImportMode>('incremental');
+  const [importCenterOpen, setImportCenterOpen] = useState(false);
+  const [importHighlight, setImportHighlight] = useState<BillSource | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
   const [pendingRefundTransactionId, setPendingRefundTransactionId] = useState<string | null>(null);
@@ -743,6 +746,18 @@ export function TransactionsPage() {
     setSearchParams(next, { replace: true });
   }, [quickAddOpen, searchParams, setSearchParams]);
 
+  useEffect(() => {
+    const importTarget = searchParams.get('import');
+    if (!importTarget) return;
+    setImportHighlight(
+      importTarget === 'wechat' || importTarget === 'alipay' ? importTarget : null
+    );
+    setImportCenterOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('import');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   const filteredRows = useMemo(() => {
     return transactions.filter((item) => {
       const byType = filters.type === 'all' ? true : item.type === filters.type;
@@ -982,9 +997,21 @@ export function TransactionsPage() {
    * state 用于 UI，ref 用于规避“点击后立即选文件”时的异步时序竞态。
    */
   const openImport = (source: BillSource) => {
+    setImportCenterOpen(false);
+    setImportHighlight(null);
     importSourceRef.current = source;
     setImportSource(source);
     fileInputRef.current?.click();
+  };
+
+  const openImportCenter = (source?: BillSource | null) => {
+    setImportHighlight(source ?? null);
+    setImportCenterOpen(true);
+  };
+
+  const closeImportCenter = () => {
+    setImportCenterOpen(false);
+    setImportHighlight(null);
   };
 
   const showToast = useCallback((message: string, variant: ToastVariant) => {
@@ -2742,12 +2769,7 @@ export function TransactionsPage() {
           onDateFromChange={setDateFrom}
           onDateToChange={setDateTo}
           onClear={clearAllFilters}
-          onExport={() => exportTransactionsCsv(filteredRows)}
-          onImportWechat={() => openImport('wechat')}
-          onImportAlipay={() => openImport('alipay')}
-          importMode={importMode}
-          onImportModeChange={setImportMode}
-          onCheckDuplicates={handleCheckDuplicates}
+          onOpenImportCenter={() => openImportCenter()}
           columnOptions={columnOptions}
           columnOrder={columnOrder}
           visibleColumns={visibleColumns}
@@ -2968,7 +2990,7 @@ export function TransactionsPage() {
                       <Plus size={15} aria-hidden="true" />
                       {t('transactions.ui.addTransaction')}
                     </button>
-                    <button type="button" onClick={() => openImport('alipay')}>
+                    <button type="button" onClick={() => openImportCenter()}>
                       <FileUp size={15} aria-hidden="true" />
                       {t('transactions.ui.importBill')}
                     </button>
@@ -3451,6 +3473,23 @@ export function TransactionsPage() {
         danger={pendingImport?.mode === 'overwrite'}
         onConfirm={handleConfirmPendingImport}
         onCancel={() => setPendingImport(null)}
+      />
+
+      <BillImportCenterDialog
+        open={importCenterOpen}
+        onClose={closeImportCenter}
+        highlightSource={importHighlight}
+        importMode={importMode}
+        onImportModeChange={setImportMode}
+        onImport={(source) => openImport(source)}
+        onExport={() => {
+          closeImportCenter();
+          exportTransactionsCsv(filteredRows);
+        }}
+        onCheckDuplicates={() => {
+          closeImportCenter();
+          handleCheckDuplicates();
+        }}
       />
 
       {shareDialogOpen && selected ? (

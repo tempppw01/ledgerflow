@@ -73,10 +73,10 @@ function resetStore(transactions: TransactionItem[]) {
   });
 }
 
-/** 打开筛选弹层 → 点「检测重复」。 */
+/** 打开导入中心 → 点「检测重复账单」。 */
 function openDedupeDialog() {
-  fireEvent.click(screen.getByRole('button', { name: '筛选设置' }));
-  fireEvent.click(screen.getByRole('button', { name: '检测重复' }));
+  fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+  fireEvent.click(screen.getByRole('button', { name: '检测重复账单' }));
 }
 
 function renderPage() {
