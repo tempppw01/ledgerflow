@@ -119,13 +119,6 @@ export function TransactionFilters({
     (count, option) => count + (visibleColumns[option.key] ? 0 : 1),
     0
   );
-  const advancedChangeCount =
-    (filters.source !== 'all' ? 1 : 0) +
-    (columnOptions.some(
-      ({ key }) => visibleColumns[key] !== (key !== 'orderNo' && key !== 'merchantOrderNo')
-    )
-      ? 1
-      : 0);
 
   useEffect(() => {
     if (!menuOpen) {
@@ -482,7 +475,7 @@ export function TransactionFilters({
         <div ref={menuRef} className={`transaction-filter-popover ${menuOpen ? 'open' : ''}`}>
           <button
             type="button"
-            className={`transaction-filter-trigger ${menuOpen || advancedChangeCount > 0 ? 'active' : ''}`}
+            className={`transaction-filter-trigger ${menuOpen || filters.source !== 'all' ? 'active' : ''}`}
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-haspopup="true"
             aria-expanded={menuOpen}
@@ -504,17 +497,6 @@ export function TransactionFilters({
                 {tf('transactions.filters.shortFilter', '筛选')}
               </span>
             </span>
-            {advancedChangeCount > 0 ? (
-              <span
-                className="transaction-filter-trigger-badge"
-                aria-label={tf('transactions.filters.adjusted', '已调整 {count} 项').replace(
-                  '{count}',
-                  String(advancedChangeCount)
-                )}
-              >
-                {advancedChangeCount}
-              </span>
-            ) : null}
           </button>
 
           {menuOpen

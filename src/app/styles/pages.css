@@ -839,20 +839,6 @@
   flex: 0 0 auto;
 }
 
-.transaction-filter-trigger-badge {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-  color: var(--color-primary-text);
-  font-size: var(--font-xs);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 @media (hover: hover) {
   .transaction-filter-trigger:hover {
     background: var(--color-bg-hover);
@@ -1419,10 +1405,10 @@
   display: none;
 }
 
-@container transaction-filters (max-width: 430px) {
+@container transaction-filters (max-width: 760px) {
   .transaction-filters-secondary-row {
-    gap: 2px;
-    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
   }
 
   .transaction-filters-secondary-row .transaction-filter-trigger {
@@ -1446,11 +1432,29 @@
   .transaction-filters-secondary-row .transaction-filter-trigger-label-short {
     display: inline;
   }
+}
 
-  .transaction-filters-secondary-row .transaction-filter-trigger-badge {
-    position: absolute;
-    top: 1px;
-    right: 1px;
+@media (max-width: 640px) {
+  .transaction-filters-panel .transaction-filters-secondary-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .transaction-filters-secondary-row .transaction-filters-quick-tools {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .transaction-filters-panel .transaction-filters-secondary-row .transaction-filter-trigger {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    flex-direction: column;
+    gap: 3px;
+    font-size: var(--font-xs);
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
