@@ -4485,6 +4485,34 @@
   max-width: none;
 }
 
+@media (min-width: 769px) {
+  .chat-fullscreen.is-wide .chat-messages-inner {
+    padding-inline: 20px;
+  }
+
+  .chat-fullscreen .chat-input-bar {
+    padding-inline: 0;
+  }
+
+  .chat-fullscreen .chat-input-form-collapsible,
+  .chat-fullscreen .chat-investment-mode-content .investments-ai-composer {
+    width: min(780px, 88%);
+    margin-inline: auto;
+  }
+
+  .chat-fullscreen.is-wide .chat-input-form-collapsible,
+  .chat-fullscreen.is-wide .chat-investment-mode-content .investments-ai-composer {
+    width: calc(100% - 40px);
+    max-width: none;
+  }
+
+  .chat-wide-toggle[aria-pressed='true'] {
+    color: var(--color-primary-text);
+    background: var(--color-primary-bg);
+    border-color: var(--color-primary-border);
+  }
+}
+
 .chat-topbar {
   min-height: 58px;
   padding-inline: clamp(18px, 3vw, 48px);

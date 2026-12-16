@@ -269,6 +269,8 @@ describe('AssistantPage input layout', () => {
     });
 
     expect(messages).toHaveClass('is-wide');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(messages?.closest('.chat-fullscreen')).toHaveClass('is-wide');
     expect(screen.getByRole('button', { name: '切换为标准宽度' })).toBeInTheDocument();
 
     await act(async () => {

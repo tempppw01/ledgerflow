@@ -11344,8 +11344,7 @@ body.categories-accounts-resizing {
 .settings-ai-connection-grid select,
 .settings-ai-connection-grid input,
 .settings-ai-key-field input,
-.settings-model-picker select,
-.settings-ai-preference-grid select {
+.settings-model-picker select {
   width: 100%;
   min-width: 0;
 }
@@ -11564,13 +11563,6 @@ body.categories-accounts-resizing {
   border-color: var(--color-primary-border);
   background: var(--color-primary-bg);
   color: var(--color-primary-text);
-}
-
-.settings-ai-preference-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  align-items: start;
 }
 
 .settings-provider-select-shell {
@@ -12195,8 +12187,7 @@ body.categories-accounts-resizing {
   }
 
   .settings-ai-connection-grid,
-  .settings-model-console,
-  .settings-ai-preference-grid {
+  .settings-model-console {
     grid-template-columns: minmax(0, 1fr);
   }
 

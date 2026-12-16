@@ -1,6 +1,6 @@
 {
   "name": "ledgerflow-frontend",
-  "version": "0.59.1",
+  "version": "0.59.2",
   "private": true,
   "engines": {
     "node": ">=22"

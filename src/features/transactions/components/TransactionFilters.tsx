@@ -343,42 +343,40 @@ export function TransactionFilters({
       ) : null}
 
       <div className="transaction-filters-secondary-row">
-        <button
-          type="button"
-          className={`transaction-filter-trigger ${sidePanelVisible ? 'active' : ''}`}
-          onClick={onToggleSidePanel}
-          aria-label={
-            sidePanelVisible
-              ? tf('transactions.filters.hideInsights', '收起洞察')
-              : tf('transactions.filters.viewInsights', '查看洞察')
-          }
-          title={
-            sidePanelVisible
-              ? tf('transactions.filters.hideInsights', '收起洞察')
-              : tf('transactions.filters.viewInsights', '查看洞察')
-          }
-        >
-          <ChartPie size={16} aria-hidden="true" />
-          <span className="transaction-filter-trigger-label">
-            <span className="transaction-filter-trigger-label-full">
-              {sidePanelVisible
-                ? tf('transactions.filters.hideInsights', '收起洞察')
-                : tf('transactions.filters.viewInsights', '查看洞察')}
-            </span>
-            <span className="transaction-filter-trigger-label-short" aria-hidden="true">
-              {tf('transactions.filters.shortInsights', '洞察')}
-            </span>
-          </span>
-        </button>
-
         <div
           className="transaction-filters-quick-tools"
           role="group"
-          aria-label={tf(
-            'transactions.filters.quickToggles',
-            tf('transactions.filters.quickToggles', '快捷开关')
-          )}
+          aria-label={tf('transactions.filters.quickToggles', '快捷开关')}
         >
+          <button
+            type="button"
+            className={`transaction-filter-trigger ${sidePanelVisible ? 'active' : ''}`}
+            onClick={onToggleSidePanel}
+            aria-pressed={sidePanelVisible}
+            aria-label={
+              sidePanelVisible
+                ? tf('transactions.filters.hideInsights', '收起洞察')
+                : tf('transactions.filters.viewInsights', '查看洞察')
+            }
+            title={
+              sidePanelVisible
+                ? tf('transactions.filters.hideInsights', '收起洞察')
+                : tf('transactions.filters.viewInsights', '查看洞察')
+            }
+          >
+            <ChartPie size={16} aria-hidden="true" />
+            <span className="transaction-filter-trigger-label">
+              <span className="transaction-filter-trigger-label-full">
+                {sidePanelVisible
+                  ? tf('transactions.filters.hideInsights', '收起洞察')
+                  : tf('transactions.filters.viewInsights', '查看洞察')}
+              </span>
+              <span className="transaction-filter-trigger-label-short" aria-hidden="true">
+                {tf('transactions.filters.shortInsights', '洞察')}
+              </span>
+            </span>
+          </button>
+
           <button
             type="button"
             className={`transaction-filter-trigger transaction-filter-trigger-compact ${bulkSelectionEnabled ? 'active' : ''}`}

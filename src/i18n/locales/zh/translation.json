@@ -532,6 +532,8 @@
       "bookkeepingMode": "AI 记账",
       "bookkeepingAssistant": "AI 记账助手",
       "assistantMode": "AI 助手",
+      "standardWidth": "切换为标准宽度",
+      "wideWidth": "拉伸显示",
       "creditMode": "AI 信贷管家",
       "investmentMode": "AI 投资助手",
       "qaAssistant": "AI 问答助手",

@@ -1,4 +1,5 @@
 import { roundMoney } from '../../shared/lib/money';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import {
   FormEvent,
   KeyboardEvent,
@@ -862,6 +863,10 @@ export function AssistantPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<AssistantMode>(() => readAssistantModeFromSessionStorage());
   const [isWideLayout, setIsWideLayout] = useState(() => readWideLayoutPreference());
+  const WidthIcon = isWideLayout ? Minimize2 : Maximize2;
+  const widthLabel = isWideLayout
+    ? tf('assistant.ui.standardWidth', '切换为标准宽度')
+    : tf('assistant.ui.wideWidth', '拉伸显示');
   const baseUrl = useAiSettings((s) => s.baseUrl);
   const apiKey = useAiSettings((s) => s.apiKey);
   const model = useAiSettings((s) => s.model);
@@ -2435,7 +2440,7 @@ export function AssistantPage() {
 
   return (
     <div
-      className="chat-fullscreen"
+      className={`chat-fullscreen ${isWideLayout ? 'is-wide' : ''}`}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => void wb.handleDropImage(e)}
     >
@@ -2507,10 +2512,11 @@ export function AssistantPage() {
             type="button"
             className={`chat-icon-topbar-btn chat-wide-toggle ${isWideLayout ? 'is-active' : ''}`}
             onClick={() => setIsWideLayout((prev) => !prev)}
-            aria-label={isWideLayout ? '切换为标准宽度' : '拉伸显示'}
-            title={isWideLayout ? '切换为标准宽度' : '拉伸显示'}
+            aria-label={widthLabel}
+            title={widthLabel}
+            aria-pressed={isWideLayout}
           >
-            {isWideLayout ? '↔' : '⤢'}
+            <WidthIcon size={16} aria-hidden="true" />
           </button>
         </div>
       </header>

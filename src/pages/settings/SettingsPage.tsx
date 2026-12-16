@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  CircleAlert,
-  CircleCheck,
-  FlaskConical,
-  PlugZap,
-  RefreshCw,
-  SlidersHorizontal,
-  Sparkles
-} from 'lucide-react';
-import { ensureLanguageResources } from '../../i18n';
+import { CircleAlert, CircleCheck, FlaskConical, PlugZap, RefreshCw, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { GlobalMemoryPage } from '../global-memory/GlobalMemoryPage';
 import { AssistantSkillsPanel } from './AssistantSkillsPanel';
@@ -340,15 +331,11 @@ export function SettingsPage({
   const setEmbeddingChannel = useAiSettings((s) => s.setEmbedding);
   const setRerankModel = useAiSettings((s) => s.setRerankModel);
   const setEnableRerankModel = useAiSettings((s) => s.setEnableRerankModel);
-  const memoryDays = useAiSettings((s) => s.memoryDays);
   const showEmbeddingDebug = useAiSettings((s) => s.showEmbeddingDebug);
   const showEmbeddingSummary = useAiSettings((s) => s.showEmbeddingSummary);
-  const memoryBackend = useAiSettings((s) => s.memoryBackend);
   const bulkRecategorizeConcurrency = useAiSettings((s) => s.bulkRecategorizeConcurrency);
-  const setMemoryDays = useAiSettings((s) => s.setMemoryDays);
   const setShowEmbeddingDebug = useAiSettings((s) => s.setShowEmbeddingDebug);
   const setShowEmbeddingSummary = useAiSettings((s) => s.setShowEmbeddingSummary);
-  const setMemoryBackend = useAiSettings((s) => s.setMemoryBackend);
   const setBulkRecategorizeConcurrency = useAiSettings((s) => s.setBulkRecategorizeConcurrency);
 
   const currentLanguage = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'zh';
@@ -1623,82 +1610,6 @@ export function SettingsPage({
                   ) : null}
                 </div>
               ) : null}
-            </section>
-
-            <section
-              className="settings-ai-section"
-              aria-labelledby={`${settingsFieldId}-preferences-title`}
-            >
-              <div className="settings-ai-section-head">
-                <div className="settings-ai-section-title">
-                  <span className="settings-ai-section-icon" aria-hidden="true">
-                    <SlidersHorizontal size={16} />
-                  </span>
-                  <div>
-                    <h3 id={`${settingsFieldId}-preferences-title`}>
-                      {t('settings.openai.sections.preferencesTitle')}
-                    </h3>
-                  </div>
-                </div>
-              </div>
-
-              <div className="settings-ai-preference-grid">
-                <div className="field">
-                  <label htmlFor={`${settingsFieldId}-language`}>
-                    {t('settings.language.label')}
-                  </label>
-                  <select
-                    id={`${settingsFieldId}-language`}
-                    value={currentLanguage}
-                    onChange={(e) => {
-                      const nextLanguage = e.target.value === 'en' ? 'en' : 'zh';
-                      // 英文包是按需 chunk:先等它到位再切,免得闪一帧中文
-                      void ensureLanguageResources(nextLanguage).then(() =>
-                        i18n.changeLanguage(nextLanguage)
-                      );
-                      showSaveToast();
-                    }}
-                  >
-                    <option value="zh">{t('settings.language.zh')}</option>
-                    <option value="en">{t('settings.language.en')}</option>
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor={`${settingsFieldId}-memory-days`}>
-                    {t('settings.memoryDays.label')}
-                  </label>
-                  <select
-                    id={`${settingsFieldId}-memory-days`}
-                    value={memoryDays}
-                    onChange={(e) => {
-                      setMemoryDays(Number(e.target.value));
-                      showSaveToast();
-                    }}
-                  >
-                    <option value={1}>{t('settings.memoryDays.d1')}</option>
-                    <option value={2}>{t('settings.memoryDays.d2')}</option>
-                    <option value={3}>{t('settings.memoryDays.d3')}</option>
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor={`${settingsFieldId}-memory-backend`}>
-                    {t('settings.memoryBackend.label')}
-                  </label>
-                  <select
-                    id={`${settingsFieldId}-memory-backend`}
-                    value={memoryBackend}
-                    onChange={(e) => {
-                      setMemoryBackend(e.target.value === 'redis' ? 'redis' : 'local');
-                      showSaveToast();
-                    }}
-                  >
-                    <option value="local">{t('settings.memoryBackend.local')}</option>
-                    <option value="redis">{t('settings.memoryBackend.redis')}</option>
-                  </select>
-                </div>
-              </div>
             </section>
           </div>
         ) : null}

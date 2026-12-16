@@ -1391,7 +1391,27 @@
   margin-top: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-divider);
+  align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
+}
+
+.transaction-filters-secondary-row .transaction-filters-quick-tools {
+  gap: 4px;
+}
+
+@media (min-width: 641px) {
+  .transaction-filters-secondary-row .transaction-filter-trigger {
+    min-height: 36px;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+
+  .transaction-filters-secondary-row .transaction-filter-import-trigger {
+    margin-inline-start: auto;
+    color: var(--color-primary-text);
+    box-shadow: inset 0 0 0 1px var(--color-primary-border);
+  }
 }
 
 /* 收起状态默认显示完整文案,窄容器下切换成两字短标签,避免纯图标难以辨认。
@@ -1412,7 +1432,6 @@
   }
 
   .transaction-filters-secondary-row .transaction-filter-trigger {
-    flex: 1 1 auto;
     min-width: 34px;
     min-height: 34px;
     padding: 6px 8px;
@@ -1440,9 +1459,9 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .transaction-filters-secondary-row .transaction-filters-quick-tools {
-    grid-column: span 2;
+    grid-column: span 3;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
   }
   .transaction-filters-panel .transaction-filters-secondary-row .transaction-filter-trigger {

@@ -532,6 +532,8 @@
       "bookkeepingMode": "AI Bookkeeping",
       "bookkeepingAssistant": "AI Bookkeeping Assistant",
       "assistantMode": "AI Assistant",
+      "standardWidth": "Restore standard width",
+      "wideWidth": "Expand to full width",
       "creditMode": "AI Credit Manager",
       "investmentMode": "AI Investment Assistant",
       "qaAssistant": "AI Q&A Assistant",
