@@ -8,7 +8,7 @@ import {
   AboutPage,
   AssistantPage,
   BalanceChangesPage,
-  BillImportDocsPage,
+  DocsPage,
   CategoriesAccountsPage,
   ExchangePage,
   FinancePage,
@@ -28,6 +28,12 @@ import {
 import { HomeRoute } from './HomeRoute';
 
 export const router = createBrowserRouter([
+  {
+    path: '/docs',
+    element: <DocsPage />,
+    errorElement: <RouteErrorPage />
+  },
+  { path: '/docs/:topic', element: <DocsPage />, errorElement: <RouteErrorPage /> },
   {
     path: '/',
     errorElement: <RouteErrorPage />,
@@ -66,7 +72,6 @@ export const router = createBrowserRouter([
       { path: 'smart-budget', element: <SmartBudgetPage /> },
       { path: 'global-memory', element: <GlobalMemoryPage /> },
       { path: 'help', element: <HelpPage /> },
-      { path: 'docs/bill-import', element: <BillImportDocsPage /> },
       { path: 'tags', element: <Navigate to="/categories-accounts" replace /> },
       { path: '*', element: <NotFoundPage /> }
     ]

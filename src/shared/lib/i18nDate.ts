@@ -1,3 +1,5 @@
+import { locales, resolveLanguage } from './language';
+
 type DateInput = Date | string | number;
 
 function toDate(value: DateInput) {
@@ -13,7 +15,7 @@ function isValidDate(date: Date) {
 }
 
 export function getDateLocale(language?: string) {
-  return language?.startsWith('en') ? 'en-US' : 'zh-CN';
+  return locales[resolveLanguage(language)];
 }
 
 export function formatMonth(value: DateInput, language?: string) {

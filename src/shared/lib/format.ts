@@ -1,3 +1,5 @@
+import { locales, resolveLanguage, type Language } from './language';
+
 function normalizeCurrencyInput(value: number, fractionDigits = 2) {
   if (!Number.isFinite(value)) return 0;
   const factor = 10 ** fractionDigits;
@@ -38,7 +40,9 @@ let baseCurrency: LedgerBaseCurrency = 'CNY';
 
 /** 校验并写入当前本位币;非法值忽略(保持原值),避免外部数据把界面弄坏。 */
 export function setBaseCurrency(value: unknown): LedgerBaseCurrency {
-  const code = String(value ?? '').trim().toUpperCase();
+  const code = String(value ?? '')
+    .trim()
+    .toUpperCase();
   if (BASE_CURRENCY_SET.has(code)) {
     baseCurrency = code as LedgerBaseCurrency;
   }
@@ -85,13 +89,11 @@ export function formatCurrency(value: number) {
   }).format(normalized);
 }
 
-type CompactLocale = 'zh' | 'en';
-
-let compactLocale: CompactLocale = 'zh';
+let compactLocale: Language = 'zh';
 
 /** Intl 的 locale 标识,供日期与纯数字格式化复用。 */
 function activeIntlLocale() {
-  return compactLocale === 'en' ? 'en-US' : 'zh-CN';
+  return locales[compactLocale];
 }
 
 const EN_UNITS = [
@@ -106,7 +108,7 @@ const EN_UNITS = [
  * i18n 初始化与切换语言时调用,业务代码不需要传参。
  */
 export function setFormattingLocale(language: string | undefined) {
-  compactLocale = language && language.startsWith('en') ? 'en' : 'zh';
+  compactLocale = resolveLanguage(language);
 }
 
 /** 金额自动简写:按当前语言的数量级缩写,避免长数字挤压布局。 */
@@ -133,6 +135,14 @@ export function formatCurrencyAuto(value: number) {
       .replace(/\.0+$/, '')
       .replace(/(\.\d*[1-9])0+$/, '$1');
     return `${normalized < 0 ? '-' : ''}${baseCurrencySymbol()}${enText}${enUnit.label}`;
+  }
+
+  if (compactLocale !== 'zh') {
+    const body = new Intl.NumberFormat(activeIntlLocale(), {
+      notation: 'compact',
+      maximumSignificantDigits: 3
+    }).format(abs);
+    return `${normalized < 0 ? '-' : ''}${baseCurrencySymbol()}${body}`;
   }
 
   const units = [
@@ -203,7 +213,7 @@ export function formatNumberFixed2(value: number) {
 
 /** 格式化日期+时间（24小时制） */
 export function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(activeIntlLocale(), {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

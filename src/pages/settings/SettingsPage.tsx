@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getDateLocale } from '../../shared/lib/i18nDate';
 import { CircleAlert, CircleCheck, FlaskConical, PlugZap, RefreshCw, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { GlobalMemoryPage } from '../global-memory/GlobalMemoryPage';
@@ -137,11 +138,11 @@ function normalizeProviderBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
 }
 
-function formatAccountSessionTime(value: string | null, locale: 'zh' | 'en'): string | null {
+function formatAccountSessionTime(value: string | null, locale: string): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
+  return new Intl.DateTimeFormat(locale, {
     month: 'numeric',
     day: 'numeric',
     hour: '2-digit',
@@ -338,7 +339,7 @@ export function SettingsPage({
   const setShowEmbeddingSummary = useAiSettings((s) => s.setShowEmbeddingSummary);
   const setBulkRecategorizeConcurrency = useAiSettings((s) => s.setBulkRecategorizeConcurrency);
 
-  const currentLanguage = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'zh';
+  const currentLanguage = getDateLocale(i18n.resolvedLanguage);
   const [activeWorkspace, setActiveWorkspace] = useState<SettingsWorkspace>(
     initialWorkspace ?? (isDemo ? 'preferences' : 'account')
   );

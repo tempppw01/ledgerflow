@@ -39,6 +39,7 @@ import {
 } from '../../features/assistant/shared/assistantMode';
 import { ThemeSwitcher } from '../../features/theme-switcher/ThemeSwitcher';
 import { LanguageSwitcher } from '../../features/language-switcher/LanguageSwitcher';
+import { getDateLocale } from '../../shared/lib/i18nDate';
 import { useAuth } from '../../features/auth/ui/authContext';
 import { useDemoMode } from '../../features/auth/ui/demoMode';
 import { useMenuKeyboard } from '../../shared/lib/useMenuKeyboard';
@@ -311,12 +312,12 @@ export function AppLayout() {
   const draggingRef = useRef(false);
   const transactions = useFinanceStore((s) => s.transactions);
 
-  const monthLabel = new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-US' : 'zh-CN', {
+  const monthLabel = new Intl.DateTimeFormat(getDateLocale(i18n.language), {
     year: 'numeric',
     month: 'long'
   }).format(new Date());
 
-  const todayLabel = new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-US' : 'zh-CN', {
+  const todayLabel = new Intl.DateTimeFormat(getDateLocale(i18n.language), {
     month: '2-digit',
     day: '2-digit'
   }).format(new Date());
@@ -738,7 +739,7 @@ export function AppLayout() {
                         aria-label={tf('dashboard.ui.addTransaction', '记一笔')}
                         title={tf('dashboard.ui.addTransaction', '记一笔')}
                       >
-                        <Plus size={17} aria-hidden="true" />
+                        <Plus size={15} aria-hidden="true" />
                       </Link>
                     </div>
                   );
@@ -830,7 +831,7 @@ export function AppLayout() {
                 aria-label={tf('dashboard.ui.addTransaction', '记一笔')}
                 title={tf('dashboard.ui.addTransaction', '记一笔')}
               >
-                <Plus size={18} aria-hidden="true" />
+                <Plus size={15} aria-hidden="true" />
                 <span>{tf('dashboard.ui.addTransaction', '记一笔')}</span>
               </button>
             ) : null}

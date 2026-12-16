@@ -177,6 +177,7 @@
     "monthlyIncomeExpense": "Income {{income}} · Expense {{expense}}",
     "language": "Language",
     "languageSwitch": "Switch language",
+    "languageLoadFailed": "Could not load the language. Please try again.",
     "accountMenuAria": "Account menu",
     "currentAccount": "Current account",
     "accountSettings": "Account settings",
@@ -3517,14 +3518,15 @@
     "noMatch": "No matches",
     "clear": "Clear search",
     "categoryTab": "Categories",
-    "rowHead": "Transactions / Actions",
+    "gridView": "Column view",
+    "listView": "List view",
     "newAccount": "New account",
     "quickFill": "Quick presets",
     "alias": "e.g. Payroll, Bank 1234",
     "optionalZero": "Optional, defaults to 0.00",
     "calibrate": "Correct balance",
     "subLabel": "Subcategory",
-    "addRoot": "Add top-level category",
+    "addRoot": "New category",
     "addChildAria": "Add subcategory",
     "accountName": "Account name",
     "accountNamePlaceholder": "e.g. Chase debit card / Wallet / Alipay",
@@ -3603,9 +3605,9 @@
     "eyebrow": "BOOKKEEPING SETUP",
     "initialBalance": "Opening balance",
     "initialPrefix": "Opening:",
-    "kindExpense": "Expense categories",
+    "kindExpense": "Expenses",
     "kindExpenseShort": "Expense",
-    "kindIncome": "Income categories",
+    "kindIncome": "Income",
     "kindIncomeShort": "Income",
     "kindTabsAria": "Category type",
     "merge": "Merge",
@@ -3639,16 +3641,16 @@
     "statAria": "Accounts and categories overview",
     "statUnit": " base settings",
     "structureTitle": "Category structure",
-    "tabAccounts": "Money accounts",
+    "tabAccounts": "Accounts",
     "tabCategories": "Categories & Tags",
     "tabsAria": "Accounts and categories workspaces",
-    "tagLibraryTitle": "Tag library",
+    "tagLibraryTitle": "Tags",
     "toolsSummary": "Manage",
     "totalBalance": "Total balance",
     "viewCategoryTxAria": "View the {count} transactions in {name}",
     "inlineChildPlaceholder": "Subcategory name — press Enter to add",
     "inlineChildAria": "Add a subcategory under {name}",
-    "emptyChildrenHint": "No subcategories yet — use “+ Subcategory” on the right",
+    "emptyChildrenHint": "No subcategories yet",
     "inlineChildSubmit": "Confirm subcategory"
   },
   "smartBudget": {
@@ -4648,11 +4650,45 @@
     "clear": "Clear log",
     "empty": "No debug log yet"
   },
+  "wiki": {
+    "title": "Wiki",
+    "home": "Documentation",
+    "catalog": "Browse topics",
+    "search": "Search topics or sections",
+    "empty": "No matching topics",
+    "return": "Back to ledger",
+    "open": "Open in LedgerFlow",
+    "basics": "Everyday bookkeeping",
+    "planning": "Planning and analysis",
+    "system": "Data and support",
+    "intro": {
+      "transactions": "Record income and expenses, edit entries and recover deleted transactions.",
+      "bill-import": "Export WeChat and Alipay bills, check duplicates and review refunds.",
+      "accounts": "Distinguish accounts from categories and check balances after transfers.",
+      "budget": "Set monthly spending limits and plan your next payment.",
+      "investments": "Review costs, market prices and watchlist items.",
+      "assistant": "Connect a model, review extracted entries and manage saved memories.",
+      "backup": "Export your ledger, configure remote backups and restore data.",
+      "faq": "Troubleshoot database, web search and keyboard issues."
+    },
+    "investments": {
+      "steps": {
+        "1": "Enter units and cost in Investments. Without a cost basis, unrealized gains may be unavailable.",
+        "2": "Add funds to the watchlist to track prices without affecting the value of your holdings.",
+        "3": "Choose a week, month or year on the global index chart. Check the quote timestamp and trading session before comparing returns."
+      }
+    },
+    "assistant": {
+      "steps": {
+        "1": "Select a provider in Settings, verify the endpoint and model name, then test the connection.",
+        "2": "Redact unrelated personal details before submitting a bill. Check the amount, date and transaction type for each entry.",
+        "3": "Review saved preferences in Global Memory and remove any that no longer apply."
+      }
+    }
+  },
   "billImportDocs": {
-    "brand": "LedgerFlow Docs · Bill Import",
     "navigation": "Bill import documentation",
     "onThisPage": "On this page",
-    "kicker": "LedgerFlow Docs / Bill Import",
     "title": "WeChat and Alipay bill import guide",
     "intro": "Bring official bill files into LedgerFlow with a clear review step. This guide covers export, preview, deduplication, categorization, and troubleshooting.",
     "readingTime": "8 min read",

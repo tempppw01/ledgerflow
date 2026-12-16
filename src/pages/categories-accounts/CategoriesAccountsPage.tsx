@@ -7,7 +7,18 @@ import {
   type KeyboardEvent as ReactKeyboardEvent
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, Tags, Wallet, Search, Pencil, Plus, Landmark } from 'lucide-react';
+import {
+  Ellipsis,
+  LayoutGrid,
+  List,
+  Layers,
+  Tags,
+  Wallet,
+  Search,
+  Pencil,
+  Plus,
+  Landmark
+} from 'lucide-react';
 import { AccountPresetPicker } from '../../features/accounts/ui/AccountPresetPicker';
 import './workspace.css';
 import { findDuplicateCategory, useFinanceStore } from '../../shared/store/useFinanceStore';
@@ -219,6 +230,7 @@ export function CategoriesAccountsPage() {
   const [editingBalanceAccountId, setEditingBalanceAccountId] = useState<string | null>(null);
   const [workspace, setWorkspace] = useState<'categories' | 'accounts' | 'tags'>('categories');
   const [query, setQuery] = useState('');
+  const [categoryLayout, setCategoryLayout] = useState<'grid' | 'list'>('grid');
   const [banks, setBanks] = useState(localBanks);
   const [manualType, setManualType] = useState(false);
   const keyword = query.trim().toLowerCase();
@@ -487,6 +499,7 @@ export function CategoriesAccountsPage() {
       });
   }, [activeKindCategories, categoryUsageMap]);
 
+  const rootIds = categoryTree.map(({ root }) => root.id);
   const visibleTree = categoryTree.filter(
     ({ root, children }) => matches(root.name) || children.some((child) => matches(child.name))
   );
@@ -898,7 +911,7 @@ export function CategoriesAccountsPage() {
               {item.icon || '📁'}
             </span>
             <span className="category-node-title" aria-hidden="true">
-              <strong>{item.name}</strong>
+              <strong title={item.name}>{item.name}</strong>
               {/* 没有子分类时不显示「0 个子分类」这种噪音,靠箭头表达可展开。 */}
               {childCount > 0 ? (
                 <small>
@@ -917,7 +930,7 @@ export function CategoriesAccountsPage() {
               {item.icon || '📁'}
             </span>
             <span className="category-node-title">
-              <strong>{item.name}</strong>
+              <strong title={item.name}>{item.name}</strong>
               {options.isChild ? (
                 <small>{tf('categoriesAccounts.childBadge', '子分类')}</small>
               ) : null}
@@ -943,10 +956,10 @@ export function CategoriesAccountsPage() {
               type="button"
               className="category-action category-add-child-action"
               aria-label={tf('categoriesAccounts.addChildAria', '新建子分类')}
+              title={tf('categoriesAccounts.addChildAria', '新建子分类')}
               onClick={() => openInlineChildForm(item.id)}
             >
-              <Plus size={14} aria-hidden />
-              {tf('categoriesAccounts.subLabel', '子分类')}
+              <Plus size={16} aria-hidden />
             </button>
           ) : null}
           <button
@@ -967,13 +980,17 @@ export function CategoriesAccountsPage() {
             type="button"
             className={`category-icon-action category-more-toggle${isActionOpen ? ' is-open' : ''}`}
             aria-expanded={isActionOpen}
+            title={tf('categoriesAccounts.moreActionsAria', '{name} 的更多操作').replace(
+              '{name}',
+              item.name
+            )}
             aria-label={tf('categoriesAccounts.moreActionsAria', '{name} 的更多操作').replace(
               '{name}',
               String(item.name)
             )}
             onClick={() => setOpenCategoryActionId(isActionOpen ? null : item.id)}
           >
-            ⋯
+            <Ellipsis size={16} aria-hidden />
           </button>
         </span>
         {isActionOpen ? (
@@ -1169,14 +1186,38 @@ export function CategoriesAccountsPage() {
             <section className="categories-fold-block">
               <div className="ledger-caption">
                 <strong>
-                  {tf('categoriesAccounts.metricRoot', '一级分类')} {categoryTree.length} ·{' '}
+                  {tf('categoriesAccounts.metricRoot', '一级分类')} {visibleTree.length} ·{' '}
                   {tf('categoriesAccounts.metricChild', '子分类')}{' '}
-                  {activeKindCategories.length - categoryTree.length}
+                  {visibleTree.reduce((sum, group) => sum + group.children.length, 0)}
                 </strong>
-                <span>{tf('categoriesAccounts.rowHead', '关联交易 / 操作')}</span>
+                <div
+                  className="category-layout-switch"
+                  role="group"
+                  aria-label={tf('categoriesAccounts.structureTitle', '分类结构')}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={categoryLayout === 'grid'}
+                    title={tf('categoriesAccounts.gridView', '分栏视图')}
+                    aria-label={tf('categoriesAccounts.gridView', '分栏视图')}
+                    onClick={() => setCategoryLayout('grid')}
+                  >
+                    <LayoutGrid size={16} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={categoryLayout === 'list'}
+                    title={tf('categoriesAccounts.listView', '列表视图')}
+                    aria-label={tf('categoriesAccounts.listView', '列表视图')}
+                    onClick={() => setCategoryLayout('list')}
+                  >
+                    <List size={17} aria-hidden />
+                  </button>
+                </div>
               </div>
-              <ul className="category-tree">
+              <ul className={`category-tree is-${categoryLayout}`}>
                 {visibleTree.map(({ root, children, totalCount }) => {
+                  const childIds = children.map((item) => item.id);
                   /*
                    * 有子分类:按「被收起的 id」判定(默认展开,保持原行为)。
                    * 没有子分类:默认收起,只有用户点开过才展开 —— 否则十几个空分类
@@ -1193,7 +1234,7 @@ export function CategoriesAccountsPage() {
                       <ul className="category-group-list" id={`category-children-${root.id}`}>
                         {renderCategoryNode(root, {
                           isChild: false,
-                          siblingIds: categoryTree.map((group) => group.root.id),
+                          siblingIds: rootIds,
                           usage: totalCount,
                           childCount: children.length,
                           collapsed: isCollapsed
@@ -1203,7 +1244,7 @@ export function CategoriesAccountsPage() {
                           : children.map((child) =>
                               renderCategoryNode(child, {
                                 isChild: true,
-                                siblingIds: children.map((item) => item.id)
+                                siblingIds: childIds
                               })
                             )}
                         {/* 展开后原地新增子分类:不用再滚回页面顶部的表单。 */}
@@ -1262,10 +1303,7 @@ export function CategoriesAccountsPage() {
                             <span className="category-node-main">
                               <span className="category-node-caret-spacer" aria-hidden="true" />
                               <small>
-                                {tf(
-                                  'categoriesAccounts.emptyChildrenHint',
-                                  '还没有子分类,点右侧「+子分类」添加'
-                                )}
+                                {tf('categoriesAccounts.emptyChildrenHint', '暂无子分类')}
                               </small>
                             </span>
                           </li>

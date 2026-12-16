@@ -71,8 +71,8 @@ export const SmartBudgetPage = lazy(() =>
 export const HelpPage = lazy(() =>
   import('../../pages/help/HelpPage').then((m) => ({ default: m.HelpPage }))
 );
-export const BillImportDocsPage = lazy(() =>
-  import('../../pages/docs/BillImportDocsPage').then((m) => ({ default: m.BillImportDocsPage }))
+export const DocsPage = lazy(() =>
+  import('../../pages/docs/DocsPage').then((m) => ({ default: m.DocsPage }))
 );
 export const GlobalMemoryPage = lazy(() =>
   import('../../pages/global-memory/GlobalMemoryPage').then((m) => ({

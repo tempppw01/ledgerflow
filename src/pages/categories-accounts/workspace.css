@@ -80,30 +80,131 @@
   background: var(--color-surface-muted);
   border-block: 1px solid var(--color-divider);
   color: var(--color-text-secondary);
-  padding: 10px 12px;
+  padding: 6px 10px;
+  min-height: 40px;
+}
+.category-layout-switch {
+  display: flex;
+  gap: 4px;
+}
+.category-layout-switch button,
+.ledger-settings .category-node-actions > :is(.category-action, .category-icon-action) {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--color-text-secondary);
+  background: transparent;
+}
+.category-layout-switch button[aria-pressed='true'] {
+  color: var(--color-primary-text);
+  background: var(--color-primary-bg);
+}
+.ledger-settings .category-group {
+  min-width: 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+.ledger-settings .categories-console-workspace .categories-fold-block {
+  border-bottom: 0;
+}
+.ledger-settings .category-tree .category-group > .category-group-list > .category-node.is-root {
+  border-top: 0;
+}
+@container (width < 700px) {
+  .category-layout-switch {
+    display: none;
+  }
+}
+@container (min-width: 700px) {
+  .category-tree.is-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .category-tree.is-grid .category-group:only-child {
+    grid-column: 1 / -1;
+  }
+}
+.ledger-settings .category-node:is(.is-root, .is-child) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.ledger-settings .category-node-main {
+  justify-content: flex-start;
+  gap: 6px;
+  padding-right: 0;
+}
+.ledger-settings .category-node-title {
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+}
+.category-node-title :is(strong, small) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ledger-settings .category-node-actions {
+  margin: 0;
+  width: auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 2px;
+}
+.ledger-settings .category-secondary-actions {
+  grid-column: 1 / -1;
+  margin: 0;
+  justify-content: flex-end;
+  border: 0;
+  border-radius: 6px;
+}
+.ledger-settings .category-edit-form {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto auto;
+}
+.ledger-settings .category-edit-form :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.ledger-settings .category-edit-form input {
+  grid-column: 2 / -1;
+}
+.ledger-settings .category-edit-form select {
+  grid-column: 1 / 3;
+}
+.ledger-settings .category-inline-add-form input {
+  flex-basis: 100px;
+}
+.ledger-settings .category-node.is-child {
+  padding-left: 24px;
+}
+.ledger-settings .category-node-caret-spacer {
+  display: none;
 }
 .ledger-settings .category-node {
   padding-inline: 10px;
-  min-height: 50px;
+  min-height: 48px;
 }
-.ledger-settings .category-add-child-action {
-  background: transparent;
-  border-color: transparent;
-  color: var(--color-text-secondary);
-}
-.ledger-settings .category-node:hover .category-add-child-action,
-.ledger-settings .category-action:hover {
-  color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 9%, transparent);
+@media (hover: hover) {
+  .ledger-settings .category-node-actions > button:hover,
+  .category-layout-switch button:hover {
+    color: var(--color-primary-text);
+    background: var(--color-primary-bg);
+  }
 }
 .ledger-settings .category-node-icon {
+  flex-shrink: 0;
   width: 30px;
   height: 30px;
   border-radius: 8px;
   font-size: 17px;
 }
 .ledger-settings .category-count-chip {
-  min-width: 52px;
+  min-width: 40px;
   font-variant-numeric: tabular-nums;
 }
 .ledger-totals {
@@ -179,6 +280,12 @@
   }
 }
 @container (max-width:420px) {
+  .ledger-settings .category-edit-form select {
+    grid-column: 1 / -1;
+  }
+  .ledger-settings .category-edit-form button[type='submit'] {
+    grid-column: 3;
+  }
   .ledger-nav .categories-console-tabs button span {
     display: none;
   }
@@ -189,9 +296,6 @@
   }
   .ledger-settings .category-node-actions {
     gap: 1px;
-  }
-  .ledger-settings .category-add-child-action {
-    padding-inline: 4px;
   }
   .ledger-settings .ledger-totals {
     gap: 12px;

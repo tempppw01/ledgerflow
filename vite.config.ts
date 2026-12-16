@@ -116,6 +116,7 @@ function manualChunks(id: string) {
   }
 
   if (id.includes('/node_modules/zustand/')) return 'vendor-state';
+  if (id.includes('/node_modules/opencc-js/')) return 'vendor-opencc';
   if (/\/node_modules\/(echarts|zrender)\//.test(id)) return 'vendor-charts';
   if (id.includes('i18next') || id.includes('react-i18next')) return 'vendor-i18n';
   if (id.includes('react-hook-form') || id.includes('@hookform/resolvers') || id.includes('zod')) {

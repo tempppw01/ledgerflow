@@ -74,7 +74,7 @@ export function BillImportCenterDialog({
             ? tf('transactions.importCenter.wechatAction', '导入微信')
             : tf('transactions.importCenter.alipayAction', '导入支付宝')}
         </button>
-        <Link to={'/docs/bill-import#' + source} onClick={onClose}>
+        <Link to={'/docs/bill-import#' + source} target="_blank" rel="noopener noreferrer">
           <BookOpen size={15} aria-hidden="true" />
           {tf('transactions.importCenter.readSourceGuide', '查看说明')}
         </Link>
@@ -224,7 +224,7 @@ export function BillImportCenterDialog({
           </section>
         </div>
         <footer className="bill-import-dialog-footer">
-          <Link to="/docs/bill-import" onClick={onClose}>
+          <Link to="/docs/bill-import" target="_blank" rel="noopener noreferrer">
             <BookOpen size={16} aria-hidden="true" />
             {tf('transactions.importCenter.fullGuide', '阅读完整导入指南')}
           </Link>

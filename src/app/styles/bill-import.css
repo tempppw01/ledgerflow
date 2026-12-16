@@ -57,8 +57,7 @@
   margin: 0;
   color: var(--color-text-secondary);
 }
-.bill-import-eyebrow,
-.bill-import-docs-kicker {
+.bill-import-eyebrow {
   color: var(--color-primary-text);
   font-size: 0.75rem;
   font-weight: 700;
@@ -206,66 +205,9 @@
   min-height: 38px;
   padding: 0 18px;
 }
-.bill-import-docs-page {
-  grid-template-columns: minmax(0, 1fr);
-  overflow-wrap: anywhere;
-  min-width: 0;
-  padding: 24px;
-}
-.bill-import-docs-layout,
-.bill-import-docs-article,
-.bill-import-docs-sidebar {
-  min-width: 0;
-  width: 100%;
-}
-.bill-import-docs-layout {
-  display: grid;
-  grid-template-columns: 190px minmax(0, 720px) 170px;
-  gap: 34px;
-  max-width: 1180px;
-  margin: 0 auto;
-  align-items: start;
-}
-.bill-import-docs-sidebar,
-.bill-import-docs-toc {
-  position: sticky;
-  top: 20px;
-  display: grid;
-  gap: 9px;
-}
-.bill-import-docs-brand {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-weight: 700;
-  margin-bottom: 14px;
-}
-.bill-import-docs-sidebar nav,
-.bill-import-docs-toc {
-  font-size: 0.84rem;
-}
-.bill-import-docs-sidebar nav {
-  display: grid;
-  gap: 7px;
-}
-.bill-import-docs-sidebar a,
-.bill-import-docs-toc a {
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-.bill-import-docs-sidebar a:hover,
-.bill-import-docs-toc a:hover {
-  color: var(--color-primary-text);
-}
 .bill-import-docs-hero {
   padding-bottom: 28px;
   border-bottom: 1px solid var(--color-border, #d8dee4);
-}
-.bill-import-docs-hero h2 {
-  margin: 8px 0;
-  font-size: var(--page-title-size);
 }
 .bill-import-docs-hero p {
   color: var(--color-text-secondary);
@@ -337,14 +279,6 @@
   cursor: pointer;
   font-weight: 600;
 }
-@media (max-width: 980px) {
-  .bill-import-docs-layout {
-    grid-template-columns: 170px minmax(0, 1fr);
-  }
-  .bill-import-docs-toc {
-    display: none;
-  }
-}
 @media (max-width: 640px) {
   .bill-import-dialog-backdrop {
     padding: 8px;
@@ -364,31 +298,6 @@
   }
   .bill-import-tools {
     display: block;
-  }
-  .bill-import-docs-page {
-    padding: 14px;
-  }
-  .bill-import-docs-layout {
-    display: block;
-  }
-  .bill-import-docs-sidebar {
-    position: static;
-    margin-bottom: 20px;
-  }
-  .bill-import-docs-sidebar nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 12px;
-    padding-bottom: 8px;
-  }
-  .bill-import-docs-sidebar nav strong {
-    display: none;
-  }
-  .bill-import-docs-sidebar a {
-    min-width: 0;
-    min-height: 28px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: break-word;
   }
   .bill-import-docs-table-wrap table {
     min-width: 0;

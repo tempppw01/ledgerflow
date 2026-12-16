@@ -493,6 +493,36 @@ describe('CategoriesAccountsPage', () => {
       );
     }
 
+    it('分类较多时切换布局保留折叠状态，按子分类搜索时展开匹配组', async () => {
+      const user = userEvent.setup();
+      financeStoreMock.state.categories = [
+        rootCategory,
+        childCategory,
+        ...Array.from({ length: 20 }, (_, i) => ({
+          ...plainCategory,
+          id: `other-${i}`,
+          name: `其他${i}`,
+          sortOrder: i + 3
+        }))
+      ] as never;
+      const { container } = renderTreePage();
+      expect(await screen.findByRole('button', { name: '分栏视图' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      await user.click(screen.getByRole('button', { name: '收起 餐饮 的子分类' }));
+      await user.click(screen.getByRole('button', { name: '列表视图' }));
+      expect(container.querySelector('.category-tree')).toHaveClass('is-list');
+      expect(screen.queryByText('午餐外卖')).toBeNull();
+      await user.type(screen.getByRole('searchbox'), '外卖');
+      expect(container.querySelectorAll('.category-group')).toHaveLength(1);
+      expect(screen.getByText('午餐外卖')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: '分栏视图' }));
+      await user.clear(screen.getByRole('searchbox'));
+      expect(container.querySelectorAll('.category-group')).toHaveLength(21);
+      expect(screen.queryByText('午餐外卖')).toBeNull();
+    });
+
     it('有子分类的一级分类是整行可点的折叠控件', async () => {
       const user = userEvent.setup();
       renderTreePage();

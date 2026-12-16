@@ -50,20 +50,25 @@
   position: relative;
 }
 .sidebar-transactions .sidebar-link {
-  padding-right: 38px;
+  padding-right: 36px;
 }
 .sidebar-quick-add {
   position: absolute;
   top: 50%;
-  right: 4px;
+  right: 6px;
   transform: translateY(-50%);
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   background: var(--color-primary);
   color: var(--color-on-primary);
+}
+.sidebar-quick-add::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 .sidebar-quick-add:is(:hover, :focus-visible) {
   outline: 2px solid var(--color-primary-border);
@@ -99,8 +104,11 @@
   gap: 10px;
 }
 .workspace-topbar .workspace-add {
-  min-height: 36px;
-  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.4;
   white-space: nowrap;
 }
 .workspace-topbar .language-switcher-trigger {
@@ -762,6 +770,7 @@ body:has(.workspace-notice) .workspace {
   .workspace-topbar .workspace-add {
     padding: 0;
     min-width: 36px;
+    min-height: 36px;
   }
   .workspace-topbar .topbar-right {
     gap: 4px;
@@ -837,12 +846,6 @@ body:has(.workspace-notice) .workspace {
     gap: 6px;
     min-height: 64px;
     padding: 6px 2px;
-  }
-  .mobile-nav-grid-card .mobile-nav-grid-item strong {
-    font-size: 12px;
-  }
-  .mobile-nav-grid-card .mobile-nav-grid-item::after {
-    display: none;
   }
   .mobile-nav-grid-icon {
     display: grid;

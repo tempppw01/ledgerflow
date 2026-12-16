@@ -1,29 +1,31 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ensureLanguageResources } from '../../i18n';
-import { CHEVRON_DOWN_ICON_URL, GLOBE_ICON_URL } from '../../shared/config/brandAssets';
+import { resolveLanguage, type Language } from '../../shared/lib/language';
+import { Check, ChevronDown, Globe } from 'lucide-react';
+import { Toast } from '../../shared/ui/Toast';
 import { useMenuKeyboard } from '../../shared/lib/useMenuKeyboard';
 import './language-switcher.css';
 
-type Language = 'zh' | 'en';
-
 const LANGUAGES: Array<{ value: Language; label: string; shortLabel: string; badge?: string }> = [
   { value: 'zh', label: '简体中文', shortLabel: '中文' },
-  // 英文文案尚未覆盖全部页面,先标注 beta,避免用户切过去后误以为坏了。
+  { value: 'zh-TW', label: '繁體中文', shortLabel: '繁中' },
+  { value: 'ja', label: '日本語', shortLabel: '日本語', badge: 'beta' },
+  { value: 'ko', label: '한국어', shortLabel: '한국어', badge: 'beta' },
   { value: 'en', label: 'English', shortLabel: 'EN', badge: 'beta' }
 ];
 
 export function LanguageSwitcher() {
   const { i18n, t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  const activeLanguage: Language = (i18n.resolvedLanguage || i18n.language || 'zh').startsWith('en')
-    ? 'en'
-    : 'zh';
+  const activeLanguage = resolveLanguage(i18n.language || i18n.resolvedLanguage);
+  const requestId = useRef(0);
   // role="menu" 的方向键导航 + 关闭后归还焦点(下面自己的 Escape 处理保持不变)。
   useMenuKeyboard(open, menuRef, () => setOpen(false));
   const current = LANGUAGES.find((language) => language.value === activeLanguage) ?? LANGUAGES[0];
@@ -60,12 +62,18 @@ export function LanguageSwitcher() {
   }, [open]);
 
   const selectLanguage = useCallback(
-    (language: Language) => {
+    async (language: Language) => {
       setOpen(false);
+      setLoadFailed(false);
       triggerRef.current?.focus();
+      const id = ++requestId.current;
       if (language !== activeLanguage) {
-        // 英文包是按需 chunk:先等它到位再切,免得闪一帧中文
-        void ensureLanguageResources(language).then(() => i18n.changeLanguage(language));
+        try {
+          await ensureLanguageResources(language);
+          if (requestId.current === id) await i18n.changeLanguage(language);
+        } catch {
+          if (requestId.current === id) setLoadFailed(true);
+        }
       }
     },
     [activeLanguage, i18n]
@@ -86,19 +94,20 @@ export function LanguageSwitcher() {
         data-language={activeLanguage}
       >
         <span className="language-switcher-icon-shell" aria-hidden="true">
-          <img className="language-switcher-icon" src={GLOBE_ICON_URL} alt="" />
+          <Globe size={16} aria-hidden />
         </span>
         <span className="language-switcher-copy">
           <span className="language-switcher-label">{visibleLabel}</span>
           <strong className="language-switcher-current">{current.shortLabel}</strong>
         </span>
-        <img
-          className="language-switcher-chevron"
-          src={CHEVRON_DOWN_ICON_URL}
-          alt=""
-          aria-hidden="true"
-        />
+        <ChevronDown className="language-switcher-chevron" aria-hidden />
       </button>
+      <Toast
+        visible={loadFailed}
+        message={t('layout.languageLoadFailed')}
+        variant="error"
+        onClose={() => setLoadFailed(false)}
+      />
 
       {open ? (
         <div
@@ -116,6 +125,7 @@ export function LanguageSwitcher() {
             return (
               <button
                 key={language.value}
+                lang={language.value}
                 type="button"
                 role="menuitemradio"
                 aria-checked={isActive}
@@ -129,20 +139,7 @@ export function LanguageSwitcher() {
                 {language.badge ? (
                   <span className="language-switcher-option-badge">{language.badge}</span>
                 ) : null}
-                {isActive ? (
-                  <svg
-                    className="language-switcher-check"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="m5 12 4.5 4.5L19 7" />
-                  </svg>
-                ) : null}
+                {isActive ? <Check className="language-switcher-check" aria-hidden /> : null}
               </button>
             );
           })}

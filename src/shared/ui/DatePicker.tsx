@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useDialogFocus } from '../lib/useDialogFocus';
+import { getDateLocale } from '../lib/i18nDate';
 
 type DatePickerProps = {
   id?: string;
@@ -79,7 +80,7 @@ export function DatePicker({
   const resolvedLanguage = i18n?.resolvedLanguage ?? i18n?.language ?? 'zh-CN';
   const monthTitle = useMemo(
     () =>
-      new Intl.DateTimeFormat(resolvedLanguage.startsWith('en') ? 'en-US' : 'zh-CN', {
+      new Intl.DateTimeFormat(getDateLocale(resolvedLanguage), {
         year: 'numeric',
         month: 'long'
       }).format(viewDate),
@@ -295,9 +296,7 @@ export function DatePicker({
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
       >
-        <span>
-          {triggerVisibleText}
-        </span>
+        <span>{triggerVisibleText}</span>
         <span className="lf-date-icon" aria-hidden="true">
           ▣
         </span>

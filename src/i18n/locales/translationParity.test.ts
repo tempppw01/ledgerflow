@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import enTranslation from './en/translation.json';
+import jaTranslation from './ja/translation.json';
+import koTranslation from './ko/translation.json';
 import zhTranslation from './zh/translation.json';
 
 function flattenTranslations(tree: object, prefix = ''): Record<string, string> {
@@ -29,6 +31,22 @@ const english = flattenTranslations(enTranslation);
 const chinese = flattenTranslations(zhTranslation);
 
 describe('translation resources', () => {
+  it.each([
+    ['ja', jaTranslation],
+    ['ko', koTranslation]
+  ] as const)('checks %s keys, placeholders and coverage of core workflows', (_, resource) => {
+    const translated = flattenTranslations(resource);
+    const core =
+      /^(nav|navMobile|layout|categoriesAccounts|transactions\.(filters|table)|txPage\.quickAdd)\./;
+    expect(Object.keys(chinese).filter((key) => core.test(key) && !translated[key])).toEqual([]);
+    const tokens = (text: string) => text.match(/\{+[^{}]+\}+/g)?.sort() ?? [];
+    for (const [key, value] of Object.entries(translated)) {
+      expect(chinese, key).toHaveProperty([key]);
+      expect(value.trim(), key).not.toBe('');
+      expect(tokens(value), key).toEqual(tokens(chinese[key]));
+    }
+  });
+
   it('defines the same keys in English and Chinese', () => {
     expect(Object.keys(english).sort()).toEqual(Object.keys(chinese).sort());
   });

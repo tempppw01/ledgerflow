@@ -65,8 +65,7 @@ const updateSW = registerSW({
 
 async function bootstrap() {
   await clearStaleServiceWorkers();
-  // 默认语言是同步打包的;英文语言包是按需 chunk,渲染前先等它 ——
-  // 否则英文用户会先看到一帧中文(界面语言闪烁比晚几十毫秒更糟)。
+  // 非默认语言按需加载，避免首屏闪烁。
   await languageResourcesReady;
 
   ReactDOM.createRoot(document.getElementById('root')!).render(

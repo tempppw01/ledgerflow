@@ -3,21 +3,16 @@ import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { registerApiTranslator } from '../shared/lib/apiErrorTranslator';
 import { setFormattingLocale } from '../shared/lib/format';
+import { locales, resolveLanguage } from '../shared/lib/language';
 import zhTranslation from './locales/zh/translation.json';
 
-function resolveInitialLanguage(): 'zh' | 'en' {
-  if (typeof window === 'undefined') return 'zh';
-  const stored = window.localStorage.getItem('i18nextLng') || '';
-  if (stored.startsWith('en')) return 'en';
-  if (stored.startsWith('zh')) return 'zh';
-  return 'zh';
-}
-
-const initialLanguage = resolveInitialLanguage();
+const initialLanguage = resolveLanguage(
+  typeof window === 'undefined' ? null : window.localStorage.getItem('i18nextLng')
+);
 
 function applyDocumentLanguage(language: string) {
   if (typeof document === 'undefined') return;
-  document.documentElement.setAttribute('lang', language.startsWith('en') ? 'en' : 'zh-CN');
+  document.documentElement.lang = language === 'zh' ? 'zh-CN' : language;
 }
 
 /**
@@ -38,14 +33,13 @@ i18n
   .use(initReactI18next)
   .init({
     lng: initialLanguage,
-    fallbackLng: 'zh',
+    fallbackLng: { ja: ['en', 'zh'], ko: ['en', 'zh'], default: ['zh'] },
     resources: {
       zh: { translation: zhTranslation }
     },
     initImmediate: false,
-    supportedLngs: ['zh', 'en'],
-    nonExplicitSupportedLngs: true,
-    load: 'languageOnly',
+    supportedLngs: Object.keys(locales),
+    load: 'currentOnly',
     ns: ['translation'],
     defaultNS: 'translation',
     debug: import.meta.env.DEV,
@@ -67,32 +61,42 @@ setFormattingLocale(i18n.language || initialLanguage);
 i18n.off('languageChanged', handleLanguageChanged);
 i18n.on('languageChanged', handleLanguageChanged);
 
-/**
- * 英文语言包**按需加载**。
- *
- * 两个语言包 raw 合计 375 kB(gzip 约 109 kB),而一次会话只需要其中一种 ——
- * 静态都打进入口 chunk,等于让中文用户白下 191 kB(gzip 53 kB)。
- * 所以这里只同步打包默认语言(zh),英文等到真的要用时再 `import()`。
- *
- * 切换语言的路径必须先 await 它再 `changeLanguage`,否则会先渲染出一帧中文;
- * 启动路径由 main.tsx 在渲染前 await(`languageResourcesReady`)。
- */
-export async function ensureLanguageResources(language?: string): Promise<void> {
-  const target = String(language || i18n.resolvedLanguage || i18n.language || '').toLowerCase();
-  if (!target.startsWith('en')) return;
-  if (i18n.hasResourceBundle('en', 'translation')) return;
-
-  const { default: enTranslation } = await import('./locales/en/translation.json');
-  i18n.addResourceBundle('en', 'translation', enTranslation, true, true);
+// 只转换静态译文，保留键名，插值和账本数据不参与转换。
+async function traditionalChinese() {
+  const { Converter } = await import('opencc-js/cn2t');
+  const convert = Converter({ from: 'cn', to: 'twp' });
+  return JSON.parse(JSON.stringify(zhTranslation), (_, value) =>
+    typeof value === 'string' ? convert(value).replaceAll('賬', '帳') : value
+  );
 }
 
-/** 启动时用:main.tsx 渲染前 await,英文用户就不会先看到一帧中文。 */
-export const languageResourcesReady = ensureLanguageResources(initialLanguage);
+export async function ensureLanguageResources(language?: string): Promise<void> {
+  const target = resolveLanguage(language || i18n.language);
+  if (i18n.hasResourceBundle(target, 'translation')) return;
+  if (target === 'zh-TW') {
+    i18n.addResourceBundle(target, 'translation', await traditionalChinese());
+  } else if (target === 'en') {
+    const en = await import('./locales/en/translation.json');
+    i18n.addResourceBundle(target, 'translation', en.default);
+  } else if (target === 'ja' || target === 'ko') {
+    const [resource] = await Promise.all([
+      target === 'ja'
+        ? import('./locales/ja/translation.json')
+        : import('./locales/ko/translation.json'),
+      ensureLanguageResources('en')
+    ]);
+    i18n.addResourceBundle(target, 'translation', resource.default);
+  }
+}
 
-// 从设置页/切换器切到英文时也补上(它们会先 await,这里只是兜底)。
-i18n.on('languageChanged', (language) => {
-  void ensureLanguageResources(language);
-});
+// 初次加载时 i18next 可能已解析到兜底语言，挂载前重新解析一次。
+export const languageResourcesReady = ensureLanguageResources(initialLanguage)
+  .then(async () => {
+    if (i18n.resolvedLanguage !== initialLanguage) await i18n.changeLanguage(initialLanguage);
+  })
+  .catch(async () => {
+    await i18n.changeLanguage('zh');
+  });
 // API 层的错误文案走同一个 i18n 实例(那边不在模块顶层引入 i18n,避免影响初始化顺序)
 registerApiTranslator((key, options) => i18n.t(key, options));
 

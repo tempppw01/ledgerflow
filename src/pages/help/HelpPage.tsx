@@ -60,6 +60,9 @@ export function HelpPage() {
   return (
     <section className="help-page vi-page" aria-labelledby="help-title">
       <h2 id="help-title">{t('help.title')}</h2>
+      <Link className="button-with-icon" to="/docs" target="_blank" rel="noopener noreferrer">
+        {t('wiki.title')} <ArrowUpRight size={16} aria-hidden="true" />
+      </Link>
       <div className="help-topics">
         {sections.map((section) => (
           <details key={section.key}>
