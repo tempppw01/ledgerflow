@@ -769,7 +769,8 @@
   cursor: pointer;
   transition:
     border-color var(--transition-fast),
-    background var(--transition-fast);
+    background var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .sb-choice-card input {
@@ -798,6 +799,14 @@
 .sb-choice-card.is-active {
   border-color: var(--color-primary);
   background: var(--color-primary-bg);
+}
+
+/* The native radio stays visually hidden inside the selectable card, so the
+ * card itself must expose the keyboard focus state. */
+.sb-choice-card:focus-within {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--vi-focus-ring);
 }
 
 .sb-field-label {

@@ -28,6 +28,7 @@ import {
 import { CALENDAR_ICON_URL } from '../../../shared/config/brandAssets';
 import { DatePicker } from '../../../shared/ui/DatePicker';
 import { useTFallback } from '../../../shared/lib/useTFallback';
+import { toLocalDateKey } from '../../../shared/lib/localDate';
 
 interface TransactionFiltersProps {
   filters: TransactionFilterState;
@@ -289,9 +290,9 @@ export function TransactionFilters({
               className="transaction-date-shortcut-btn"
               onClick={() => {
                 const today = new Date();
-                const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
-                  .toISOString()
-                  .slice(0, 10);
+                const monthStart = toLocalDateKey(
+                  new Date(today.getFullYear(), today.getMonth(), 1)
+                );
                 onDateFromChange(monthStart);
               }}
             >
@@ -324,9 +325,9 @@ export function TransactionFilters({
               className="transaction-date-shortcut-btn"
               onClick={() => {
                 const today = new Date();
-                const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0)
-                  .toISOString()
-                  .slice(0, 10);
+                const monthEnd = toLocalDateKey(
+                  new Date(today.getFullYear(), today.getMonth() + 1, 0)
+                );
                 onDateToChange(monthEnd);
               }}
             >

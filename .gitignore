@@ -44,3 +44,6 @@ test-results/
 
 # 临时脚本(重构/迁移用的 .tmp-*.mjs 等):一律不入库,避免 git add -A 误收
 .tmp-*
+
+# Local build temp directory used to avoid Windows esbuild file locks
+.build-temp/

@@ -140,7 +140,6 @@ function resolvePlaywright() {
   );
 }
 
-
 /*
  * 「Failed to load resource: 500」这句话里没有 URL —— 报问题的人只能靠猜是哪个接口、
  * 是页面代码还是上游数据源(2026-11-28 就为这个绕了两圈)。所以把失败请求单独记一份:
@@ -725,7 +724,9 @@ const HOVER_PROPS = [
  */
 async function findFocusProblems(page, maxTabs = 60, cap = 8) {
   await page.evaluate(() => {
-    document.querySelectorAll('[data-lf-sticky]').forEach((el) => el.removeAttribute('data-lf-sticky'));
+    document
+      .querySelectorAll('[data-lf-sticky]')
+      .forEach((el) => el.removeAttribute('data-lf-sticky'));
     for (const el of document.querySelectorAll('body *')) {
       const cs = getComputedStyle(el);
       if (cs.position !== 'sticky' && cs.position !== 'fixed') continue;
@@ -739,7 +740,8 @@ async function findFocusProblems(page, maxTabs = 60, cap = 8) {
   const probe = () =>
     page.evaluate(() => {
       const el = document.activeElement;
-      if (!el || el === document.body || el === document.documentElement) return { skip: 'no-focus' };
+      if (!el || el === document.body || el === document.documentElement)
+        return { skip: 'no-focus' };
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
       const desc = `${el.tagName.toLowerCase()}${
@@ -764,7 +766,12 @@ async function findFocusProblems(page, maxTabs = 60, cap = 8) {
         const overlaps = stickies.some((s) => {
           if (s.contains(el)) return false;
           const sr = s.getBoundingClientRect();
-          return !(r.right < sr.left || r.left > sr.right || r.bottom < sr.top || r.top > sr.bottom);
+          return !(
+            r.right < sr.left ||
+            r.left > sr.right ||
+            r.bottom < sr.top ||
+            r.top > sr.bottom
+          );
         });
         if (!overlaps) return { ...base, ok: true };
 
@@ -787,13 +794,20 @@ async function findFocusProblems(page, maxTabs = 60, cap = 8) {
           if (root && !root.contains(el)) {
             coverers.add(
               `${root.tagName.toLowerCase()}.${
-                typeof root.className === 'string' ? root.className.split(' ').filter(Boolean)[0] : ''
+                typeof root.className === 'string'
+                  ? root.className.split(' ').filter(Boolean)[0]
+                  : ''
               }`
             );
           }
         }
         if (coverers.size === pts.length) {
-          return { ...base, ok: false, kind: 'obscured', detail: `被 ${[...coverers].join(', ')} 完全盖住` };
+          return {
+            ...base,
+            ok: false,
+            kind: 'obscured',
+            detail: `被 ${[...coverers].join(', ')} 完全盖住`
+          };
         }
         return { ...base, ok: true };
       }
@@ -898,7 +912,10 @@ async function findInertGridRules(page, cap = 8) {
       for (const rule of list) {
         // CSSMediaRule 才有 media;嵌套 @media 逐层带下来
         if (rule.media) {
-          walk(rule.cssRules, mediaText ? `${mediaText} and ${rule.media.mediaText}` : rule.media.mediaText);
+          walk(
+            rule.cssRules,
+            mediaText ? `${mediaText} and ${rule.media.mediaText}` : rule.media.mediaText
+          );
           continue;
         }
         if (!mediaText || !rule.selectorText || !rule.style) continue;
@@ -935,12 +952,18 @@ async function findInertGridRules(page, cap = 8) {
  * 与本次检查无关的假阳性,而这些开关点开只是把更多内容渲染出来。
  */
 async function expandDisclosures(page, max = 3) {
-  const buttons = page.locator('main button[aria-expanded="false"]');
-  const count = Math.min(await buttons.count(), max);
   let opened = 0;
-  for (let i = 0; i < count; i += 1) {
+  for (let i = 0; i < max; i += 1) {
+    // 点击后页面可能移除或重排按钮。每轮重新查询，避免继续访问已经不存在的 nth。
+    const buttons = page.locator('main button[aria-expanded="false"]');
+    const count = await buttons.count();
+    if (i >= count) break;
     const button = buttons.nth(i);
-    const name = ((await button.getAttribute('aria-label')) || (await button.innerText()) || '').trim();
+    const name = (
+      (await button.getAttribute('aria-label', { timeout: 800 }).catch(() => '')) ||
+      (await button.innerText({ timeout: 800 }).catch(() => '')) ||
+      ''
+    ).trim();
     if (!/展开|更多|显示|show|expand|more/i.test(name)) continue;
     await button.click({ timeout: 2000 }).catch(() => undefined);
     await page.waitForTimeout(350);
@@ -1009,7 +1032,8 @@ async function findOverlappingLabels(page, cap = 8) {
   }, cap);
 }
 
-async function findTouchHoverReactive(page, cap = 10) {  const cands = await page.evaluate(
+async function findTouchHoverReactive(page, cap = 10) {
+  const cands = await page.evaluate(
     ({ max, props }) => {
       const SEL =
         'button, a[href], [role="button"], li, tr, [class*="card"], [class*="btn"], [class*="item"], [class*="row"]';
@@ -1157,7 +1181,10 @@ for (const [label, viewport] of VIEWPORTS) {
     if (response.status() < 400) return;
     const url = new URL(response.url());
     failedRequests.push(
-      `${response.status()} ${response.request().method()} ${url.pathname}${url.search}`.slice(0, 160)
+      `${response.status()} ${response.request().method()} ${url.pathname}${url.search}`.slice(
+        0,
+        160
+      )
     );
   });
   page.on('requestfailed', (request) => {
@@ -1165,7 +1192,10 @@ for (const [label, viewport] of VIEWPORTS) {
     // 切路由时浏览器会主动取消在途请求,那不是缺陷
     if (!failure || failure.errorText === 'net::ERR_ABORTED') return;
     failedRequests.push(
-      `未完成 ${request.method()} ${new URL(request.url()).pathname} ${failure.errorText}`.slice(0, 160)
+      `未完成 ${request.method()} ${new URL(request.url()).pathname} ${failure.errorText}`.slice(
+        0,
+        160
+      )
     );
   });
 

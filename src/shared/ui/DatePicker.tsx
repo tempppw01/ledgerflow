@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDialogFocus } from '../lib/useDialogFocus';
 import { getDateLocale } from '../lib/i18nDate';
 
@@ -298,7 +299,7 @@ export function DatePicker({
       >
         <span>{triggerVisibleText}</span>
         <span className="lf-date-icon" aria-hidden="true">
-          ▣
+          <CalendarDays size={16} />
         </span>
       </button>
       {open
@@ -319,7 +320,7 @@ export function DatePicker({
                     setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))
                   }
                 >
-                  ‹
+                  <ChevronLeft size={17} aria-hidden="true" />
                 </button>
                 <strong>{monthTitle}</strong>
                 <button
@@ -330,7 +331,7 @@ export function DatePicker({
                     setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))
                   }
                 >
-                  ›
+                  <ChevronRight size={17} aria-hidden="true" />
                 </button>
               </div>
               <div className="lf-date-weekdays">

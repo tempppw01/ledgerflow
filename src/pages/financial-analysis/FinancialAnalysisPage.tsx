@@ -624,6 +624,7 @@ export function FinancialAnalysisPage() {
             />
           }
           title={t('financialAnalysis.empty.title')}
+          headingLevel="h2"
           description={t('financialAnalysis.empty.description')}
           primaryAction={{
             label: t('financialAnalysis.empty.primary'),
