@@ -1590,7 +1590,7 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 | `store/ledgerCore.integration.test.ts`                        | 真实 store 写入、退款、移入回收站后,复式分录与账户余额审计仍然通过                                                                                                                                                          |
 | `shared/lib/beancountExport.test.ts`                          | 审计有 error 时拒绝导出;期初余额、科目映射、代理/预算/还款方向正确;metadata 转义且输出确定                                                                                                                                  |
 | `shared/lib/ledgerAuditExport.test.ts`                        | 审计报告 JSON 含 schema/时间/币种/计数/问题/账户余额;有 error 时仍可导出且 ok=false                                                                                                                                         |
-| `features/ledger-audit/ui/LedgerHealthPanel.test.tsx`         | 健康检查通过可下载 Beancount;有 error 时禁用标准账本导出并展示问题;只有 warning 仍可导出;问题超过 5 项可展开;有 error 时仍可下载 JSON 审计报告;问题文案按问题码本地化并优先显示交易备注/账户名称;交易问题提供查看交易链接   |
+| `features/ledger-audit/ui/LedgerHealthPanel.test.tsx`         | 健康检查通过可下载 Beancount;有 error 时禁用标准账本导出并展示问题;只有 warning 仍可导出;问题超过 5 项可展开;有 error 时仍可下载 JSON 审计报告;问题文案按问题码本地化并优先显示交易备注/账户名称;交易/账户问题提供直达链接  |
 | `shared/lib/categoryLearning.test.ts`                         | 学习 token 归一化;规则排序固定为优先级 > 关键词具体度 > 命中次数 > 最近应用 > id;排除词、停用、多词关键词与手动 upsert 校验;金额上下限闭区间;回填跳过退款与已删分类且按金额匹配;应用次数提升置信度                          |
 | `store/categoryLearning.wiring.test.ts`                       | 真实 store 的改分类学习、撤销、手动增删改、启停、无效规则拦截、规则应用次数累加与删除后恢复(同 id 不重复)                                                                                                                   |
 | `features/category-rules/ui/CategoryRulePanel.test.tsx`       | 规则面板支持手动添加、改分类、优先级、金额区间、排除词、启停、删除与试算解释;无效输入不落库;历史回填先预览再确认,跳过退款且不新增规则,应用后显示已应用次数;支持搜索/启停筛选、撤销删除与规则导出/合并导入                   |
@@ -1600,6 +1600,7 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 | `pages/transactions/TransactionsPage.quickAddRule.test.tsx`   | 快速记账输入备注命中规则时展示建议分类;未点「使用」不自动改分类,点击后才切换;真正保存后才累计规则应用次数                                                                                                                   |
 | `pages/transaction-edit/TransactionEditPage.test.tsx`         | 新增/编辑流水时输入备注命中规则给出分类建议;未点「使用」不改分类,点击后才切换;真正保存后才累计规则应用次数                                                                                                                  |
 | `pages/transactions/TransactionsPage.highlight.test.tsx`      | 带 `highlight` 参数访问交易页时,目标交易在后续分页也会自动翻到对应页并定位到该行                                                                                                                                            |
+| `pages/categories-accounts/CategoriesAccountsPage.test.tsx`   | 带 `highlight` 参数访问账户页时自动切到资金账户、展开全部并高亮定位账户卡片                                                                                                                                                 |
 | `shared/lib/categoryLearning.normalization.test.ts`           | 规则/事件归一化:过滤坏条目、清洗关键词/优先级/排除词/时间、重复 id 与键去重保留排名更高者、事件限 200 条且幂等                                                                                                              |
 | `features/database-provider/ui/SqlDataSyncGate.test.tsx`      | 云端引导载入时丢弃损坏规则,并把有效规则/事件归一化后再写入 store                                                                                                                                                            |
 
@@ -1607,7 +1608,7 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 
 - **Beancount 导出是派生视图**:不包含成本批次、多币种折算与税务语义;只有 `auditLedger` 无 error 时才允许生成,避免把坏账导出成「看起来正确」的账本。
 - **审计报告与标准账本导出分开把关**:JSON 审计报告在存在 error 时也允许下载,用于排查坏账;Beancount 标准账本仍严格要求审计无 error。
-- **审计问题可直达交易**:带 `transactionId` 的审计问题提供「查看交易」链接到 `/transactions?highlight=<id>`;交易页会先翻到目标交易所在页再滚动定位,翻页时保留 `highlight` 参数直到定位完成(用 `setPage` 重建参数会把它丢掉)。
+- **审计问题可直达目标**:带 `transactionId` 的审计问题提供「查看交易」链接到 `/transactions?highlight=<id>`，交易页会先翻到目标交易所在页再滚动定位并保留 `highlight` 参数;带 `accountId` 的账户问题提供「查看账户」链接到 `/categories-accounts?highlight=<id>`，账户页会自动切到资金账户、展开全部并滚动定位。
 - **分类规则是确定性的**:AI 猜测与关键词兜底走 `skipCategoryLearning`,不会写进规则;规则在导入预检、规则试算、快速记账与编辑表单建议里解释,写入账本前仍由用户确认;建议不自动改分类。
 - **导入分类只有一条计算链**:解析器按「学习规则 → 关键词 → 默认分类」算出结果后,页面只校验分类仍存在,不再跑第二套关键词表 —— 预检显示什么,写入就是什么。
 - **历史回填先预览后应用**:只改交易的 `categoryId`,跳过退款/冲正与目标分类已不存在的行;不改金额、余额、日期,不写学习事件也不新建规则,确认后才通过批量更新写入账本。

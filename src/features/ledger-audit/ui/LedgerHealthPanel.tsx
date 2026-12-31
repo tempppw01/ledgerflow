@@ -199,6 +199,13 @@ export function LedgerHealthPanel() {
                 >
                   {tf('dataBackup.ledger.viewTransaction', '查看交易')}
                 </a>
+              ) : issue.accountId ? (
+                <a
+                  className="ledger-health-issue-link"
+                  href={`/categories-accounts?highlight=${encodeURIComponent(issue.accountId)}`}
+                >
+                  {tf('dataBackup.ledger.viewAccount', '查看账户')}
+                </a>
               ) : null}
             </li>
           ))}
@@ -232,6 +239,13 @@ export function LedgerHealthPanel() {
                     href={`/transactions?highlight=${encodeURIComponent(issue.transactionId)}`}
                   >
                     {tf('dataBackup.ledger.viewTransaction', '查看交易')}
+                  </a>
+                ) : issue.accountId ? (
+                  <a
+                    className="ledger-health-issue-link"
+                    href={`/categories-accounts?highlight=${encodeURIComponent(issue.accountId)}`}
+                  >
+                    {tf('dataBackup.ledger.viewAccount', '查看账户')}
                   </a>
                 ) : null}
               </li>

@@ -150,5 +150,8 @@ describe('LedgerHealthPanel', () => {
 
     expect(screen.getByText('发现 1 个错误')).toBeTruthy();
     expect(screen.getByText('账户余额与流水重算结果不一致：“现金”')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '查看账户' }).getAttribute('href')).toBe(
+      '/categories-accounts?highlight=acc-cash'
+    );
   });
 });

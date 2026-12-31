@@ -11257,6 +11257,11 @@ body.categories-accounts-resizing {
   box-shadow: none;
 }
 
+.account-card.is-highlighted {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 26%, transparent);
+}
+
 .account-card-head {
   display: grid;
   grid-template-columns: auto 1fr auto;

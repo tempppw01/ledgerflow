@@ -6,7 +6,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Ellipsis,
   LayoutGrid,
@@ -149,6 +149,8 @@ function validAmount(raw: string) {
 
 export function CategoriesAccountsPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const highlightAccountId = searchParams.get('highlight') ?? '';
   const tf = useTFallback();
   const categories = useFinanceStore((s) => s.categories);
   const accounts = useFinanceStore((s) => s.accounts);
@@ -225,6 +227,26 @@ export function CategoriesAccountsPage() {
   const [categoryError, setCategoryError] = useState('');
   const [accountError, setAccountError] = useState('');
   const [mergeTargetByTag, setMergeTargetByTag] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!highlightAccountId) return;
+    setWorkspace('accounts');
+    setShowAllAccounts(true);
+    const scrollTimer = window.setTimeout(() => {
+      document
+        .getElementById(`account-card-${highlightAccountId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 180);
+    const clearTimer = window.setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      next.delete('highlight');
+      setSearchParams(next, { replace: true });
+    }, 1200);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [highlightAccountId, searchParams, setSearchParams]);
   const [editingTagKey, setEditingTagKey] = useState<string | null>(null);
   const [editTagName, setEditTagName] = useState('');
   const [editingBalanceAccountId, setEditingBalanceAccountId] = useState<string | null>(null);
@@ -1611,7 +1633,13 @@ export function CategoriesAccountsPage() {
                   const isEditingBalance = editingBalanceAccountId === item.id;
                   const accountIconUrl = getAccountDisplayIconUrl(item.name, item.type);
                   return (
-                    <article key={item.id} className="account-card">
+                    <article
+                      key={item.id}
+                      id={`account-card-${item.id}`}
+                      className={`account-card${
+                        highlightAccountId === item.id ? ' is-highlighted' : ''
+                      }`}
+                    >
                       <header className="account-card-head">
                         <span className="account-card-icon" aria-hidden="true">
                           {isAlipayAccountName(item.name) ? (

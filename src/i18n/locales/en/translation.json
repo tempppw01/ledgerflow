@@ -2057,6 +2057,7 @@
       "warningLabel": "Warning",
       "moreIssuesExpand": "View remaining {count} issues",
       "viewTransaction": "View transaction",
+      "viewAccount": "View account",
       "export": "Export Beancount",
       "exported": "Exported {filename}",
       "exportFailed": "Export failed: {message}",

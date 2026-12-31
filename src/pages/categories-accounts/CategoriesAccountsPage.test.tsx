@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -663,4 +663,38 @@ it('新增账户的下拉能选到所有可管理的账户类型', async () => {
   expect(optionValues).toEqual(['', ...GENERAL_ACCOUNT_TYPES]);
   // 具体回归项:电子钱包曾经只出现在列表里、不在这个下拉里
   expect(screen.getByRole('option', { name: /电子钱包/ })).toBeInTheDocument();
+});
+
+it('带 highlight 参数时自动切到资金账户、展开全部并高亮定位目标卡片', async () => {
+  const originalAccounts = financeStoreMock.state.accounts;
+  const originalScroll = Element.prototype.scrollIntoView;
+  const scrollMock = vi.fn();
+  Element.prototype.scrollIntoView = scrollMock;
+  try {
+    financeStoreMock.state.accounts = Array.from({ length: 9 }, (_, index) => ({
+      id: `acc-${index}`,
+      name: `Bank${index}`,
+      type: 'virtual',
+      initialBalance: 10,
+      balance: 10,
+      sortOrder: index + 1
+    }));
+    render(
+      <MemoryRouter initialEntries={['/categories-accounts?highlight=acc-8']}>
+        <CategoriesAccountsPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(document.getElementById('account-card-acc-8')).toBeTruthy();
+    });
+    expect(screen.getByText('Bank8')).toBeInTheDocument();
+    expect(document.getElementById('account-card-acc-8')?.className).toContain('is-highlighted');
+    await waitFor(() => {
+      expect(scrollMock).toHaveBeenCalled();
+    });
+  } finally {
+    financeStoreMock.state.accounts = originalAccounts;
+    Element.prototype.scrollIntoView = originalScroll;
+  }
 });
