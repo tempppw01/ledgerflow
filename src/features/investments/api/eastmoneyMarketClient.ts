@@ -525,9 +525,7 @@ export function fetchEastmoneyMarketQuotes(): Promise<EastmoneyMarketQuote[]> {
   return request;
 }
 
-export async function fetchEastmoneyIndexTrend(
-  secId: string
-): Promise<EastmoneyMarketTrendPoint[]> {
+async function requestEastmoneyIndexTrend(secId: string): Promise<EastmoneyMarketTrendPoint[]> {
   const response = await fetch(`/api/market/eastmoney/trend?secid=${encodeURIComponent(secId)}`);
 
   if (!response.ok) {
@@ -557,6 +555,15 @@ export async function fetchEastmoneyIndexTrend(
       };
     })
     .filter((item): item is EastmoneyMarketTrendPoint => Boolean(item));
+}
+
+const eastmoneyIndexTrendInFlight = new Map<string, Promise<EastmoneyMarketTrendPoint[]>>();
+
+export function fetchEastmoneyIndexTrend(secId: string): Promise<EastmoneyMarketTrendPoint[]> {
+  const normalizedSecId = String(secId || '').trim();
+  return dedupeInFlight(eastmoneyIndexTrendInFlight, normalizedSecId, () =>
+    requestEastmoneyIndexTrend(normalizedSecId)
+  );
 }
 
 async function requestEastmoneyIndexHistory(
@@ -815,7 +822,7 @@ export function fetchGlobalMarketHistory(
   );
 }
 
-export async function fetchGlobalMarketTrend(indexId: string): Promise<GlobalMarketTrendPoint[]> {
+async function requestGlobalMarketTrend(indexId: string): Promise<GlobalMarketTrendPoint[]> {
   const params = new URLSearchParams({ id: indexId });
   const response = await fetch(`/api/market/global-trend?${params.toString()}`);
   if (!response.ok)
@@ -846,6 +853,15 @@ export async function fetchGlobalMarketTrend(indexId: string): Promise<GlobalMar
       } satisfies GlobalMarketTrendPoint;
     })
     .filter((item): item is GlobalMarketTrendPoint => Boolean(item));
+}
+
+const globalMarketTrendInFlight = new Map<string, Promise<GlobalMarketTrendPoint[]>>();
+
+export function fetchGlobalMarketTrend(indexId: string): Promise<GlobalMarketTrendPoint[]> {
+  const normalizedIndexId = String(indexId || '').trim();
+  return dedupeInFlight(globalMarketTrendInFlight, normalizedIndexId, () =>
+    requestGlobalMarketTrend(normalizedIndexId)
+  );
 }
 
 export async function fetchEastmoneyMarketNews(

@@ -11,8 +11,10 @@ import {
   fetchEastmoneyIndexHistory,
   fetchEastmoneyMarketThemeBoards,
   fetchEastmoneyMarketThemeBoardsSnapshot,
+  fetchEastmoneyIndexTrend,
   fetchEastmoneyMarketQuotes,
   fetchGlobalMarketOverview,
+  fetchGlobalMarketTrend,
   fetchGlobalMarketSectorBoards,
   fetchGlobalMarketHistory
 } from './eastmoneyMarketClient';
@@ -861,5 +863,58 @@ describe('板块与题材快照请求合并', () => {
     ]);
     expect(first).toEqual(second);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('分时走势请求合并', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('同一指数与同一全球走势的并发请求共享一次网络请求', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/market/global-trend')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              points: [{ dateTime: '2027-01-01T09:30:00', value: 100, label: '09:30' }]
+            }
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/market/eastmoney/trend')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              data: {
+                trends: ['2027-01-01 09:30,100,101,0,0,10,20,100.5']
+              }
+            }
+          }),
+          { status: 200 }
+        );
+      }
+      throw new Error('unexpected request: ' + url);
+    });
+
+    const [firstA, firstB] = await Promise.all([
+      fetchEastmoneyIndexTrend('1.000001'),
+      fetchEastmoneyIndexTrend(' 1.000001 ')
+    ]);
+    expect(firstA).toEqual(firstB);
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('/eastmoney/trend'))
+    ).toHaveLength(1);
+
+    const [globalA, globalB] = await Promise.all([
+      fetchGlobalMarketTrend('us'),
+      fetchGlobalMarketTrend(' us ')
+    ]);
+    expect(globalA).toEqual(globalB);
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('/global-trend'))
+    ).toHaveLength(1);
   });
 });
