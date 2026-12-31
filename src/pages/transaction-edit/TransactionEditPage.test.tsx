@@ -59,7 +59,15 @@ vi.mock('../../shared/store/useFinanceStore', () => ({
 }));
 
 vi.mock('../../shared/store/useAiSettings', () => ({
-  useAiSettings: () => ({ baseUrl: '', apiKey: '', model: '' })
+  useAiSettings: () => ({
+    baseUrl: 'https://ai.example.test',
+    apiKey: 'test-key',
+    model: 'test-model'
+  })
+}));
+
+vi.mock('../../features/assistant/api/openaiCompatibleClient', () => ({
+  sendAiChat: vi.fn()
 }));
 
 vi.mock('../../features/auth/ui/authContext', () => ({
@@ -67,6 +75,7 @@ vi.mock('../../features/auth/ui/authContext', () => ({
 }));
 
 const { TransactionEditPage } = await import('./TransactionEditPage');
+const { sendAiChat } = await import('../../features/assistant/api/openaiCompatibleClient');
 
 function renderNew() {
   return render(
@@ -86,6 +95,7 @@ describe('TransactionEditPage 的保存接线', () => {
     storeSpies.addTransaction.mockReset();
     storeSpies.updateTransaction.mockReset();
     storeSpies.recordCategoryRuleApplications.mockReset();
+    vi.mocked(sendAiChat).mockReset();
     storeSpies.addTransaction.mockReturnValue('tx-new');
     localStorage.clear();
   });
@@ -181,5 +191,32 @@ describe('TransactionEditPage 的保存接线', () => {
       expect(storeSpies.addTransaction).toHaveBeenCalledTimes(1);
     });
     expect(storeSpies.recordCategoryRuleApplications).toHaveBeenCalledWith(['rule-supermarket']);
+  });
+
+  it('采用 AI 建议覆盖规则建议后不会再累计原规则的已应用次数', async () => {
+    vi.mocked(sendAiChat).mockResolvedValue({
+      content: '{"merchant":"","category":"餐饮","reason":"test"}'
+    });
+    renderNew();
+
+    const amountInput = await screen.findByLabelText('交易金额');
+    const noteInput = screen.getByLabelText('交易备注');
+    const categorySelect = screen.getByLabelText('交易分类') as HTMLSelectElement;
+    fireEvent.change(amountInput, { target: { value: '88' } });
+    fireEvent.change(noteInput, { target: { value: '永辉超市日用品' } });
+    expect(await screen.findByText('规则建议：购物（命中“永辉超市”）')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '使用' }));
+    expect(categorySelect.value).toBe('cat-shopping');
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI 识别商户与分类' }));
+    expect(await screen.findByText(/建议:商户/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '应用建议' }));
+    expect(categorySelect.value).toBe('cat-food');
+
+    fireEvent.submit(categorySelect.closest('form') as HTMLFormElement);
+    await waitFor(() => {
+      expect(storeSpies.addTransaction).toHaveBeenCalledTimes(1);
+    });
+    expect(storeSpies.recordCategoryRuleApplications).not.toHaveBeenCalled();
   });
 });

@@ -913,6 +913,9 @@ export function TransactionEditPage() {
                     <button
                       type="button"
                       onClick={() => {
+                        // AI 建议可能改写备注或分类;它一旦被采用,之前点过的
+                        // 规则建议就不再代表最终保存结果,不能再计为规则应用。
+                        setRuleAppliedId('');
                         if (suggestion.merchant) {
                           setNote((prev) =>
                             prev.includes(suggestion.merchant)
