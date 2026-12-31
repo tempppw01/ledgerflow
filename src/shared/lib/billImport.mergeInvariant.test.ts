@@ -248,4 +248,44 @@ describe('账单重复导入不丢字段', () => {
     const overwrite = applyBillImportMode({ mode: 'overwrite', existing, incoming });
     expect(overwrite.appliedSourceIndices).toEqual([0, 1]);
   });
+
+  it('categoryAppliedSourceIndices 只包含最终分类来自来源行的写入', () => {
+    const existing = [
+      existingRow({ orderNo: 'ORDER-1', categoryId: 'cat-existing', note: '午餐' })
+    ];
+    const incoming = [incomingDraft({ orderNo: 'ORDER-1', categoryId: 'cat-incoming' })];
+
+    const merge = applyBillImportMode({ mode: 'merge', existing, incoming });
+    expect(merge.appliedSourceIndices).toEqual([0]);
+    expect(merge.update[0].payload.categoryId).toBe('cat-existing');
+    expect(merge.categoryAppliedSourceIndices).toEqual([]);
+
+    const incremental = applyBillImportMode({ mode: 'incremental', existing, incoming });
+    expect(incremental.appliedSourceIndices).toEqual([0]);
+    expect(incremental.update[0].payload.categoryId).toBe('cat-existing');
+    expect(incremental.categoryAppliedSourceIndices).toEqual([]);
+
+    const overwrite = applyBillImportMode({ mode: 'overwrite', existing, incoming });
+    expect(overwrite.categoryAppliedSourceIndices).toEqual([0]);
+  });
+
+  it('更新行原分类为空或新增行采用来源分类时计入 categoryAppliedSourceIndices', () => {
+    const emptyExisting = [existingRow({ orderNo: 'ORDER-1', categoryId: '' })];
+    const updateIncoming = [incomingDraft({ orderNo: 'ORDER-1', categoryId: 'cat-incoming' })];
+    const filled = applyBillImportMode({
+      mode: 'merge',
+      existing: emptyExisting,
+      incoming: updateIncoming
+    });
+    expect(filled.update[0].payload.categoryId).toBe('cat-incoming');
+    expect(filled.categoryAppliedSourceIndices).toEqual([0]);
+
+    const appended = applyBillImportMode({
+      mode: 'incremental',
+      existing: [existingRow({ orderNo: 'ORDER-1' })],
+      incoming: [incomingDraft({ orderNo: 'ORDER-2', categoryId: 'cat-incoming' })]
+    });
+    expect(appended.append).toHaveLength(1);
+    expect(appended.categoryAppliedSourceIndices).toEqual([0]);
+  });
 });

@@ -104,6 +104,12 @@ export interface ApplyBillImportModeResult {
   shouldClearBeforeImport: boolean;
   /** 实际会写入/更新的 incoming 下标,用于把分类规则使用次数记在真正落库的行上。 */
   appliedSourceIndices: number[];
+  /**
+   * 其中「最终写入的分类确实来自来源行」的下标。
+   * 合并/增量更新已有交易时会保留原有非空分类,这类行不在此列——
+   * 来源规则并没有真正决定它的分类,不能计入规则应用次数或来源统计。
+   */
+  categoryAppliedSourceIndices: number[];
 }
 
 type ImportedTransactionDraft = Omit<TransactionItem, 'id'>;
@@ -430,13 +436,15 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
       update: [],
       skipped: 0,
       shouldClearBeforeImport: true,
-      appliedSourceIndices: input.incoming.map((_, index) => index)
+      appliedSourceIndices: input.incoming.map((_, index) => index),
+      categoryAppliedSourceIndices: input.incoming.map((_, index) => index)
     };
   }
 
   const append: Omit<TransactionItem, 'id'>[] = [];
   const update: Array<{ id: string; payload: Omit<TransactionItem, 'id'> }> = [];
   const appliedSourceIndices: number[] = [];
+  const categoryAppliedSourceIndices: number[] = [];
   let skipped = 0;
 
   input.incoming.forEach((item, index) => {
@@ -445,24 +453,33 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
     if (!existing) {
       append.push(item);
       appliedSourceIndices.push(index);
+      categoryAppliedSourceIndices.push(index);
       return;
     }
 
     if (input.mode === 'merge') {
+      const payload = buildImportedTransactionUpdatePayload(existing, item);
       update.push({
         id: existing.id,
-        payload: buildImportedTransactionUpdatePayload(existing, item)
+        payload
       });
       appliedSourceIndices.push(index);
+      if (payload.categoryId === item.categoryId) {
+        categoryAppliedSourceIndices.push(index);
+      }
       return;
     }
 
     if (hasImportedFieldChanges(existing, item)) {
+      const payload = buildImportedTransactionUpdatePayload(existing, item);
       update.push({
         id: existing.id,
-        payload: buildImportedTransactionUpdatePayload(existing, item)
+        payload
       });
       appliedSourceIndices.push(index);
+      if (payload.categoryId === item.categoryId) {
+        categoryAppliedSourceIndices.push(index);
+      }
       return;
     }
 
@@ -474,7 +491,8 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
     update,
     skipped,
     shouldClearBeforeImport: false,
-    appliedSourceIndices
+    appliedSourceIndices,
+    categoryAppliedSourceIndices
   };
 }
 

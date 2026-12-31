@@ -1467,7 +1467,9 @@ export function TransactionsPage() {
         existing: transactions,
         incoming: normalizedParsed
       });
-      const appliedRuleIds = result.appliedSourceIndices.flatMap((index) => {
+      // 更新已有交易时会保留原有非空分类;这类行并未采用来源规则分类,
+      // 不能把来源规则的 appliedCount 记到一次没有真正生效的导入上。
+      const appliedRuleIds = result.categoryAppliedSourceIndices.flatMap((index) => {
         const inference = categoryInferences[index];
         return inference?.source === 'rule' && inference.ruleId ? [inference.ruleId] : [];
       });
@@ -1545,18 +1547,31 @@ export function TransactionsPage() {
     const inferenceCounts = { rule: 0, keyword: 0, default: 0 };
     // 报告描述的是「这次真正写入账本的行」。增量模式下被跳过的重复行
     // 虽然在预检里展示过分类来源,但它们没有写入,不能算进完成报告。
-    for (const sourceIndex of pendingImport.result.appliedSourceIndices) {
+    for (const sourceIndex of pendingImport.result.categoryAppliedSourceIndices) {
       const inference = pendingImport.categoryInferences[sourceIndex];
       if (!inference) continue;
       inferenceCounts[inference.source] += 1;
     }
-    const categorySummaryLine = tf(
-      'txPage.import.reportCategorySummary',
-      '写入分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条'
-    )
-      .replace('{rule}', String(inferenceCounts.rule))
-      .replace('{keyword}', String(inferenceCounts.keyword))
-      .replace('{default}', String(inferenceCounts.default));
+    const preservedCategoryCount =
+      pendingImport.result.appliedSourceIndices.length -
+      pendingImport.result.categoryAppliedSourceIndices.length;
+    const categorySummaryLine =
+      pendingImport.result.categoryAppliedSourceIndices.length > 0
+        ? tf(
+            'txPage.import.reportCategorySummary',
+            '写入分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条'
+          )
+            .replace('{rule}', String(inferenceCounts.rule))
+            .replace('{keyword}', String(inferenceCounts.keyword))
+            .replace('{default}', String(inferenceCounts.default))
+        : '';
+    const preservedCategoryLine =
+      preservedCategoryCount > 0
+        ? tf('txPage.import.reportPreservedCategory', `保留原分类：{count} 条`).replace(
+            '{count}',
+            String(preservedCategoryCount)
+          )
+        : '';
 
     if (changedCount === 0) {
       const message = `${tf('txPage.import.completedPrefix', `导入完成：`)}${result.skipped}${tf('txPage.import.duplicatesSkipped', ` 条重复记录已跳过（增量模式）。`)}`;
@@ -1571,7 +1586,8 @@ export function TransactionsPage() {
         `${tf('txPage.import.modeLabel', `模式：`)}${mode === 'overwrite' ? tf('txPage.import.modeOverwrite', '覆盖') : mode === 'merge' ? tf('txPage.import.modeMerge', '合并') : tf('txPage.import.modeIncremental', '增量')}`,
         tf('txPage.import.resultNoChange', `结果：无新增或更新`),
         `${tf('txPage.import.skippedLabel', `跳过重复：`)}${result.skipped}${tf('txPage.import.unitInline', ` 条`)}`,
-        categorySummaryLine,
+        ...(categorySummaryLine ? [categorySummaryLine] : []),
+        ...(preservedCategoryLine ? [preservedCategoryLine] : []),
         ...(neutralSkippedLine ? [neutralSkippedLine] : [])
       ].join('\n');
       setImportReportText(report);
@@ -1594,7 +1610,8 @@ export function TransactionsPage() {
       `${tf('txPage.import.sourceLabel', `来源：`)}${pendingImport.source === 'wechat' ? tf('txPage.import.sourceWechat', '微信') : tf('txPage.import.sourceAlipay', '支付宝')}`,
       `${tf('txPage.import.modeLabelStep3', `模式：`)}${mode === 'overwrite' ? tf('txPage.import.modeOverwriteFull', '覆盖（清空后导入）') : mode === 'merge' ? tf('txPage.import.modeMergeFull', '合并（覆盖重复）') : tf('txPage.import.modeIncrementalFull', '增量（跳过重复）')}`,
       `${tf('txPage.import.parsedLabel', `识别：`)}${pendingImport.parseSummary.parsedCount}${tf('txPage.import.rowsMiddleReport', ` 条（数据行 `)}${pendingImport.parseSummary.dataLines}${tf('txPage.import.skippedMiddleReport', `，跳过 `)}${pendingImport.parseSummary.skippedCount}）`,
-      categorySummaryLine,
+      ...(categorySummaryLine ? [categorySummaryLine] : []),
+      ...(preservedCategoryLine ? [preservedCategoryLine] : []),
       ...((pendingImport.parseSummary.skippedBreakdown?.neutral ?? 0) > 0
         ? [
             `${tf('txPage.import.neutralSkippedLabel', `不计收支/转账跳过：`)}${pendingImport.parseSummary.skippedBreakdown.neutral}${tf('txPage.import.unitInline', ` 条`)}`
