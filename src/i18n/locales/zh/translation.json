@@ -2049,7 +2049,22 @@
       "auditExport": "下载审计报告",
       "auditExported": "已导出审计报告 {filename}",
       "auditExportFailed": "审计报告导出失败：{message}",
-      "auditExportHint": "JSON 审计报告包含问题列表与账户余额，有错误时也可下载。"
+      "auditExportHint": "JSON 审计报告包含问题列表与账户余额，有错误时也可下载。",
+      "issueMessages": {
+        "EMPTY_ACCOUNT_ID": "存在缺少 id 的账户。",
+        "DUPLICATE_ACCOUNT_ID": "账户 id 重复：{id}",
+        "DUPLICATE_TRANSACTION_ID": "交易 id 重复：{id}",
+        "INVALID_AMOUNT": "交易金额必须为正数：{id}",
+        "UNKNOWN_ACCOUNT": "交易引用了不存在的账户：{id}",
+        "UNKNOWN_CATEGORY": "交易引用了不存在的分类：{id}",
+        "UNLINKED_REFUND": "退款/冲正未关联原交易：{id}",
+        "ORPHAN_REFUND": "退款/冲正引用的原交易不存在或已不在有效账本中：{id}",
+        "REFUND_OF_REFUND": "退款/冲正指向了另一笔退款：{id}",
+        "OVER_REFUNDED": "已退金额超过原交易金额：{id}",
+        "UNBALANCED_JOURNAL": "分录借贷不平衡：{id}",
+        "ACCOUNT_BALANCE_MISMATCH": "账户余额与流水重算结果不一致：{id}",
+        "LEDGER_BALANCE_DRIFT": "复式分录推导余额与账户余额不一致：{id}"
+      }
     },
     "database": {
       "exportTitle": "导出 SQL 数据库",

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { useAppPreferences } from '../../../shared/store/useAppPreferences';
-import { useTFallback } from '../../../shared/lib/useTFallback';
+import { useTFallback, type TfFallback } from '../../../shared/lib/useTFallback';
 import { auditLedger } from '../../../shared/lib/ledgerCore';
 import { buildBeancountExport, downloadBeancountFile } from '../../../shared/lib/beancountExport';
 import {
@@ -10,6 +10,20 @@ import {
 } from '../../../shared/lib/ledgerAuditExport';
 
 const MAX_VISIBLE_ISSUES = 5;
+
+function formatIssueMessage(
+  tf: TfFallback,
+  issue: {
+    code: string;
+    message: string;
+    transactionId?: string;
+    accountId?: string;
+    categoryId?: string;
+  }
+): string {
+  const id = issue.transactionId || issue.accountId || issue.categoryId || '';
+  return tf(`dataBackup.ledger.issueMessages.${issue.code}`, issue.message).replace('{id}', id);
+}
 
 /**
  * 「数据与备份」里的账本健康检查:
@@ -157,7 +171,7 @@ export function LedgerHealthPanel() {
                   ? tf('dataBackup.ledger.errorLabel', '错误')
                   : tf('dataBackup.ledger.warningLabel', '提醒')}
               </span>
-              <span>{issue.message}</span>
+              <span>{formatIssueMessage(tf, issue)}</span>
             </li>
           ))}
         </ul>
@@ -181,7 +195,7 @@ export function LedgerHealthPanel() {
                     ? tf('dataBackup.ledger.errorLabel', '错误')
                     : tf('dataBackup.ledger.warningLabel', '提醒')}
                 </span>
-                <span>{issue.message}</span>
+                <span>{formatIssueMessage(tf, issue)}</span>
               </li>
             ))}
           </ul>

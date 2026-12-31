@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../../i18n';
 import type { TransactionItem } from '../../../entities/transaction/types';
 import { computeAccountBalances } from '../../../shared/lib/ledgerCore';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
@@ -126,6 +127,7 @@ describe('LedgerHealthPanel', () => {
 
     expect(screen.getByText('通过（7 条提醒）')).toBeTruthy();
     expect(screen.getByText('查看其余 2 项问题')).toBeTruthy();
+    expect(screen.getByText('交易引用了不存在的分类：tx-0')).toBeTruthy();
     expect(
       document.querySelectorAll('.ledger-health-more-details .ledger-health-issues li')
     ).toHaveLength(2);

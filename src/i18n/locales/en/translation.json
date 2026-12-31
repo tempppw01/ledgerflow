@@ -2064,7 +2064,22 @@
       "auditExport": "Download audit report",
       "auditExported": "Exported audit report {filename}",
       "auditExportFailed": "Audit report export failed: {message}",
-      "auditExportHint": "JSON report includes issues and account balances; available even when errors exist."
+      "auditExportHint": "JSON report includes issues and account balances; available even when errors exist.",
+      "issueMessages": {
+        "EMPTY_ACCOUNT_ID": "An account is missing its id.",
+        "DUPLICATE_ACCOUNT_ID": "Duplicate account id: {id}",
+        "DUPLICATE_TRANSACTION_ID": "Duplicate transaction id: {id}",
+        "INVALID_AMOUNT": "Transaction amount must be positive: {id}",
+        "UNKNOWN_ACCOUNT": "Transaction references a missing account: {id}",
+        "UNKNOWN_CATEGORY": "Transaction references a missing category: {id}",
+        "UNLINKED_REFUND": "Refund/reversal is not linked to an original transaction: {id}",
+        "ORPHAN_REFUND": "Refund/reversal references an original transaction that is missing or no longer active: {id}",
+        "REFUND_OF_REFUND": "Refund/reversal points to another refund: {id}",
+        "OVER_REFUNDED": "Refunded total exceeds the original transaction amount: {id}",
+        "UNBALANCED_JOURNAL": "Journal debits and credits do not balance: {id}",
+        "ACCOUNT_BALANCE_MISMATCH": "Stored account balance differs from the recomputed balance: {id}",
+        "LEDGER_BALANCE_DRIFT": "Balance derived from double-entry journals differs from account balance: {id}"
+      }
     },
     "database": {
       "exportTitle": "Export SQL database",
