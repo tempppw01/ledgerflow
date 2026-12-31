@@ -102,4 +102,23 @@ describe('mergeCategoryLearningRules', () => {
     expect(result.rules[0].priority).toBe(5);
     expect(mergeCategoryLearningRules(result.rules, result.rules).rules).toEqual(result.rules);
   });
+
+  it('一条导入规则同时按 id 与关键词命中两条本地规则时按两条更新计数', () => {
+    const result = mergeCategoryLearningRules(
+      [
+        rule({ id: 'rule-1', token: '星巴克', categoryId: 'cat-food' }),
+        rule({ id: 'local-key', token: '外卖', categoryId: 'cat-food' })
+      ],
+      [rule({ id: 'rule-1', token: '外卖', categoryId: 'cat-shopping' })]
+    );
+
+    expect(result.rules).toHaveLength(1);
+    expect(result.rules[0]).toMatchObject({
+      id: 'rule-1',
+      token: '外卖',
+      categoryId: 'cat-shopping'
+    });
+    expect(result.addedCount).toBe(0);
+    expect(result.updatedCount).toBe(2);
+  });
 });

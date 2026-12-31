@@ -72,16 +72,18 @@ export function mergeCategoryLearningRules(
   const existingKeys = new Set(existing.map((rule) => `${rule.type}::${rule.token}`));
   const incomingIds = new Set(incoming.map((rule) => rule.id));
   const incomingKeys = new Set(incoming.map((rule) => `${rule.type}::${rule.token}`));
+  // 一条导入规则可能同时按 id 命中本地 A、按「类型+关键词」命中本地 B;
+  // A、B 都会被移出,更新数量必须按被影响的本地规则计,不能只数导入条目。
+  const replacedExistingCount = existing.filter(
+    (rule) => incomingIds.has(rule.id) || incomingKeys.has(`${rule.type}::${rule.token}`)
+  ).length;
 
   const kept = existing.filter(
     (rule) => !incomingIds.has(rule.id) && !incomingKeys.has(`${rule.type}::${rule.token}`)
   );
   let addedCount = 0;
-  let updatedCount = 0;
   for (const rule of incoming) {
-    if (existingIds.has(rule.id) || existingKeys.has(`${rule.type}::${rule.token}`)) {
-      updatedCount += 1;
-    } else {
+    if (!existingIds.has(rule.id) && !existingKeys.has(`${rule.type}::${rule.token}`)) {
       addedCount += 1;
     }
   }
@@ -89,7 +91,7 @@ export function mergeCategoryLearningRules(
   return {
     rules: normalizeCategoryLearningRules([...kept, ...incoming]),
     addedCount,
-    updatedCount
+    updatedCount: replacedExistingCount
   };
 }
 
