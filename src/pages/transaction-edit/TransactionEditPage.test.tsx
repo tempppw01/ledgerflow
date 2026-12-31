@@ -31,9 +31,23 @@ vi.mock('react-router-dom', async () => {
 vi.mock('../../shared/store/useFinanceStore', () => ({
   useFinanceStore: (selector: (state: unknown) => unknown) =>
     selector({
-      categories: [{ id: 'cat-food', name: '餐饮', kind: 'expense' }],
+      categories: [
+        { id: 'cat-food', name: '餐饮', kind: 'expense' },
+        { id: 'cat-shopping', name: '购物', kind: 'expense' }
+      ],
       accounts: [{ id: 'acc-cash', name: '现金', type: 'cash' }],
       transactions: [],
+      categoryLearningRules: [
+        {
+          id: 'rule-supermarket',
+          token: '永辉超市',
+          type: 'expense',
+          categoryId: 'cat-shopping',
+          hitCount: 2,
+          createdAt: '2026-11-01T00:00:00.000Z',
+          lastAppliedAt: '2026-11-01T00:00:00.000Z'
+        }
+      ],
       addTransaction: storeSpies.addTransaction,
       updateTransaction: storeSpies.updateTransaction,
       clearCategoryLearning: storeSpies.clearCategoryLearning
@@ -134,5 +148,21 @@ describe('TransactionEditPage 的保存接线', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(storeSpies.addTransaction).not.toHaveBeenCalled();
+  });
+
+  it('输入备注命中规则时给出分类建议,点击使用才切换分类', async () => {
+    renderNew();
+
+    const noteInput = await screen.findByLabelText('交易备注');
+    const categorySelect = screen.getByLabelText('交易分类') as HTMLSelectElement;
+    expect(categorySelect.value).toBe('cat-food');
+
+    fireEvent.change(noteInput, { target: { value: '永辉超市日用品' } });
+    expect(await screen.findByText('规则建议：购物（命中“永辉超市”）')).toBeTruthy();
+    expect(categorySelect.value).toBe('cat-food');
+
+    fireEvent.click(screen.getByRole('button', { name: '使用' }));
+    expect(categorySelect.value).toBe('cat-shopping');
+    expect(screen.queryByText(/规则建议：/)).toBeNull();
   });
 });

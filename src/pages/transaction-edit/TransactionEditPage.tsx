@@ -16,6 +16,7 @@ import {
 } from './transactionDraft';
 import { roundMoney } from '../../shared/lib/money';
 import { isBalanceAffectingStatus } from '../../shared/lib/localDate';
+import { suggestCategoryFromRules } from '../../shared/lib/categoryLearning';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 
 interface RecognitionSuggestion {
@@ -231,6 +232,7 @@ export function TransactionEditPage() {
   const categories = useFinanceStore((s) => s.categories);
   const accounts = useFinanceStore((s) => s.accounts);
   const transactions = useFinanceStore((s) => s.transactions);
+  const categoryLearningRules = useFinanceStore((s) => s.categoryLearningRules);
   const addTransaction = useFinanceStore((s) => s.addTransaction);
   const updateTransaction = useFinanceStore((s) => s.updateTransaction);
   const clearCategoryLearning = useFinanceStore((s) => s.clearCategoryLearning);
@@ -353,6 +355,21 @@ export function TransactionEditPage() {
       suggestTags(note, merchantOrderNo, orderNo).filter((tag) => !parseTags(tags).includes(tag)),
     [note, merchantOrderNo, orderNo, tags]
   );
+  const ruleCategorySuggestion = useMemo(() => {
+    if (!note.trim()) return null;
+    const suggestion = suggestCategoryFromRules(
+      { type, note, merchantOrderNo, orderNo },
+      categoryLearningRules ?? []
+    );
+    if (!suggestion || suggestion.categoryId === categoryId) return null;
+    const category = categories.find((item) => item.id === suggestion.categoryId);
+    if (!category) return null;
+    return {
+      categoryId: category.id,
+      categoryName: category.name,
+      token: suggestion.token
+    };
+  }, [categories, categoryId, categoryLearningRules, merchantOrderNo, note, orderNo, type]);
 
   const handleBack = useCallback(() => {
     navigate('/transactions');
@@ -843,6 +860,28 @@ export function TransactionEditPage() {
                       : tf('transactions.edit.aiRecognize', 'AI 识别商户与分类')}
                   </button>
                 </div>
+                {ruleCategorySuggestion ? (
+                  <small
+                    className="transaction-edit-rule-suggestion"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <span>
+                      {tf(
+                        'transactions.edit.ruleSuggestion',
+                        '规则建议：{category}（命中“{token}”）'
+                      )
+                        .replace('{category}', ruleCategorySuggestion.categoryName)
+                        .replace('{token}', ruleCategorySuggestion.token)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryId(ruleCategorySuggestion.categoryId)}
+                    >
+                      {tf('transactions.edit.ruleApply', '使用')}
+                    </button>
+                  </small>
+                ) : null}
                 {suggestion ? (
                   <small>
                     {tf('transactions.edit.suggestionPrefix', '建议:商户「')}

@@ -1348,6 +1348,8 @@
       "aiRecognize": "AI 识别商户与分类",
       "suggestionPrefix": "建议:商户「",
       "applySuggestion": "应用建议",
+      "ruleSuggestion": "规则建议：{category}（命中“{token}”）",
+      "ruleApply": "使用",
       "unrecognized": "未识别",
       "autoSuggestion": "自动建议:",
       "keypadPanelAria": "金额快捷输入",

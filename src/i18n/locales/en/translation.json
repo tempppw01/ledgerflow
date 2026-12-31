@@ -1354,6 +1354,8 @@
       "aiRecognize": "Detect merchant & category",
       "suggestionPrefix": "Suggestion: merchant \"",
       "applySuggestion": "Apply suggestion",
+      "ruleSuggestion": "Rule suggestion: {category} (matched “{token}”)",
+      "ruleApply": "Use",
       "unrecognized": "not detected",
       "autoSuggestion": "Auto-suggested:",
       "keypadPanelAria": "Quick amount entry",
