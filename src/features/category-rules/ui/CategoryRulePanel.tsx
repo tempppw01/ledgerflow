@@ -396,6 +396,19 @@ export function CategoryRulePanel() {
     });
   };
 
+  const pendingRuleImportPreview = (() => {
+    if (!pendingRuleImport) return null;
+    const existingIds = new Set(rules.map((rule) => rule.id));
+    const existingKeys = new Set(rules.map((rule) => `${rule.type}::${rule.token}`));
+    return pendingRuleImport.rules.slice(0, 5).map((rule) => ({
+      ...rule,
+      action:
+        existingIds.has(rule.id) || existingKeys.has(`${rule.type}::${rule.token}`)
+          ? 'updated'
+          : 'added'
+    }));
+  })();
+
   const suggestion = evaluation.suggestion;
   const suggestionAmountRange = suggestion
     ? suggestion.minAmount !== undefined && suggestion.maxAmount !== undefined
@@ -1139,18 +1152,49 @@ export function CategoryRulePanel() {
         open={Boolean(pendingRuleImport)}
         title={tf('dataBackup.categoryRules.importConfirmTitle', '确认导入分类规则')}
         description={
-          pendingRuleImport
-            ? fill(
-                tf(
-                  'dataBackup.categoryRules.importConfirmBody',
-                  '将新增 {added} 条、更新 {updated} 条规则；匹配 id 或“类型+关键词”的本地规则会被文件内容覆盖，其余本地规则保留。'
-                ),
-                {
-                  added: pendingRuleImport.addedCount,
-                  updated: pendingRuleImport.updatedCount
-                }
-              )
-            : ''
+          pendingRuleImport ? (
+            <div className="category-rules-import-preview">
+              <p>
+                {fill(
+                  tf(
+                    'dataBackup.categoryRules.importConfirmBody',
+                    '将新增 {added} 条、更新 {updated} 条规则；匹配 id 或“类型+关键词”的本地规则会被文件内容覆盖，其余本地规则保留。'
+                  ),
+                  {
+                    added: pendingRuleImport.addedCount,
+                    updated: pendingRuleImport.updatedCount
+                  }
+                )}
+              </p>
+              {pendingRuleImportPreview && pendingRuleImportPreview.length > 0 ? (
+                <ul className="category-rules-import-preview-list">
+                  {pendingRuleImportPreview.map((rule) => (
+                    <li key={rule.id}>
+                      <strong>{rule.token}</strong>
+                      <span className={`category-rules-import-action is-${rule.action}`}>
+                        {rule.action === 'updated'
+                          ? tf('dataBackup.categoryRules.importPreviewUpdated', '更新')
+                          : tf('dataBackup.categoryRules.importPreviewAdded', '新增')}
+                      </span>
+                      <small>
+                        {typeLabel(tf, rule.type)} → {categoryName(categories, rule.categoryId)}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {pendingRuleImport.rules.length > 5 ? (
+                <p className="category-rules-import-preview-more">
+                  {fill(
+                    tf('dataBackup.categoryRules.importPreviewMore', '另有 {count} 条规则未显示'),
+                    { count: pendingRuleImport.rules.length - 5 }
+                  )}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            ''
+          )
         }
         confirmText={tf('dataBackup.categoryRules.importConfirmAction', '确认导入')}
         cancelText={tf('dataBackup.categoryRules.importConfirmCancel', '取消')}

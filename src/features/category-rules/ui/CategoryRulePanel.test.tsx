@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TransactionItem } from '../../../entities/transaction/types';
 import type { CategoryLearningRule } from '../../../shared/lib/categoryLearning';
@@ -358,6 +358,10 @@ describe('CategoryRulePanel', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '确认导入分类规则' });
     expect(dialog.textContent).toContain('将新增 1 条、更新 1 条规则');
+    expect(within(dialog).getByText('永辉超市')).toBeTruthy();
+    expect(within(dialog).getByText('美团')).toBeTruthy();
+    expect(within(dialog).getByText('更新')).toBeTruthy();
+    expect(within(dialog).getByText('新增')).toBeTruthy();
     // 确认前不写回 store
     expect(useFinanceStore.getState().categoryLearningRules).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: '确认导入' }));
