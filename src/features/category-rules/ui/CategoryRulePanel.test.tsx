@@ -371,4 +371,20 @@ describe('CategoryRulePanel', () => {
       categoryId: 'cat-food'
     });
   });
+
+  it('回填变更超过 5 笔时可展开查看其余变更', () => {
+    reset(
+      [rule({ id: 'rule-1', token: '永辉超市', categoryId: 'cat-shopping' })],
+      Array.from({ length: 7 }, (_, index) =>
+        backfillTx({ id: `tx-${index}`, note: '永辉超市日用品' })
+      )
+    );
+    render(<CategoryRulePanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: '预览重分类（7 笔）' }));
+    expect(screen.getByText('查看其余 2 笔变更')).toBeTruthy();
+    expect(
+      document.querySelectorAll('.category-rules-backfill-more .category-rules-backfill-row')
+    ).toHaveLength(2);
+  });
 });

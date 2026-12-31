@@ -388,6 +388,29 @@ export function CategoryRulePanel() {
   const disabledDecisions = evaluation.decisions.filter(
     (decision) => decision.status === 'disabled'
   );
+  const renderBackfillChange = (change: (typeof backfillPlan.changes)[number]) => {
+    const from =
+      categoryName(categories, change.fromCategoryId) ||
+      tf('dataBackup.categoryRules.uncategorized', '未分类');
+    const to =
+      categoryName(categories, change.toCategoryId) ||
+      tf('dataBackup.categoryRules.uncategorized', '未分类');
+    return (
+      <li key={change.transactionId} className="category-rules-backfill-row">
+        <div>
+          <strong>{change.note || tf('dataBackup.categoryRules.backfillNoNote', '无备注')}</strong>
+          <span>
+            {from} → {to}
+          </span>
+        </div>
+        <small>
+          {fill(tf('dataBackup.categoryRules.backfillRule', '规则“{token}”'), {
+            token: change.ruleToken
+          })}
+        </small>
+      </li>
+    );
+  };
 
   return (
     <section className="category-rules-panel" aria-labelledby="category-rules-title">
@@ -882,38 +905,20 @@ export function CategoryRulePanel() {
                 )}
               </p>
               <ul className="category-rules-backfill-list">
-                {backfillPlan.changes.slice(0, 5).map((change) => {
-                  const from =
-                    categoryName(categories, change.fromCategoryId) ||
-                    tf('dataBackup.categoryRules.uncategorized', '未分类');
-                  const to =
-                    categoryName(categories, change.toCategoryId) ||
-                    tf('dataBackup.categoryRules.uncategorized', '未分类');
-                  return (
-                    <li key={change.transactionId} className="category-rules-backfill-row">
-                      <div>
-                        <strong>
-                          {change.note || tf('dataBackup.categoryRules.backfillNoNote', '无备注')}
-                        </strong>
-                        <span>
-                          {from} → {to}
-                        </span>
-                      </div>
-                      <small>
-                        {fill(tf('dataBackup.categoryRules.backfillRule', '规则“{token}”'), {
-                          token: change.ruleToken
-                        })}
-                      </small>
-                    </li>
-                  );
-                })}
+                {backfillPlan.changes.slice(0, 5).map(renderBackfillChange)}
               </ul>
               {backfillPlan.changes.length > 5 ? (
-                <p className="category-rules-muted">
-                  {fill(tf('dataBackup.categoryRules.backfillMore', '另有 {count} 笔未显示'), {
-                    count: backfillPlan.changes.length - 5
-                  })}
-                </p>
+                <details className="category-rules-backfill-more">
+                  <summary>
+                    {fill(
+                      tf('dataBackup.categoryRules.backfillMoreExpand', '查看其余 {count} 笔变更'),
+                      { count: backfillPlan.changes.length - 5 }
+                    )}
+                  </summary>
+                  <ul className="category-rules-backfill-list">
+                    {backfillPlan.changes.slice(5).map(renderBackfillChange)}
+                  </ul>
+                </details>
               ) : null}
               <div className="category-rules-backfill-actions">
                 <button type="button" className="primary" onClick={handleApplyBackfill}>

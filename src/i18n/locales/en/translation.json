@@ -2193,7 +2193,7 @@
       "backfillApply": "Apply to {count}",
       "backfillCancel": "Cancel",
       "backfillApplied": "Recategorized {count} transactions by rule.",
-      "backfillMore": "{count} more not shown",
+      "backfillMoreExpand": "View remaining {count} changes",
       "backfillNoNote": "No note",
       "uncategorized": "Uncategorized"
     },

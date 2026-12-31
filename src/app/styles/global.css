@@ -23919,6 +23919,38 @@ select.debt-form-input {
   gap: 8px;
 }
 
+.category-rules-backfill-more {
+  padding: 6px 8px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 8px;
+  background: var(--color-bg-elevated);
+}
+
+.category-rules-backfill-more summary {
+  padding: 2px 0;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.category-rules-backfill-more summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.category-rules-backfill-more[open] summary {
+  margin-bottom: 8px;
+}
+
+.category-rules-backfill-more .category-rules-backfill-list {
+  max-height: 280px;
+  padding-right: 4px;
+  overflow: auto;
+}
+
 .category-rules-preview-head {
   display: flex;
   align-items: flex-start;
