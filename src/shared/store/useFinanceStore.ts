@@ -1854,9 +1854,18 @@ export const useFinanceStore = create<FinanceState>()(
       },
       restoreCategoryLearningRule: (rule) => {
         if (!rule || typeof rule.id !== 'string' || !rule.id) return;
-        const current = get().categoryLearningRules;
-        if (current.some((item) => item.id === rule.id)) return;
-        set({ categoryLearningRules: normalizeCategoryLearningRules([...current, rule]) });
+        const [normalized] = normalizeCategoryLearningRules([rule]);
+        if (!normalized) return;
+        // 归一化后再比「类型+关键词」:旧撤销快照若与当前任一规则同 id 或
+        // 同类型同关键词,直接忽略,不能靠排序把用户新建/导入的那条挤掉。
+        const current = normalizeCategoryLearningRules(get().categoryLearningRules);
+        const key = `${normalized.type}::${normalized.token}`;
+        if (
+          current.some((item) => item.id === normalized.id || `${item.type}::${item.token}` === key)
+        ) {
+          return;
+        }
+        set({ categoryLearningRules: [...current, normalized] });
       },
       importCategoryLearningRules: (incoming) => {
         const result = mergeCategoryLearningRules(get().categoryLearningRules, incoming);

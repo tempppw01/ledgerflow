@@ -181,6 +181,32 @@ describe('分类学习(接线)', () => {
     expect(state().categoryLearningRules).toHaveLength(0);
   });
 
+  it('恢复规则时若已有同类型同关键词的新规则则忽略旧快照', () => {
+    reset([]);
+    const oldId = state().upsertCategoryLearningRule({
+      token: '永辉超市',
+      type: 'expense',
+      categoryId: 'cat-food'
+    })!;
+    const removed = state().categoryLearningRules.find((item) => item.id === oldId)!;
+    state().removeCategoryLearningRule(oldId);
+
+    const newId = state().upsertCategoryLearningRule({
+      token: '永辉超市(大朗店)',
+      type: 'expense',
+      categoryId: 'cat-shopping'
+    })!;
+    expect(newId).toBeTruthy();
+
+    state().restoreCategoryLearningRule(removed);
+    expect(state().categoryLearningRules).toHaveLength(1);
+    expect(state().categoryLearningRules[0]).toMatchObject({
+      id: newId,
+      token: '永辉超市',
+      categoryId: 'cat-shopping'
+    });
+  });
+
   it('记录规则应用次数时按规则累加,忽略未知 id', () => {
     reset([]);
     const ruleId = state().upsertCategoryLearningRule({
