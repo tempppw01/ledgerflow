@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchEastmoneyHoldingStockQuotes } from './eastmoneyFundClient';
+import {
+  fetchEastmoneyFundSnapshot,
+  fetchEastmoneyHoldingStockQuotes
+} from './eastmoneyFundClient';
 
 function jsonResponse(body: unknown): Response {
   return {
@@ -25,6 +28,7 @@ const quotePayload = {
 describe('fetchEastmoneyHoldingStockQuotes', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('同一组 secid 的并发请求共享一次网络请求,完成后可再次请求', async () => {
@@ -72,5 +76,53 @@ describe('fetchEastmoneyHoldingStockQuotes', () => {
     await expect(fetchEastmoneyHoldingStockQuotes(['1.600519'])).rejects.toThrow();
     await expect(fetchEastmoneyHoldingStockQuotes(['1.600519'])).resolves.toHaveLength(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('同一基金代码的并发快照请求共享一次加载,完成后可以刷新', async () => {
+    const appendSpy = vi.spyOn(document.head, 'appendChild').mockImplementation((node) => {
+      const script = node as HTMLScriptElement;
+      if (script.tagName === 'SCRIPT') {
+        queueMicrotask(() => script.onload?.(new Event('load')));
+      }
+      return node;
+    });
+    const globals = window as unknown as Record<string, unknown>;
+    delete globals.stockCodesNew;
+    delete globals.fS_name;
+    let realtimeCalls = 0;
+    let holdingsCalls = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/fund-realtime')) {
+        realtimeCalls += 1;
+        return jsonResponse({
+          data: { fundcode: '000001', name: '华夏成长', dwjz: '1.2345', jzrq: '2027-01-01' }
+        });
+      }
+      if (url.includes('fundf10.eastmoney.com')) {
+        holdingsCalls += 1;
+        return { ok: true, text: async () => '' } as Response;
+      }
+      if (url.includes('/stock-quotes')) {
+        return jsonResponse({ data: { quotes: [] } });
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const [first, second] = await Promise.all([
+      fetchEastmoneyFundSnapshot('000001'),
+      fetchEastmoneyFundSnapshot(' 000001 ')
+    ]);
+    expect(first.code).toBe('000001');
+    expect(first.name).toBe('华夏成长');
+    expect(second).toEqual(first);
+    expect(realtimeCalls).toBe(1);
+    expect(holdingsCalls).toBe(1);
+    expect(appendSpy).toHaveBeenCalled();
+
+    await fetchEastmoneyFundSnapshot('000001');
+    expect(realtimeCalls).toBe(2);
+    expect(holdingsCalls).toBe(2);
   });
 });

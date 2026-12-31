@@ -261,10 +261,7 @@ async function fetchStockNameMap(secIds: string[]): Promise<Map<string, string>>
   }
 }
 
-export async function fetchEastmoneyFundSnapshot(
-  inputCode: string
-): Promise<EastmoneyFundSnapshot> {
-  const code = normalizeFundCode(inputCode);
+async function requestEastmoneyFundSnapshot(code: string): Promise<EastmoneyFundSnapshot> {
   const realtime = await fetchRealtimeSnapshot(code);
   await loadFundDetailGlobals(code).catch(() => undefined);
   const holdingsPage = await fetchHoldingsDetailPage(code).catch(() => '');
@@ -372,4 +369,22 @@ export async function fetchEastmoneyFundSnapshot(
     fundHoldings: holdingItems,
     assetAllocation: allocationItems
   };
+}
+
+const fundSnapshotInFlight = new Map<string, Promise<EastmoneyFundSnapshot>>();
+
+export async function fetchEastmoneyFundSnapshot(
+  inputCode: string
+): Promise<EastmoneyFundSnapshot> {
+  const code = normalizeFundCode(inputCode);
+  const inFlight = fundSnapshotInFlight.get(code);
+  if (inFlight) return inFlight;
+
+  const request = requestEastmoneyFundSnapshot(code).finally(() => {
+    if (fundSnapshotInFlight.get(code) === request) {
+      fundSnapshotInFlight.delete(code);
+    }
+  });
+  fundSnapshotInFlight.set(code, request);
+  return request;
 }
