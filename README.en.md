@@ -51,7 +51,7 @@ Open the URL printed in the terminal. The dev server reads the root .env and sta
 
 ## Technical references (Chinese)
 
-[Database](docs/database-architecture.md) · [Accounts](docs/account-service.md) · [Tests](docs/verification-recipes.md) · [Release workflow](docs/release-process.md) · [Changelog](CHANGELOG.md)
+[Database](docs/database-architecture.md) · [Accounts](docs/account-service.md) · [Ledger, rules & health](docs/ledger-rules-and-health.md) · [Tests](docs/verification-recipes.md) · [Release workflow](docs/release-process.md) · [Changelog](CHANGELOG.md)
 
 ## License
 

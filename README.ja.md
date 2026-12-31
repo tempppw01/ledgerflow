@@ -51,7 +51,7 @@ npm run dev
 
 ## 技術資料（中国語）
 
-[Database](docs/database-architecture.md) · [Accounts](docs/account-service.md) · [Tests](docs/verification-recipes.md) · [Release workflow](docs/release-process.md) · [Changelog](CHANGELOG.md)
+[Database](docs/database-architecture.md) · [Accounts](docs/account-service.md) · [Ledger, rules & health](docs/ledger-rules-and-health.md) · [Tests](docs/verification-recipes.md) · [Release workflow](docs/release-process.md) · [Changelog](CHANGELOG.md)
 
 ## ライセンス
 
