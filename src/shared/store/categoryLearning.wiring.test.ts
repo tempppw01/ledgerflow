@@ -152,6 +152,19 @@ describe('分类学习(接线)', () => {
       state().suggestCategoryByLearning({ type: 'expense', note: '永辉超市日用品' })?.categoryId
     ).toBe('cat-food');
 
+    const removedRule = state().categoryLearningRules[0];
+    state().removeCategoryLearningRule(ruleId!);
+    expect(state().categoryLearningRules).toHaveLength(0);
+    state().restoreCategoryLearningRule(removedRule);
+    expect(state().categoryLearningRules[0]).toMatchObject({
+      id: ruleId,
+      token: '永辉超市',
+      priority: 5,
+      enabled: true
+    });
+    // 恢复同一 id 不重复堆积
+    state().restoreCategoryLearningRule(removedRule);
+    expect(state().categoryLearningRules).toHaveLength(1);
     state().removeCategoryLearningRule(ruleId!);
     expect(state().categoryLearningRules).toHaveLength(0);
   });

@@ -216,4 +216,58 @@ describe('CategoryRulePanel', () => {
     expect(screen.getByText('已应用 ×1')).toBeTruthy();
     expect(screen.getByText('当前没有需要按规则更正的交易。')).toBeTruthy();
   });
+
+  it('支持搜索与启停筛选,并可撤销删除恢复完整规则', () => {
+    reset([
+      rule({
+        id: 'rule-1',
+        token: '永辉超市',
+        categoryId: 'cat-food',
+        hitCount: 3,
+        appliedCount: 2
+      }),
+      rule({
+        id: 'rule-2',
+        token: '美团',
+        categoryId: 'cat-shopping',
+        enabled: false
+      })
+    ]);
+    render(<CategoryRulePanel />);
+
+    const search = screen.getByLabelText('搜索规则');
+    fireEvent.change(search, { target: { value: '美团' } });
+    expect(screen.queryByLabelText('启用或停用规则 永辉超市')).toBeNull();
+    expect(screen.getByLabelText('启用或停用规则 美团')).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('按启停状态筛选'), {
+      target: { value: 'disabled' }
+    });
+    expect(screen.queryByLabelText('启用或停用规则 永辉超市')).toBeNull();
+    expect(screen.getByLabelText('启用或停用规则 美团')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('按启停状态筛选'), {
+      target: { value: 'all' }
+    });
+    fireEvent.click(screen.getByLabelText('删除规则 永辉超市'));
+    expect(useFinanceStore.getState().categoryLearningRules.map((item) => item.id)).toEqual([
+      'rule-2'
+    ]);
+    expect(screen.getByText('已删除规则“永辉超市”。')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '撤销' }));
+    expect(
+      useFinanceStore.getState().categoryLearningRules.find((item) => item.id === 'rule-1')
+    ).toMatchObject({
+      token: '永辉超市',
+      categoryId: 'cat-food',
+      hitCount: 3,
+      appliedCount: 2
+    });
+    expect(screen.getByText('已恢复规则“永辉超市”。')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('搜索规则'), { target: { value: '不存在' } });
+    expect(screen.getByText('没有符合筛选条件的规则。')).toBeTruthy();
+  });
 });

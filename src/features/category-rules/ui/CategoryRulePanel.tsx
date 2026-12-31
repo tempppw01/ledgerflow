@@ -70,6 +70,7 @@ export function CategoryRulePanel() {
   const addTransaction = useFinanceStore((s) => s.addTransaction);
   const upsertRule = useFinanceStore((s) => s.upsertCategoryLearningRule);
   const removeRule = useFinanceStore((s) => s.removeCategoryLearningRule);
+  const restoreRule = useFinanceStore((s) => s.restoreCategoryLearningRule);
   const setRuleEnabled = useFinanceStore((s) => s.setCategoryLearningRuleEnabled);
   const recordRuleApplications = useFinanceStore((s) => s.recordCategoryRuleApplications);
 
@@ -84,12 +85,25 @@ export function CategoryRulePanel() {
   const [previewText, setPreviewText] = useState('');
   const [backfillOpen, setBackfillOpen] = useState(false);
   const [backfillNotice, setBackfillNotice] = useState('');
+  const [ruleQuery, setRuleQuery] = useState('');
+  const [ruleStatusFilter, setRuleStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
+  const [removedRule, setRemovedRule] = useState<CategoryLearningRule | null>(null);
 
   const addCategories = useMemo(() => categoriesForType(categories, type), [categories, type]);
   const effectiveCategoryId = addCategories.some((item) => item.id === categoryId)
     ? categoryId
     : (addCategories[0]?.id ?? '');
   const sortedRules = useMemo(() => [...rules].sort(compareCategoryLearningRules), [rules]);
+  const visibleRules = useMemo(() => {
+    const query = ruleQuery.trim().toLowerCase();
+    return sortedRules.filter((rule) => {
+      if (ruleStatusFilter === 'enabled' && rule.enabled === false) return false;
+      if (ruleStatusFilter === 'disabled' && rule.enabled !== false) return false;
+      if (!query) return true;
+      const category = categoryName(categories, rule.categoryId);
+      return `${rule.token} ${category}`.toLowerCase().includes(query);
+    });
+  }, [categories, ruleQuery, ruleStatusFilter, sortedRules]);
   const enabledCount = useMemo(
     () => rules.filter((rule) => rule.enabled !== false).length,
     [rules]
@@ -196,6 +210,23 @@ export function CategoryRulePanel() {
         count: operations.length
       })
     );
+  };
+
+  const handleRemoveRule = (rule: CategoryLearningRule) => {
+    removeRule(rule.id);
+    setRemovedRule(rule);
+  };
+
+  const handleUndoRemove = () => {
+    if (!removedRule) return;
+    restoreRule(removedRule);
+    setNotice({
+      text: fill(tf('dataBackup.categoryRules.restoredNotice', '已恢复规则“{token}”。'), {
+        token: removedRule.token
+      }),
+      tone: 'success'
+    });
+    setRemovedRule(null);
   };
 
   const suggestion = evaluation.suggestion;
@@ -340,153 +371,209 @@ export function CategoryRulePanel() {
             )}
           </span>
         </div>
+        {removedRule ? (
+          <p
+            className="category-rules-notice is-success category-rules-undo-notice"
+            role="status"
+            aria-live="polite"
+          >
+            <span>
+              {fill(tf('dataBackup.categoryRules.removedNotice', '已删除规则“{token}”。'), {
+                token: removedRule.token
+              })}
+            </span>
+            <button type="button" className="category-rules-undo" onClick={handleUndoRemove}>
+              {tf('dataBackup.categoryRules.undo', '撤销')}
+            </button>
+          </p>
+        ) : null}
         {sortedRules.length > 0 ? (
-          <ul className="category-rules-list">
-            {sortedRules.map((rule) => {
-              const options = categoriesForType(categories, rule.type);
-              const missingCurrent = !options.some((category) => category.id === rule.categoryId);
-              return (
-                <li
-                  key={rule.id}
-                  className={`category-rule-row${rule.enabled === false ? ' is-disabled' : ''}`}
-                >
-                  <label className="category-rule-switch">
-                    <input
-                      type="checkbox"
-                      checked={rule.enabled !== false}
-                      onChange={(event) => setRuleEnabled(rule.id, event.target.checked)}
-                      aria-label={fill(
-                        tf('dataBackup.categoryRules.toggleAria', '启用或停用规则 {token}'),
-                        { token: rule.token }
-                      )}
-                    />
-                  </label>
-                  <div className="category-rule-body">
-                    <div className="category-rule-title">
-                      <strong>{rule.token}</strong>
-                      <span className="category-rule-badge">{typeLabel(tf, rule.type)}</span>
-                      <span
-                        className={`category-rule-badge${
-                          rule.source === 'manual' ? ' is-manual' : ''
-                        }`}
-                      >
-                        {rule.source === 'manual'
-                          ? tf('dataBackup.categoryRules.manual', '手动')
-                          : fill(tf('dataBackup.categoryRules.learned', '学习 ×{count}'), {
-                              count: rule.hitCount ?? 0
-                            })}
-                      </span>
-                      {(rule.appliedCount ?? 0) > 0 ? (
-                        <span className="category-rule-badge is-applied">
-                          {fill(tf('dataBackup.categoryRules.appliedBadge', '已应用 ×{count}'), {
-                            count: rule.appliedCount ?? 0
-                          })}
-                        </span>
-                      ) : null}
-                      {rule.enabled === false ? (
-                        <span className="category-rule-badge is-off">
-                          {tf('dataBackup.categoryRules.disabled', '已停用')}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="category-rule-fields">
-                      <label>
-                        <span>{tf('dataBackup.categoryRules.categoryLabel', '目标分类')}</span>
-                        <select
-                          value={rule.categoryId}
-                          onChange={(event) =>
-                            updateRuleConfig(rule, { categoryId: event.target.value })
-                          }
+          <>
+            <div className="category-rules-filters">
+              <input
+                type="search"
+                value={ruleQuery}
+                onChange={(event) => setRuleQuery(event.target.value)}
+                placeholder={tf('dataBackup.categoryRules.searchPlaceholder', '搜索关键词或分类')}
+                aria-label={tf('dataBackup.categoryRules.searchAria', '搜索规则')}
+              />
+              <select
+                value={ruleStatusFilter}
+                onChange={(event) =>
+                  setRuleStatusFilter(event.target.value as 'all' | 'enabled' | 'disabled')
+                }
+                aria-label={tf('dataBackup.categoryRules.statusFilterAria', '按启停状态筛选')}
+              >
+                <option value="all">{tf('dataBackup.categoryRules.filterAll', '全部规则')}</option>
+                <option value="enabled">
+                  {tf('dataBackup.categoryRules.filterEnabled', '仅已启用')}
+                </option>
+                <option value="disabled">
+                  {tf('dataBackup.categoryRules.filterDisabled', '仅已停用')}
+                </option>
+              </select>
+            </div>
+            {visibleRules.length > 0 ? (
+              <ul className="category-rules-list">
+                {visibleRules.map((rule) => {
+                  const options = categoriesForType(categories, rule.type);
+                  const missingCurrent = !options.some(
+                    (category) => category.id === rule.categoryId
+                  );
+                  return (
+                    <li
+                      key={rule.id}
+                      className={`category-rule-row${rule.enabled === false ? ' is-disabled' : ''}`}
+                    >
+                      <label className="category-rule-switch">
+                        <input
+                          type="checkbox"
+                          checked={rule.enabled !== false}
+                          onChange={(event) => setRuleEnabled(rule.id, event.target.checked)}
                           aria-label={fill(
-                            tf(
-                              'dataBackup.categoryRules.changeCategoryAria',
-                              '修改规则 {token} 的目标分类'
-                            ),
+                            tf('dataBackup.categoryRules.toggleAria', '启用或停用规则 {token}'),
                             { token: rule.token }
                           )}
-                        >
-                          {missingCurrent ? (
-                            <option value={rule.categoryId}>{rule.categoryId}</option>
+                        />
+                      </label>
+                      <div className="category-rule-body">
+                        <div className="category-rule-title">
+                          <strong>{rule.token}</strong>
+                          <span className="category-rule-badge">{typeLabel(tf, rule.type)}</span>
+                          <span
+                            className={`category-rule-badge${
+                              rule.source === 'manual' ? ' is-manual' : ''
+                            }`}
+                          >
+                            {rule.source === 'manual'
+                              ? tf('dataBackup.categoryRules.manual', '手动')
+                              : fill(tf('dataBackup.categoryRules.learned', '学习 ×{count}'), {
+                                  count: rule.hitCount ?? 0
+                                })}
+                          </span>
+                          {(rule.appliedCount ?? 0) > 0 ? (
+                            <span className="category-rule-badge is-applied">
+                              {fill(
+                                tf('dataBackup.categoryRules.appliedBadge', '已应用 ×{count}'),
+                                {
+                                  count: rule.appliedCount ?? 0
+                                }
+                              )}
+                            </span>
                           ) : null}
-                          {options.map((category) => (
-                            <option key={category.id} value={category.id}>
-                              {category.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="category-rule-priority-field">
-                        <span>{tf('dataBackup.categoryRules.priorityLabel', '优先级')}</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={MAX_PRIORITY}
-                          step={1}
-                          value={rule.priority ?? 0}
-                          onChange={(event) =>
-                            updateRuleConfig(rule, {
-                              priority: clampPriority(event.target.value)
-                            })
-                          }
-                          aria-label={fill(
-                            tf(
-                              'dataBackup.categoryRules.priorityAria',
-                              '设置规则 {token} 的优先级'
-                            ),
-                            { token: rule.token }
-                          )}
-                        />
-                      </label>
-                      <label className="category-rule-exclude-field">
-                        <span>{tf('dataBackup.categoryRules.excludeLabel', '排除词')}</span>
-                        <input
-                          key={`${rule.id}:${(rule.excludeTokens ?? []).join('|')}`}
-                          type="text"
-                          defaultValue={(rule.excludeTokens ?? []).join(', ')}
-                          placeholder={tf(
-                            'dataBackup.categoryRules.excludePlaceholder',
-                            '逗号分隔，例如：单车、停车'
-                          )}
-                          aria-label={fill(
-                            tf('dataBackup.categoryRules.excludeAria', '设置规则 {token} 的排除词'),
-                            { token: rule.token }
-                          )}
-                          onBlur={(event) => {
-                            const next = splitTokens(event.currentTarget.value);
-                            const current = rule.excludeTokens ?? [];
-                            if (next.join('|') !== current.join('|')) {
-                              updateRuleConfig(rule, { excludeTokens: next });
-                            }
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                              event.preventDefault();
-                              event.currentTarget.blur();
-                            }
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="category-rule-delete"
-                    onClick={() => removeRule(rule.id)}
-                    aria-label={fill(
-                      tf('dataBackup.categoryRules.deleteAria', '删除规则 {token}'),
-                      { token: rule.token }
-                    )}
-                    title={tf('dataBackup.categoryRules.deleteAria', '删除规则 {token}').replace(
-                      '{token}',
-                      rule.token
-                    )}
-                  >
-                    <Trash2 size={15} aria-hidden="true" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                          {rule.enabled === false ? (
+                            <span className="category-rule-badge is-off">
+                              {tf('dataBackup.categoryRules.disabled', '已停用')}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="category-rule-fields">
+                          <label>
+                            <span>{tf('dataBackup.categoryRules.categoryLabel', '目标分类')}</span>
+                            <select
+                              value={rule.categoryId}
+                              onChange={(event) =>
+                                updateRuleConfig(rule, { categoryId: event.target.value })
+                              }
+                              aria-label={fill(
+                                tf(
+                                  'dataBackup.categoryRules.changeCategoryAria',
+                                  '修改规则 {token} 的目标分类'
+                                ),
+                                { token: rule.token }
+                              )}
+                            >
+                              {missingCurrent ? (
+                                <option value={rule.categoryId}>{rule.categoryId}</option>
+                              ) : null}
+                              {options.map((category) => (
+                                <option key={category.id} value={category.id}>
+                                  {category.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="category-rule-priority-field">
+                            <span>{tf('dataBackup.categoryRules.priorityLabel', '优先级')}</span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={MAX_PRIORITY}
+                              step={1}
+                              value={rule.priority ?? 0}
+                              onChange={(event) =>
+                                updateRuleConfig(rule, {
+                                  priority: clampPriority(event.target.value)
+                                })
+                              }
+                              aria-label={fill(
+                                tf(
+                                  'dataBackup.categoryRules.priorityAria',
+                                  '设置规则 {token} 的优先级'
+                                ),
+                                { token: rule.token }
+                              )}
+                            />
+                          </label>
+                          <label className="category-rule-exclude-field">
+                            <span>{tf('dataBackup.categoryRules.excludeLabel', '排除词')}</span>
+                            <input
+                              key={`${rule.id}:${(rule.excludeTokens ?? []).join('|')}`}
+                              type="text"
+                              defaultValue={(rule.excludeTokens ?? []).join(', ')}
+                              placeholder={tf(
+                                'dataBackup.categoryRules.excludePlaceholder',
+                                '逗号分隔，例如：单车、停车'
+                              )}
+                              aria-label={fill(
+                                tf(
+                                  'dataBackup.categoryRules.excludeAria',
+                                  '设置规则 {token} 的排除词'
+                                ),
+                                { token: rule.token }
+                              )}
+                              onBlur={(event) => {
+                                const next = splitTokens(event.currentTarget.value);
+                                const current = rule.excludeTokens ?? [];
+                                if (next.join('|') !== current.join('|')) {
+                                  updateRuleConfig(rule, { excludeTokens: next });
+                                }
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  event.currentTarget.blur();
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="category-rule-delete"
+                        onClick={() => handleRemoveRule(rule)}
+                        aria-label={fill(
+                          tf('dataBackup.categoryRules.deleteAria', '删除规则 {token}'),
+                          { token: rule.token }
+                        )}
+                        title={tf(
+                          'dataBackup.categoryRules.deleteAria',
+                          '删除规则 {token}'
+                        ).replace('{token}', rule.token)}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="category-rules-empty">
+                {tf('dataBackup.categoryRules.filteredEmpty', '没有符合筛选条件的规则。')}
+              </p>
+            )}
+          </>
         ) : (
           <p className="category-rules-empty">
             {tf(

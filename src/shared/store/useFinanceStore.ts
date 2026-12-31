@@ -185,6 +185,7 @@ interface FinanceState {
   clearCategoryLearning: () => void;
   upsertCategoryLearningRule: (input: CategoryLearningRuleUpsert) => string | null;
   removeCategoryLearningRule: (ruleId: string) => void;
+  restoreCategoryLearningRule: (rule: CategoryLearningRule) => void;
   setCategoryLearningRuleEnabled: (ruleId: string, enabled: boolean) => void;
   recordCategoryRuleApplications: (ruleIds: string[]) => void;
   replaceAllData: (payload: FinanceDataSnapshot) => void;
@@ -1845,6 +1846,12 @@ export const useFinanceStore = create<FinanceState>()(
         set((s) => ({
           categoryLearningRules: s.categoryLearningRules.filter((rule) => rule.id !== ruleId)
         }));
+      },
+      restoreCategoryLearningRule: (rule) => {
+        if (!rule || typeof rule.id !== 'string' || !rule.id) return;
+        const current = get().categoryLearningRules;
+        if (current.some((item) => item.id === rule.id)) return;
+        set({ categoryLearningRules: normalizeCategoryLearningRules([...current, rule]) });
       },
       setCategoryLearningRuleEnabled: (ruleId, enabled) => {
         set((s) => ({

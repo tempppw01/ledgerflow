@@ -23307,6 +23307,55 @@ select.debt-form-input {
   line-height: 1.4;
 }
 
+.category-rules-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 0.4fr);
+  gap: 8px;
+}
+
+.category-rules-filters input,
+.category-rules-filters select {
+  width: 100%;
+  min-height: 36px;
+}
+
+.category-rules-undo-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+}
+
+.category-rules-undo-notice > span {
+  min-width: 0;
+}
+
+.category-rules-undo {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 6px;
+  background: var(--color-bg-elevated);
+  color: var(--color-primary);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.category-rules-undo:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 36%, var(--color-border-light));
+}
+
+.category-rules-undo:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .category-rules-list {
   display: grid;
   gap: 8px;
@@ -23664,7 +23713,8 @@ select.debt-form-input {
 @media (max-width: 520px) {
   .category-rules-form-grid,
   .category-rule-fields,
-  .category-rules-preview-form {
+  .category-rules-preview-form,
+  .category-rules-filters {
     grid-template-columns: 1fr;
   }
 
