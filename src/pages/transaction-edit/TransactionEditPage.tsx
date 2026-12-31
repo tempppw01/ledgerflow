@@ -293,6 +293,11 @@ export function TransactionEditPage() {
   const [recognizing, setRecognizing] = useState(false);
   const [suggestion, setSuggestion] = useState<RecognitionSuggestion | null>(null);
   const [ruleAppliedId, setRuleAppliedId] = useState('');
+  // 金额区间也是规则命中条件。采用建议后金额若发生变化(含计算器键盘),
+  // 之前记下的规则不再能代表最终保存的交易,不能再计入应用次数。
+  useEffect(() => {
+    setRuleAppliedId('');
+  }, [amount]);
   const amountInputRef = useRef<HTMLInputElement | null>(null);
   const [draftStatus, setDraftStatus] = useState(
     initialDraft ? tf('transactions.edit.draftRestored', '已恢复未完成草稿') : ''

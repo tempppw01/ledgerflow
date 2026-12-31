@@ -262,4 +262,25 @@ describe('TransactionEditPage 的保存接线', () => {
     });
     expect(storeSpies.recordCategoryRuleApplications).toHaveBeenCalledWith(['rule-supermarket']);
   });
+
+  it('采用规则建议后改到金额区间外,保存时不再累计应用次数', async () => {
+    renderNew();
+
+    const amountInput = await screen.findByLabelText('交易金额');
+    const noteInput = screen.getByLabelText('交易备注');
+    const categorySelect = screen.getByLabelText('交易分类') as HTMLSelectElement;
+    fireEvent.change(amountInput, { target: { value: '88' } });
+    fireEvent.change(noteInput, { target: { value: '永辉超市日用品' } });
+    expect(await screen.findByText('规则建议：购物（命中“永辉超市”）')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '使用' }));
+    expect(categorySelect.value).toBe('cat-shopping');
+
+    fireEvent.change(amountInput, { target: { value: '500' } });
+    expect(screen.queryByText(/规则建议：/)).toBeNull();
+    fireEvent.submit(categorySelect.closest('form') as HTMLFormElement);
+    await waitFor(() => {
+      expect(storeSpies.addTransaction).toHaveBeenCalledTimes(1);
+    });
+    expect(storeSpies.recordCategoryRuleApplications).not.toHaveBeenCalled();
+  });
 });
