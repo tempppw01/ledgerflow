@@ -121,5 +121,6 @@ describe('交易页 · 账单导入分类与来源', () => {
     expect(saved.find((item) => item.note?.includes('永辉超市'))?.categoryId).toBe('cat-shopping');
     expect(saved.find((item) => item.note?.includes('智慧停车'))?.categoryId).toBe('cat-transport');
     expect(saved.find((item) => item.note?.includes('某不知名小店'))?.categoryId).toBe('cat-food');
+    expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBe(1);
   });
 });

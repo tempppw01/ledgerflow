@@ -414,6 +414,7 @@ export function TransactionsPage() {
   const removeTransaction = useFinanceStore((s) => s.removeTransaction);
   const refundTransaction = useFinanceStore((s) => s.refundTransaction);
   const clearAllAccountBills = useFinanceStore((s) => s.clearAllAccountBills);
+  const recordCategoryRuleApplications = useFinanceStore((s) => s.recordCategoryRuleApplications);
   const confirmedSmartBudgetPlan = useSmartBudgetStore((s) => s.confirmedPlan);
 
   const aiBaseUrl = useAiSettings((s) => s.baseUrl);
@@ -501,6 +502,7 @@ export function TransactionsPage() {
     mode: BillImportMode;
     normalizedParsed: Omit<TransactionItem, 'id'>[];
     categoryInferences: BillCategoryInference[];
+    appliedRuleIds: string[];
     result: ApplyBillImportModeResult;
     parseSummary: BillImportParseSummary;
   } | null>(null);
@@ -1401,11 +1403,14 @@ export function TransactionsPage() {
           ? inference
           : { source: 'default' as const };
       });
-
       const result = applyBillImportMode({
         mode: importMode,
         existing: transactions,
         incoming: normalizedParsed
+      });
+      const appliedRuleIds = result.appliedSourceIndices.flatMap((index) => {
+        const inference = categoryInferences[index];
+        return inference?.source === 'rule' && inference.ruleId ? [inference.ruleId] : [];
       });
 
       setPendingImport({
@@ -1414,6 +1419,7 @@ export function TransactionsPage() {
         mode: importMode,
         normalizedParsed,
         categoryInferences,
+        appliedRuleIds,
         result,
         parseSummary: parsedResult.summary
       });
@@ -1470,6 +1476,9 @@ export function TransactionsPage() {
         : [];
     const newestId = insertedIds[insertedIds.length - 1];
     const changedCount = result.append.length + result.update.length;
+    if (changedCount > 0 && pendingImport.appliedRuleIds.length > 0) {
+      recordCategoryRuleApplications(pendingImport.appliedRuleIds);
+    }
     const expectedIndex = Math.max(0, filteredRows.length + result.append.length - 1);
     const expectedPage = Math.floor(expectedIndex / pageSize) + 1;
     setPage(expectedPage);

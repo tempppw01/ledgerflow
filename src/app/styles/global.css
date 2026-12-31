@@ -23378,6 +23378,12 @@ select.debt-form-input {
   color: var(--color-primary);
 }
 
+.category-rule-badge.is-applied {
+  border-color: color-mix(in srgb, var(--color-success, #16845b) 28%, var(--color-border-light));
+  background: color-mix(in srgb, var(--color-success-bg, #e8f7ef) 55%, var(--color-bg-elevated));
+  color: var(--color-success-text, #16845b);
+}
+
 .category-rule-badge.is-off {
   color: var(--color-danger-text);
 }

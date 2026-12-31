@@ -288,7 +288,8 @@ describe('SqlDataSyncGate 分类规则归一化', () => {
         enabled: true,
         priority: 9,
         excludeTokens: [],
-        source: 'learned'
+        source: 'learned',
+        appliedCount: 0
       }
     ]);
     expect(payload?.categoryLearningEvents).toEqual([

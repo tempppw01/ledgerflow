@@ -2075,6 +2075,7 @@
       "description": "改分类会自动学习规则，导入账单时优先按规则归类；更具体的关键词优先。",
       "manual": "手动",
       "learned": "学习 ×{count}",
+      "appliedBadge": "已应用 ×{count}",
       "disabled": "已停用",
       "types": {
         "expense": "支出",

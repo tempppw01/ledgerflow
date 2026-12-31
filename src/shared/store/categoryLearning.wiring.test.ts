@@ -167,4 +167,23 @@ describe('分类学习(接线)', () => {
     ).toBeNull();
     expect(state().categoryLearningRules).toHaveLength(0);
   });
+
+  it('记录规则应用次数时按规则累加,忽略未知 id', () => {
+    reset([]);
+    const ruleId = state().upsertCategoryLearningRule({
+      token: '永辉超市',
+      type: 'expense',
+      categoryId: 'cat-food'
+    })!;
+
+    state().recordCategoryRuleApplications([ruleId, ruleId, 'missing-rule']);
+    expect(state().categoryLearningRules[0]).toMatchObject({
+      id: ruleId,
+      appliedCount: 2
+    });
+    expect(state().categoryLearningRules[0].lastAppliedAt).toBeTruthy();
+
+    state().recordCategoryRuleApplications([]);
+    expect(state().categoryLearningRules[0].appliedCount).toBe(2);
+  });
 });

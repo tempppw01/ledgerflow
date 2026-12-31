@@ -211,7 +211,9 @@ describe('CategoryRulePanel', () => {
     expect(state.transactions.find((item) => item.id === 'tx-refund')?.categoryId).toBe('cat-food');
     expect(state.categoryLearningRules).toHaveLength(1);
     expect(state.categoryLearningEvents).toHaveLength(0);
+    expect(state.categoryLearningRules[0].appliedCount).toBe(1);
     expect(screen.getByText('已按规则更新 1 笔交易的分类。')).toBeTruthy();
+    expect(screen.getByText('已应用 ×1')).toBeTruthy();
     expect(screen.getByText('当前没有需要按规则更正的交易。')).toBeTruthy();
   });
 });

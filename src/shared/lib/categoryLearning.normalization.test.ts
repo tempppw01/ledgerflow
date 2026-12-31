@@ -25,6 +25,7 @@ describe('normalizeCategoryLearningRules', () => {
         priority: 12,
         excludeTokens: ['停车', '停车', '12'],
         enabled: 'yes',
+        appliedCount: 4.9,
         createdAt: 123,
         lastAppliedAt: 'not-a-date'
       },
@@ -38,6 +39,7 @@ describe('normalizeCategoryLearningRules', () => {
         excludeTokens: 'not-array',
         enabled: false,
         source: 'manual',
+        appliedCount: -2,
         createdAt: '2026-11-20T00:00:00.000Z',
         lastAppliedAt: '2026-11-21T00:00:00.000Z'
       }
@@ -53,6 +55,7 @@ describe('normalizeCategoryLearningRules', () => {
       excludeTokens: ['停车'],
       enabled: true,
       source: 'learned',
+      appliedCount: 4,
       createdAt: EPOCH,
       lastAppliedAt: EPOCH
     });
@@ -64,6 +67,7 @@ describe('normalizeCategoryLearningRules', () => {
       excludeTokens: [],
       enabled: false,
       source: 'manual',
+      appliedCount: 0,
       createdAt: '2026-11-20T00:00:00.000Z',
       lastAppliedAt: '2026-11-21T00:00:00.000Z'
     });

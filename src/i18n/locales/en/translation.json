@@ -2090,6 +2090,7 @@
       "description": "Recategorizing a transaction learns a rule automatically. Imports use rules first, with more specific keywords taking precedence.",
       "manual": "Manual",
       "learned": "Learned ×{count}",
+      "appliedBadge": "Applied ×{count}",
       "disabled": "Disabled",
       "types": {
         "expense": "Expense",

@@ -30,6 +30,8 @@ export interface CategoryLearningRule {
   excludeTokens?: string[];
   /** 手动创建或从改分类学习而来;旧数据缺省按 learned 处理。 */
   source?: 'learned' | 'manual';
+  /** 通过导入确认或历史回填实际应用过的次数(不影响手动学习次数)。 */
+  appliedCount?: number;
 }
 
 export interface CategoryLearningEvent {
@@ -57,6 +59,7 @@ export interface CategoryLearningSuggestion {
   priority: number;
   specificity: number;
   matchedToken: string;
+  appliedCount: number;
 }
 
 export interface CategoryLearningRuleUpsert {
@@ -222,7 +225,8 @@ export function normalizeCategoryLearningRules(raw: unknown): CategoryLearningRu
       enabled: item.enabled !== false,
       priority: normalizePriority(item.priority),
       excludeTokens: normalizeExcludeTokens(item.excludeTokens),
-      source: item.source === 'manual' ? 'manual' : 'learned'
+      source: item.source === 'manual' ? 'manual' : 'learned',
+      appliedCount: Math.max(0, Math.floor(Number(item.appliedCount) || 0))
     });
   }
 
@@ -408,8 +412,10 @@ export function explainCategoryRules(
     });
     if (index === 0) {
       const hitCount = Math.max(0, Number(rule.hitCount) || 0);
-      // 置信度:命中次数越多越高,上限 0.95(留一点余地给用户改回去)
-      const confidence = Math.min(0.95, 0.5 + Math.min(hitCount, 9) * 0.05);
+      const appliedCount = Math.max(0, Number(rule.appliedCount) || 0);
+      // 置信度:学习命中 + 实际应用都会提高,上限 0.95(留一点余地给用户改回去)
+      const evidence = hitCount + Math.min(appliedCount, 9);
+      const confidence = Math.min(0.95, 0.5 + Math.min(evidence, 9) * 0.05);
       suggestion = {
         categoryId: rule.categoryId,
         confidence,
@@ -417,7 +423,8 @@ export function explainCategoryRules(
         ruleId: rule.id,
         priority: normalizePriority(rule.priority),
         specificity: ruleSpecificity(rule),
-        matchedToken
+        matchedToken,
+        appliedCount
       };
     }
   });
@@ -550,7 +557,8 @@ export function applyCategoryCorrection(
         hitCount: 1,
         createdAt: now,
         lastAppliedAt: now,
-        source: 'learned'
+        source: 'learned',
+        appliedCount: 0
       };
       existing.push(rule);
       byKey.set(key, existing.length - 1);
@@ -641,6 +649,7 @@ export function upsertCategoryLearningRule(
       enabled,
       hitCount,
       source: previous.source ?? (input.id ? 'learned' : 'manual'),
+      appliedCount: Math.max(0, Math.floor(Number(previous.appliedCount) || 0)),
       lastAppliedAt: sameCategory ? previous.lastAppliedAt : now
     };
     return { rules: existing, id: previous.id };
@@ -657,7 +666,8 @@ export function upsertCategoryLearningRule(
     priority,
     excludeTokens,
     enabled,
-    source: 'manual'
+    source: 'manual',
+    appliedCount: 0
   };
   existing.push(rule);
   return { rules: existing, id: rule.id };

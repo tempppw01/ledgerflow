@@ -71,6 +71,7 @@ export function CategoryRulePanel() {
   const upsertRule = useFinanceStore((s) => s.upsertCategoryLearningRule);
   const removeRule = useFinanceStore((s) => s.removeCategoryLearningRule);
   const setRuleEnabled = useFinanceStore((s) => s.setCategoryLearningRuleEnabled);
+  const recordRuleApplications = useFinanceStore((s) => s.recordCategoryRuleApplications);
 
   const [token, setToken] = useState('');
   const [type, setType] = useState<TransactionType>('expense');
@@ -171,9 +172,11 @@ export function CategoryRulePanel() {
       return;
     }
     const currentTransactions = useFinanceStore.getState().transactions;
+    const appliedRuleIds: string[] = [];
     const operations = backfillPlan.changes.flatMap((change) => {
       const tx = currentTransactions.find((item) => item.id === change.transactionId);
       if (!tx) return [];
+      appliedRuleIds.push(change.ruleId);
       const { id, ...rest } = tx;
       return [
         {
@@ -185,6 +188,7 @@ export function CategoryRulePanel() {
     });
     if (operations.length > 0) {
       addTransaction(operations);
+      recordRuleApplications(appliedRuleIds);
     }
     setBackfillOpen(false);
     setBackfillNotice(
@@ -372,6 +376,13 @@ export function CategoryRulePanel() {
                               count: rule.hitCount ?? 0
                             })}
                       </span>
+                      {(rule.appliedCount ?? 0) > 0 ? (
+                        <span className="category-rule-badge is-applied">
+                          {fill(tf('dataBackup.categoryRules.appliedBadge', '已应用 ×{count}'), {
+                            count: rule.appliedCount ?? 0
+                          })}
+                        </span>
+                      ) : null}
                       {rule.enabled === false ? (
                         <span className="category-rule-badge is-off">
                           {tf('dataBackup.categoryRules.disabled', '已停用')}

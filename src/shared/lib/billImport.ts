@@ -77,6 +77,8 @@ export interface ApplyBillImportModeResult {
   update: Array<{ id: string; payload: Omit<TransactionItem, 'id'> }>;
   skipped: number;
   shouldClearBeforeImport: boolean;
+  /** 实际会写入/更新的 incoming 下标,用于把分类规则使用次数记在真正落库的行上。 */
+  appliedSourceIndices: number[];
 }
 
 type ImportedTransactionDraft = Omit<TransactionItem, 'id'>;
@@ -402,19 +404,22 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
       append: input.incoming,
       update: [],
       skipped: 0,
-      shouldClearBeforeImport: true
+      shouldClearBeforeImport: true,
+      appliedSourceIndices: input.incoming.map((_, index) => index)
     };
   }
 
   const append: Omit<TransactionItem, 'id'>[] = [];
   const update: Array<{ id: string; payload: Omit<TransactionItem, 'id'> }> = [];
+  const appliedSourceIndices: number[] = [];
   let skipped = 0;
 
-  input.incoming.forEach((item) => {
+  input.incoming.forEach((item, index) => {
     const identity = buildBillIdentity(item);
     const existing = existingByIdentity.get(identity);
     if (!existing) {
       append.push(item);
+      appliedSourceIndices.push(index);
       return;
     }
 
@@ -423,6 +428,7 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
         id: existing.id,
         payload: buildImportedTransactionUpdatePayload(existing, item)
       });
+      appliedSourceIndices.push(index);
       return;
     }
 
@@ -431,6 +437,7 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
         id: existing.id,
         payload: buildImportedTransactionUpdatePayload(existing, item)
       });
+      appliedSourceIndices.push(index);
       return;
     }
 
@@ -441,7 +448,8 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
     append,
     update,
     skipped,
-    shouldClearBeforeImport: false
+    shouldClearBeforeImport: false,
+    appliedSourceIndices
   };
 }
 

@@ -186,6 +186,7 @@ interface FinanceState {
   upsertCategoryLearningRule: (input: CategoryLearningRuleUpsert) => string | null;
   removeCategoryLearningRule: (ruleId: string) => void;
   setCategoryLearningRuleEnabled: (ruleId: string, enabled: boolean) => void;
+  recordCategoryRuleApplications: (ruleIds: string[]) => void;
   replaceAllData: (payload: FinanceDataSnapshot) => void;
 }
 
@@ -1850,6 +1851,27 @@ export const useFinanceStore = create<FinanceState>()(
           categoryLearningRules: s.categoryLearningRules.map((rule) =>
             rule.id === ruleId ? { ...rule, enabled } : rule
           )
+        }));
+      },
+      recordCategoryRuleApplications: (ruleIds) => {
+        if (!Array.isArray(ruleIds) || ruleIds.length === 0) return;
+        const counts = new Map<string, number>();
+        for (const ruleId of ruleIds) {
+          if (typeof ruleId !== 'string' || !ruleId) continue;
+          counts.set(ruleId, (counts.get(ruleId) ?? 0) + 1);
+        }
+        if (counts.size === 0) return;
+        const now = new Date().toISOString();
+        set((s) => ({
+          categoryLearningRules: s.categoryLearningRules.map((rule) => {
+            const applied = counts.get(rule.id) ?? 0;
+            if (applied === 0) return rule;
+            return {
+              ...rule,
+              appliedCount: (rule.appliedCount ?? 0) + applied,
+              lastAppliedAt: now
+            };
+          })
         }));
       },
       replaceAllData: (payload) => {

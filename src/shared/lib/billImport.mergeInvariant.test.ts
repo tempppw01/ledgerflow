@@ -221,4 +221,31 @@ describe('账单重复导入不丢字段', () => {
     expect(result.update).toHaveLength(0);
     expect(result.append).toHaveLength(1);
   });
+
+  it('appliedSourceIndices 只包含真正新增或更新的来源行', () => {
+    const existing = [
+      existingRow({
+        note: '重复',
+        orderNo: undefined,
+        merchantOrderNo: undefined,
+        tags: ['支付宝'],
+        source: 'alipay',
+        categoryId: 'cat-default',
+        accountId: 'acc-default'
+      })
+    ];
+    const incoming = [incomingDraft({ note: '新增' }), incomingDraft({ note: '重复' })];
+
+    const incremental = applyBillImportMode({ mode: 'incremental', existing, incoming });
+    expect(incremental.append).toHaveLength(1);
+    expect(incremental.skipped).toBe(1);
+    expect(incremental.appliedSourceIndices).toEqual([0]);
+
+    const merge = applyBillImportMode({ mode: 'merge', existing, incoming });
+    expect(merge.update).toHaveLength(1);
+    expect(merge.appliedSourceIndices).toEqual([0, 1]);
+
+    const overwrite = applyBillImportMode({ mode: 'overwrite', existing, incoming });
+    expect(overwrite.appliedSourceIndices).toEqual([0, 1]);
+  });
 });

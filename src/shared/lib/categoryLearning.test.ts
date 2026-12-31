@@ -154,6 +154,18 @@ describe('suggestCategoryFromRules', () => {
       suggestCategoryFromRules({ type: 'expense', note: '永辉超市(大朗店)' }, [rule])?.categoryId
     ).toBe('cat-shopping');
   });
+
+  it('实际应用次数会提高置信度并在建议里返回', () => {
+    const withoutApplied = suggestCategoryFromRules({ type: 'expense', note: '永辉超市' }, [
+      baseRule({ token: '永辉超市', hitCount: 1 })
+    ]);
+    const withApplied = suggestCategoryFromRules({ type: 'expense', note: '永辉超市' }, [
+      baseRule({ token: '永辉超市', hitCount: 1, appliedCount: 4 })
+    ]);
+    expect(withoutApplied?.appliedCount).toBe(0);
+    expect(withApplied?.appliedCount).toBe(4);
+    expect(withApplied!.confidence).toBeGreaterThan(withoutApplied!.confidence);
+  });
 });
 
 describe('applyCategoryCorrection', () => {
