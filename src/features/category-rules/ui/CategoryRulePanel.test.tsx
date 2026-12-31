@@ -409,6 +409,34 @@ describe('CategoryRulePanel', () => {
     });
   });
 
+  it('一条导入规则同时覆盖两条本地规则时预览注明受影响数量', async () => {
+    reset([
+      rule({ id: 'rule-1', token: '星巴克', categoryId: 'cat-food' }),
+      rule({ id: 'local-key', token: '外卖', categoryId: 'cat-food' })
+    ]);
+    render(<CategoryRulePanel />);
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = {
+      text: async () =>
+        JSON.stringify({
+          rules: [
+            {
+              id: 'rule-1',
+              token: '外卖',
+              type: 'expense',
+              categoryId: 'cat-shopping'
+            }
+          ]
+        })
+    } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const dialog = await screen.findByRole('dialog', { name: '确认导入分类规则' });
+    expect(dialog.textContent).toContain('将新增 0 条、更新 2 条规则');
+    expect(within(dialog).getByText('更新 2 条本地')).toBeTruthy();
+  });
+
   it('回填变更超过 5 笔时可展开查看其余变更', () => {
     reset(
       [rule({ id: 'rule-1', token: '永辉超市', categoryId: 'cat-shopping' })],

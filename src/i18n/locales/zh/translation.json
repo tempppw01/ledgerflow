@@ -2141,6 +2141,7 @@
       "importConfirmAction": "确认导入",
       "importConfirmCancel": "取消",
       "importPreviewUpdated": "更新",
+      "importPreviewUpdatedMany": "更新 {count} 条本地",
       "importPreviewAdded": "新增",
       "importPreviewMore": "另有 {count} 条规则未显示",
       "rulesTitle": "已启用与停用规则",

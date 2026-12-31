@@ -409,15 +409,17 @@ export function CategoryRulePanel() {
 
   const pendingRuleImportPreview = (() => {
     if (!pendingRuleImport) return null;
-    const existingIds = new Set(rules.map((rule) => rule.id));
-    const existingKeys = new Set(rules.map((rule) => `${rule.type}::${rule.token}`));
-    return pendingRuleImport.rules.slice(0, 5).map((rule) => ({
-      ...rule,
-      action:
-        existingIds.has(rule.id) || existingKeys.has(`${rule.type}::${rule.token}`)
-          ? 'updated'
-          : 'added'
-    }));
+    return pendingRuleImport.rules.slice(0, 5).map((rule) => {
+      const key = `${rule.type}::${rule.token}`;
+      const affectedLocalCount = rules.filter(
+        (local) => local.id === rule.id || `${local.type}::${local.token}` === key
+      ).length;
+      return {
+        ...rule,
+        action: affectedLocalCount > 0 ? 'updated' : 'added',
+        affectedLocalCount
+      };
+    });
   })();
 
   const suggestion = evaluation.suggestion;
@@ -1184,7 +1186,15 @@ export function CategoryRulePanel() {
                       <strong>{rule.token}</strong>
                       <span className={`category-rules-import-action is-${rule.action}`}>
                         {rule.action === 'updated'
-                          ? tf('dataBackup.categoryRules.importPreviewUpdated', '更新')
+                          ? rule.affectedLocalCount > 1
+                            ? fill(
+                                tf(
+                                  'dataBackup.categoryRules.importPreviewUpdatedMany',
+                                  '更新 {count} 条本地'
+                                ),
+                                { count: rule.affectedLocalCount }
+                              )
+                            : tf('dataBackup.categoryRules.importPreviewUpdated', '更新')
                           : tf('dataBackup.categoryRules.importPreviewAdded', '新增')}
                       </span>
                       <small>

@@ -2156,6 +2156,7 @@
       "importConfirmAction": "Import rules",
       "importConfirmCancel": "Cancel",
       "importPreviewUpdated": "Update",
+      "importPreviewUpdatedMany": "Update {count} local rules",
       "importPreviewAdded": "Add",
       "importPreviewMore": "{count} more rules not shown",
       "rulesTitle": "Enabled and disabled rules",
