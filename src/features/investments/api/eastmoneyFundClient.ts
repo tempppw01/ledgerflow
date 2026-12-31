@@ -3,6 +3,7 @@
  * 改为在页面启动时由 src/i18n 注册进来;locales 尚未合并时退回中文兜底。
  */
 import { tApiError } from '../../../shared/lib/apiErrorTranslator';
+import { dedupeInFlight } from './inFlightDedupe';
 export interface EastmoneyFundSnapshot {
   code: string;
   name: string;
@@ -189,16 +190,9 @@ export function fetchEastmoneyHoldingStockQuotes(
   if (normalizedSecIds.length === 0) return Promise.resolve([]);
 
   const key = normalizedSecIds.join(',');
-  const inFlight = holdingStockQuoteInFlight.get(key);
-  if (inFlight) return inFlight;
-
-  const request = requestHoldingStockQuotes(normalizedSecIds).finally(() => {
-    if (holdingStockQuoteInFlight.get(key) === request) {
-      holdingStockQuoteInFlight.delete(key);
-    }
-  });
-  holdingStockQuoteInFlight.set(key, request);
-  return request;
+  return dedupeInFlight(holdingStockQuoteInFlight, key, () =>
+    requestHoldingStockQuotes(normalizedSecIds)
+  );
 }
 
 async function loadFundDetailGlobals(code: string) {
@@ -377,14 +371,5 @@ export async function fetchEastmoneyFundSnapshot(
   inputCode: string
 ): Promise<EastmoneyFundSnapshot> {
   const code = normalizeFundCode(inputCode);
-  const inFlight = fundSnapshotInFlight.get(code);
-  if (inFlight) return inFlight;
-
-  const request = requestEastmoneyFundSnapshot(code).finally(() => {
-    if (fundSnapshotInFlight.get(code) === request) {
-      fundSnapshotInFlight.delete(code);
-    }
-  });
-  fundSnapshotInFlight.set(code, request);
-  return request;
+  return dedupeInFlight(fundSnapshotInFlight, code, () => requestEastmoneyFundSnapshot(code));
 }

@@ -3,6 +3,7 @@
  * 改为在页面启动时由 src/i18n 注册进来;locales 尚未合并时退回中文兜底。
  */
 import { tApiError } from '../../../shared/lib/apiErrorTranslator';
+import { dedupeInFlight } from './inFlightDedupe';
 export interface EastmoneyMarketIndex {
   secId: string;
   code: string;
@@ -612,15 +613,9 @@ export function fetchEastmoneyIndexHistory(
   const key = [secId, options.range ?? '', options.startDate ?? '', options.endDate ?? ''].join(
     '|'
   );
-  const inFlight = eastmoneyIndexHistoryInFlight.get(key);
-  if (inFlight) return inFlight;
-  const request = requestEastmoneyIndexHistory(secId, options).finally(() => {
-    if (eastmoneyIndexHistoryInFlight.get(key) === request) {
-      eastmoneyIndexHistoryInFlight.delete(key);
-    }
-  });
-  eastmoneyIndexHistoryInFlight.set(key, request);
-  return request;
+  return dedupeInFlight(eastmoneyIndexHistoryInFlight, key, () =>
+    requestEastmoneyIndexHistory(secId, options)
+  );
 }
 
 async function requestEastmoneyMarketOverview(
@@ -656,15 +651,9 @@ const marketOverviewInFlight = new Map<string, Promise<EastmoneyMarketOverview>>
 export function fetchEastmoneyMarketOverview(
   selectedSecId = EASTMONEY_MARKET_INDEXES[0].secId
 ): Promise<EastmoneyMarketOverview> {
-  const inFlight = marketOverviewInFlight.get(selectedSecId);
-  if (inFlight) return inFlight;
-  const request = requestEastmoneyMarketOverview(selectedSecId).finally(() => {
-    if (marketOverviewInFlight.get(selectedSecId) === request) {
-      marketOverviewInFlight.delete(selectedSecId);
-    }
-  });
-  marketOverviewInFlight.set(selectedSecId, request);
-  return request;
+  return dedupeInFlight(marketOverviewInFlight, selectedSecId, () =>
+    requestEastmoneyMarketOverview(selectedSecId)
+  );
 }
 
 async function requestEastmoneyStockSearch(
@@ -711,15 +700,9 @@ export function fetchEastmoneyStockSearch(
   if (!normalizedQuery) return Promise.resolve([]);
   const normalizedPageSize = Math.min(12, Math.max(1, pageSize));
   const key = `${normalizedQuery}::${normalizedPageSize}`;
-  const inFlight = stockSearchInFlight.get(key);
-  if (inFlight) return inFlight;
-  const request = requestEastmoneyStockSearch(normalizedQuery, normalizedPageSize).finally(() => {
-    if (stockSearchInFlight.get(key) === request) {
-      stockSearchInFlight.delete(key);
-    }
-  });
-  stockSearchInFlight.set(key, request);
-  return request;
+  return dedupeInFlight(stockSearchInFlight, key, () =>
+    requestEastmoneyStockSearch(normalizedQuery, normalizedPageSize)
+  );
 }
 
 async function requestGlobalMarketOverview(): Promise<GlobalMarketOverview> {
@@ -767,15 +750,10 @@ async function requestGlobalMarketOverview(): Promise<GlobalMarketOverview> {
   };
 }
 
-let globalMarketOverviewInFlight: Promise<GlobalMarketOverview> | null = null;
+const globalMarketOverviewInFlight = new Map<string, Promise<GlobalMarketOverview>>();
 
 export function fetchGlobalMarketOverview(): Promise<GlobalMarketOverview> {
-  if (globalMarketOverviewInFlight) return globalMarketOverviewInFlight;
-  const request = requestGlobalMarketOverview().finally(() => {
-    if (globalMarketOverviewInFlight === request) globalMarketOverviewInFlight = null;
-  });
-  globalMarketOverviewInFlight = request;
-  return request;
+  return dedupeInFlight(globalMarketOverviewInFlight, 'global', requestGlobalMarketOverview);
 }
 
 async function requestGlobalMarketHistory(
@@ -832,15 +810,9 @@ export function fetchGlobalMarketHistory(
   const key = [indexId, options.range ?? '', options.startDate ?? '', options.endDate ?? ''].join(
     '|'
   );
-  const inFlight = globalMarketHistoryInFlight.get(key);
-  if (inFlight) return inFlight;
-  const request = requestGlobalMarketHistory(indexId, options).finally(() => {
-    if (globalMarketHistoryInFlight.get(key) === request) {
-      globalMarketHistoryInFlight.delete(key);
-    }
-  });
-  globalMarketHistoryInFlight.set(key, request);
-  return request;
+  return dedupeInFlight(globalMarketHistoryInFlight, key, () =>
+    requestGlobalMarketHistory(indexId, options)
+  );
 }
 
 export async function fetchGlobalMarketTrend(indexId: string): Promise<GlobalMarketTrendPoint[]> {
@@ -953,7 +925,7 @@ function normalizeMarketBoardMeta(meta?: Partial<MarketDataMeta>): MarketDataMet
   };
 }
 
-export async function fetchEastmoneyMarketBoardsSnapshot(
+async function requestEastmoneyMarketBoardsSnapshot(
   type: EastmoneyMarketBoardType = 'industry',
   pageSize = 8
 ): Promise<MarketBoardSnapshot> {
@@ -974,7 +946,18 @@ export async function fetchEastmoneyMarketBoardsSnapshot(
   };
 }
 
-export async function fetchEastmoneyMarketBoardConstituents(
+const marketBoardsSnapshotInFlight = new Map<string, Promise<MarketBoardSnapshot>>();
+
+export function fetchEastmoneyMarketBoardsSnapshot(
+  type: EastmoneyMarketBoardType = 'industry',
+  pageSize = 8
+): Promise<MarketBoardSnapshot> {
+  return dedupeInFlight(marketBoardsSnapshotInFlight, `${type}::${pageSize}`, () =>
+    requestEastmoneyMarketBoardsSnapshot(type, pageSize)
+  );
+}
+
+async function requestEastmoneyMarketBoardConstituents(
   boardCode: string,
   pageSize = 3
 ): Promise<EastmoneyMarketConstituent[]> {
@@ -1004,7 +987,22 @@ export async function fetchEastmoneyMarketBoardConstituents(
   }));
 }
 
-export async function fetchEastmoneyMarketBoardTrend(
+const marketBoardConstituentsInFlight = new Map<string, Promise<EastmoneyMarketConstituent[]>>();
+
+export function fetchEastmoneyMarketBoardConstituents(
+  boardCode: string,
+  pageSize = 3
+): Promise<EastmoneyMarketConstituent[]> {
+  const code = String(boardCode || '')
+    .trim()
+    .toUpperCase();
+  if (!/^BK\d{4}$/.test(code)) return Promise.resolve([]);
+  return dedupeInFlight(marketBoardConstituentsInFlight, `${code}::${pageSize}`, () =>
+    requestEastmoneyMarketBoardConstituents(code, pageSize)
+  );
+}
+
+async function requestEastmoneyMarketBoardTrend(
   code: string
 ): Promise<EastmoneyMarketBoardTrendPoint[]> {
   const normalizedCode = String(code || '')
@@ -1026,6 +1024,20 @@ export async function fetchEastmoneyMarketBoardTrend(
   });
 }
 
+const marketBoardTrendInFlight = new Map<string, Promise<EastmoneyMarketBoardTrendPoint[]>>();
+
+export function fetchEastmoneyMarketBoardTrend(
+  code: string
+): Promise<EastmoneyMarketBoardTrendPoint[]> {
+  const normalizedCode = String(code || '')
+    .trim()
+    .toUpperCase();
+  if (!/^BK\d{4}$/.test(normalizedCode)) return Promise.resolve([]);
+  return dedupeInFlight(marketBoardTrendInFlight, normalizedCode, () =>
+    requestEastmoneyMarketBoardTrend(normalizedCode)
+  );
+}
+
 export async function fetchEastmoneyMarketThemeBoards(
   themes: EastmoneyMarketTheme[] = EASTMONEY_MARKET_THEMES
 ): Promise<EastmoneyMarketBoard[]> {
@@ -1033,7 +1045,7 @@ export async function fetchEastmoneyMarketThemeBoards(
   return snapshot.boards;
 }
 
-export async function fetchEastmoneyMarketThemeBoardsSnapshot(
+async function requestEastmoneyMarketThemeBoardsSnapshot(
   themes: EastmoneyMarketTheme[] = EASTMONEY_MARKET_THEMES
 ): Promise<MarketBoardSnapshot> {
   if (themes.length === 0) {
@@ -1086,7 +1098,18 @@ export async function fetchEastmoneyMarketThemeBoardsSnapshot(
   };
 }
 
-export async function fetchGlobalMarketSectorBoards(): Promise<MarketBoardSnapshot> {
+const marketThemeBoardsInFlight = new Map<string, Promise<MarketBoardSnapshot>>();
+
+export function fetchEastmoneyMarketThemeBoardsSnapshot(
+  themes: EastmoneyMarketTheme[] = EASTMONEY_MARKET_THEMES
+): Promise<MarketBoardSnapshot> {
+  const key = themes.map((item) => item.code).join(',');
+  return dedupeInFlight(marketThemeBoardsInFlight, key, () =>
+    requestEastmoneyMarketThemeBoardsSnapshot(themes)
+  );
+}
+
+async function requestGlobalMarketSectorBoards(): Promise<MarketBoardSnapshot> {
   const response = await fetch('/api/market/global-sectors');
   if (!response.ok)
     throw new Error(
@@ -1103,4 +1126,12 @@ export async function fetchGlobalMarketSectorBoards(): Promise<MarketBoardSnapsh
       ...body.meta
     })
   };
+}
+
+const globalMarketSectorBoardsInFlight = new Map<string, Promise<MarketBoardSnapshot>>();
+
+export function fetchGlobalMarketSectorBoards(): Promise<MarketBoardSnapshot> {
+  return dedupeInFlight(globalMarketSectorBoardsInFlight, 'global-sectors', () =>
+    requestGlobalMarketSectorBoards()
+  );
 }

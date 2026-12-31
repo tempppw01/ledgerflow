@@ -5,10 +5,12 @@ import {
   EASTMONEY_MARKET_NEWS_CATEGORIES,
   fetchEastmoneyMarketOverview,
   fetchEastmoneyMarketBoards,
+  fetchEastmoneyMarketBoardsSnapshot,
   fetchEastmoneyMarketBoardConstituents,
   fetchEastmoneyStockSearch,
   fetchEastmoneyIndexHistory,
   fetchEastmoneyMarketThemeBoards,
+  fetchEastmoneyMarketThemeBoardsSnapshot,
   fetchEastmoneyMarketQuotes,
   fetchGlobalMarketOverview,
   fetchGlobalMarketSectorBoards,
@@ -810,5 +812,54 @@ describe('历史行情与搜索分页键请求合并', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     resolveFirst(new Response(JSON.stringify({ data: { results: [] } }), { status: 200 }));
     await Promise.all([first, second]);
+  });
+});
+
+describe('板块与题材快照请求合并', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearEastmoneyMarketQuoteCache();
+  });
+
+  it('同类型与页大小的板块快照并发请求共享一次网络请求', async () => {
+    let resolveFirst: (value: Response) => void = () => undefined;
+    const pending = new Promise<Response>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pending);
+
+    const first = fetchEastmoneyMarketBoardsSnapshot('industry', 8);
+    const second = fetchEastmoneyMarketBoardsSnapshot('industry', 8);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resolveFirst(
+      new Response(
+        JSON.stringify({
+          data: {
+            data: {
+              diff: [{ f12: 'BK0001', f14: '人工智能', f2: 100, f3: 2.5 }]
+            }
+          }
+        }),
+        { status: 200 }
+      )
+    );
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+    expect(firstResult).toEqual(secondResult);
+    expect(firstResult.boards[0]).toMatchObject({ code: 'BK0001', name: '人工智能' });
+  });
+
+  it('同一组题材代码的并发快照共享一次网络请求', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(JSON.stringify({ data: { data: { diff: [] } } }), { status: 200 })
+      );
+
+    const [first, second] = await Promise.all([
+      fetchEastmoneyMarketThemeBoardsSnapshot(),
+      fetchEastmoneyMarketThemeBoardsSnapshot()
+    ]);
+    expect(first).toEqual(second);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
