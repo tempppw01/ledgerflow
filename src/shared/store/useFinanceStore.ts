@@ -14,6 +14,7 @@ import { SubscriptionItem } from '../../entities/subscription/types';
 import { syncChangeIfNeeded } from '../lib/dataSync';
 import { generateId } from '../lib/id';
 import { getSignedAmount, isTransactionRefundLike } from '../lib/transactionMetrics';
+import { computeAccountBalances, normalizeAccountOrder } from '../lib/ledgerCore';
 import { isBalanceAffectingStatus, isSameLocalDay } from '../lib/localDate';
 import { advanceSubscriptionDate } from '../lib/subscriptionSchedule';
 import { roundMoney } from '../lib/money';
@@ -417,41 +418,6 @@ export function findDuplicateCategory(
   );
 }
 
-function normalizeAccountOrder(accounts: Account[]): Account[] {
-  const uniqueIds = new Set<string>();
-  const ordered = [...accounts]
-    .map((item, index) => {
-      const safeId = String(item.id || '').trim();
-      if (!safeId || uniqueIds.has(safeId)) {
-        return null;
-      }
-      uniqueIds.add(safeId);
-      const sortOrder = Number(item.sortOrder);
-      return {
-        ...item,
-        initialBalance: roundCurrency(Number(item.initialBalance ?? 0)),
-        balance: roundCurrency(Number(item.balance ?? item.initialBalance ?? 0)),
-        sortOrder: Number.isFinite(sortOrder) && sortOrder > 0 ? sortOrder : index + 1
-      } as Account;
-    })
-    .filter(Boolean) as Account[];
-
-  return ordered
-    .sort((a, b) => {
-      const orderDiff =
-        Number(a.sortOrder ?? Number.MAX_SAFE_INTEGER) -
-        Number(b.sortOrder ?? Number.MAX_SAFE_INTEGER);
-      if (orderDiff !== 0) {
-        return orderDiff;
-      }
-      return a.name.localeCompare(b.name, 'zh-CN');
-    })
-    .map((item, index) => ({
-      ...item,
-      sortOrder: index + 1
-    }));
-}
-
 function sanitizeCategoriesAndTransactions(
   categories: Category[],
   transactions: TransactionItem[],
@@ -584,30 +550,6 @@ export function normalizeImportedFinanceSnapshot(payload: FinanceDataSnapshot) {
       : [],
     trashedSubscriptions: incomingTrashedSubscriptions
   };
-}
-
-function computeAccountBalances(accounts: Account[], transactions: TransactionItem[]): Account[] {
-  const normalizedAccounts = normalizeAccountOrder(accounts);
-  // 单趟累加:原实现对每个账户都遍历一遍全部流水(O(账户 × 流水)),1 万条 × 5 账户
-  // 就是 5 万次循环,而这段在**每次写操作**时都会跑。这里改成遍历一次流水、按账户累加,
-  // 语义完全一致(同一账户内的相加顺序不变,结果同样先求和再取整)。
-  const accountIds = new Set(normalizedAccounts.map((item) => item.id));
-  const deltas = new Map<string, number>();
-  for (const item of transactions) {
-    const accountId = item.accountId;
-    if (!accountId || !accountIds.has(accountId)) continue;
-    if (item.trashedAt || !isBalanceAffectingStatus(item.status)) continue;
-    deltas.set(accountId, (deltas.get(accountId) ?? 0) + getSignedAmount(item));
-  }
-
-  return normalizedAccounts.map((account) => {
-    const base = roundCurrency(Number(account.initialBalance ?? 0));
-    return {
-      ...account,
-      initialBalance: base,
-      balance: roundCurrency(base + (deltas.get(account.id) ?? 0))
-    };
-  });
 }
 
 function getBalanceChangeType(tx: TransactionItem): BalanceChangeType {
