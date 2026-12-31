@@ -1485,12 +1485,18 @@ export function TransactionsPage() {
 
     if (changedCount === 0) {
       const message = `${tf('txPage.import.completedPrefix', `导入完成：`)}${result.skipped}${tf('txPage.import.duplicatesSkipped', ` 条重复记录已跳过（增量模式）。`)}`;
+      const neutralSkipped = pendingImport.parseSummary.skippedBreakdown?.neutral ?? 0;
+      const neutralSkippedLine =
+        neutralSkipped > 0
+          ? `${tf('txPage.import.neutralSkippedLabel', `不计收支/转账跳过：`)}${neutralSkipped}${tf('txPage.import.unitInline', ` 条`)}`
+          : '';
       const report = [
         tf('txPage.import.reportTitle', `导入报告`),
         `${tf('txPage.import.fileLabel', `文件：`)}${pendingImport.fileName}`,
         `${tf('txPage.import.modeLabel', `模式：`)}${mode === 'overwrite' ? tf('txPage.import.modeOverwrite', '覆盖') : mode === 'merge' ? tf('txPage.import.modeMerge', '合并') : tf('txPage.import.modeIncremental', '增量')}`,
         tf('txPage.import.resultNoChange', `结果：无新增或更新`),
-        `${tf('txPage.import.skippedLabel', `跳过重复：`)}${result.skipped}${tf('txPage.import.unitInline', ` 条`)}`
+        `${tf('txPage.import.skippedLabel', `跳过重复：`)}${result.skipped}${tf('txPage.import.unitInline', ` 条`)}`,
+        ...(neutralSkippedLine ? [neutralSkippedLine] : [])
       ].join('\n');
       setImportReportText(report);
       showToast(message, 'warning');
@@ -1512,6 +1518,11 @@ export function TransactionsPage() {
       `${tf('txPage.import.sourceLabel', `来源：`)}${pendingImport.source === 'wechat' ? tf('txPage.import.sourceWechat', '微信') : tf('txPage.import.sourceAlipay', '支付宝')}`,
       `${tf('txPage.import.modeLabelStep3', `模式：`)}${mode === 'overwrite' ? tf('txPage.import.modeOverwriteFull', '覆盖（清空后导入）') : mode === 'merge' ? tf('txPage.import.modeMergeFull', '合并（覆盖重复）') : tf('txPage.import.modeIncrementalFull', '增量（跳过重复）')}`,
       `${tf('txPage.import.parsedLabel', `识别：`)}${pendingImport.parseSummary.parsedCount}${tf('txPage.import.rowsMiddleReport', ` 条（数据行 `)}${pendingImport.parseSummary.dataLines}${tf('txPage.import.skippedMiddleReport', `，跳过 `)}${pendingImport.parseSummary.skippedCount}）`,
+      ...((pendingImport.parseSummary.skippedBreakdown?.neutral ?? 0) > 0
+        ? [
+            `${tf('txPage.import.neutralSkippedLabel', `不计收支/转账跳过：`)}${pendingImport.parseSummary.skippedBreakdown.neutral}${tf('txPage.import.unitInline', ` 条`)}`
+          ]
+        : []),
       `${tf('txPage.import.resultAdded', `结果：新增 `)}${result.append.length}${tf('txPage.import.updatedMiddleReport', ` 条，更新 `)}${result.update.length}${tf('txPage.import.skippedRepeatsMiddle', ` 条，跳过重复 `)}${result.skipped}${tf('txPage.import.unitTailReport', ` 条`)}`,
       `${tf('txPage.import.timeLabel', `时间：`)}${new Date().toLocaleString()}`
     ].join('\n');
@@ -2568,6 +2579,14 @@ export function TransactionsPage() {
       .replace('{rule}', String(inferenceCounts.rule))
       .replace('{keyword}', String(inferenceCounts.keyword))
       .replace('{default}', String(inferenceCounts.default));
+    const neutralSkipped = pendingImport.parseSummary.skippedBreakdown?.neutral ?? 0;
+    const skippedNeutralText =
+      neutralSkipped > 0
+        ? tf(
+            'txPage.import.previewSkippedNeutral',
+            '其中 {count} 条为不计收支/转账行，已跳过。'
+          ).replace('{count}', String(neutralSkipped))
+        : '';
     const appendLines = pendingImport.result.append.slice(0, 3);
     const updateLines = pendingImport.result.update.slice(0, 3);
 
@@ -2586,6 +2605,8 @@ export function TransactionsPage() {
       updateCount: pendingImport.result.update.length,
       skippedDuplicateCount: pendingImport.result.skipped,
       categorySummary,
+      neutralSkipped,
+      skippedNeutralText,
       previewLines,
       appendLines,
       updateLines
@@ -2622,6 +2643,7 @@ export function TransactionsPage() {
       `${tf('txPage.import.previewParsedLabel', `识别结果：`)}${pendingImportPreview.parsedCount}${tf('txPage.import.previewRowsMiddle', ` 条（数据行 `)}${pendingImportPreview.dataLines}${tf('txPage.import.previewSkippedMiddle', `，跳过 `)}${pendingImportPreview.skippedCount}）`,
       `${tf('txPage.import.previewImpactHead', `执行影响：新增 `)}${pendingImportPreview.appendCount}${tf('txPage.import.previewUpdatedMiddle', ` 条，更新 `)}${pendingImportPreview.updateCount}${tf('txPage.import.previewSkippedRepeatsMiddle', ` 条，跳过重复 `)}${pendingImportPreview.skippedDuplicateCount}${tf('txPage.import.previewUnitTail', ` 条`)}`,
       pendingImportPreview.categorySummary,
+      pendingImportPreview.skippedNeutralText,
       '',
       pendingImportPreview.previewLines.length
         ? `${tf('txPage.import.previewSampleHead', `预检样例（前 5 条）：\n`)}${pendingImportPreview.previewLines.map((item, index) => renderLine(item, index)).join('\n')}`
@@ -2692,6 +2714,11 @@ export function TransactionsPage() {
       </section>
 
       <p className="import-confirm-category-summary">{pendingImportPreview.categorySummary}</p>
+      {pendingImportPreview.neutralSkipped > 0 ? (
+        <p className="import-confirm-skip-note" role="note">
+          {pendingImportPreview.skippedNeutralText}
+        </p>
+      ) : null}
 
       <section className="import-confirm-section">
         <div className="import-confirm-section-head">

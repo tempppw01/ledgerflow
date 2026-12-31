@@ -42,7 +42,8 @@ const csv = [
   header,
   '2026-11-24 18:46:13,商户消费,永辉超市,日用品,支出,120.00,零钱,支付成功,A1,B1,周末采购',
   '2026-11-23 12:10:00,商户消费,智慧停车,停车费,支出,8.00,零钱,支付成功,A2,B2,/',
-  '2026-11-22 09:00:00,商户消费,某不知名小店,说不清,支出,5.00,零钱,支付成功,A3,B3,/'
+  '2026-11-22 09:00:00,商户消费,某不知名小店,说不清,支出,5.00,零钱,支付成功,A3,B3,/',
+  '2026-11-21 08:00:00,转账,某人,零钱提现,/,50.00,零钱,支付成功,A4,B4,/'
 ].join('\n');
 
 function resetStore() {
@@ -111,6 +112,7 @@ describe('交易页 · 账单导入分类与来源', () => {
     expect(within(dialog).getByText('关键词推断 → 交通')).toBeTruthy();
     expect(within(dialog).getByText('默认分类 → 餐饮')).toBeTruthy();
     expect(within(dialog).getByText('分类来源：规则 1 条 · 关键词 1 条 · 默认 1 条')).toBeTruthy();
+    expect(within(dialog).getByText('其中 1 条为不计收支/转账行，已跳过。')).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole('button', { name: '确认进入第 3 步（写入账本）' }));
 

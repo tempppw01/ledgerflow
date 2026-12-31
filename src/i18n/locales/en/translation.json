@@ -4447,6 +4447,8 @@
       "categoryOriginKeyword": "Keyword inference → {category}",
       "categoryOriginDefault": "Default category → {category}",
       "previewCategorySummary": "Category sources: {rule} rules · {keyword} keyword · {default} default",
+      "previewSkippedNeutral": "Skipped {count} neutral rows (not income or expense).",
+      "neutralSkippedLabel": "Neutral rows skipped: ",
       "cardSource": "Source",
       "cardDetected": "Detected",
       "cardUnit": "items",

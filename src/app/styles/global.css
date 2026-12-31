@@ -7636,6 +7636,17 @@ small.mono {
   line-height: 1.5;
 }
 
+.import-confirm-skip-note {
+  margin: -2px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--color-warning-border, var(--color-border-light));
+  border-radius: 10px;
+  background: var(--color-warning-bg, var(--color-bg-subtle));
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .import-confirm-row-meta {
   display: flex;
   flex-wrap: wrap;

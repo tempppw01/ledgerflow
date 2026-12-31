@@ -41,6 +41,29 @@ interface ParseBillFileInput {
 
 export type BillImportMode = 'incremental' | 'merge' | 'overwrite';
 
+export type BillImportSkipReason =
+  | 'meta'
+  | 'malformed'
+  | 'invalidStatus'
+  | 'neutral'
+  | 'invalidAmount'
+  | 'fullyRefunded'
+  | 'invalidDate';
+
+export type BillImportSkipBreakdown = Record<BillImportSkipReason, number>;
+
+function createBillImportSkipBreakdown(): BillImportSkipBreakdown {
+  return {
+    meta: 0,
+    malformed: 0,
+    invalidStatus: 0,
+    neutral: 0,
+    invalidAmount: 0,
+    fullyRefunded: 0,
+    invalidDate: 0
+  };
+}
+
 export interface BillImportParseSummary {
   delimiter: ',' | '\t' | null;
   headerDetected: boolean;
@@ -48,6 +71,8 @@ export interface BillImportParseSummary {
   dataLines: number;
   parsedCount: number;
   skippedCount: number;
+  /** 跳过原因拆分;特别是 neutral(不计收支/转账行)数量,用于向用户透明说明。 */
+  skippedBreakdown: BillImportSkipBreakdown;
 }
 
 export type BillCategoryInferenceSource = 'rule' | 'keyword' | 'default';
@@ -773,17 +798,20 @@ function buildTransactionFromLine(
   line: string,
   headers: string[],
   delimiter: ',' | '\t',
-  input: ParseBillInput
+  input: ParseBillInput,
+  onSkip?: (reason: BillImportSkipReason) => void
 ): {
   row: Omit<TransactionItem, 'id'>;
   categoryInference: BillCategoryInference;
 } | null {
   if (shouldSkipRow(line)) {
+    onSkip?.('meta');
     return null;
   }
 
   const cols = parseDelimitedLine(line, delimiter);
   if (cols.length < 2) {
+    onSkip?.('malformed');
     return null;
   }
 
@@ -793,6 +821,7 @@ function buildTransactionFromLine(
   });
 
   if (shouldSkipByStatus(row)) {
+    onSkip?.('invalidStatus');
     return null;
   }
 
@@ -805,12 +834,14 @@ function buildTransactionFromLine(
    * 支出算成 11882.08(实际 14522.08)。跳过之后两边才对得上。
    */
   if (isNeutralCashflowRow(row)) {
+    onSkip?.('neutral');
     return null;
   }
 
   const amountRaw = pickByKeys(row, AMOUNT_KEYS);
   let amount = parseAmount(amountRaw);
   if (amount <= 0) {
+    onSkip?.('invalidAmount');
     return null;
   }
 
@@ -824,6 +855,7 @@ function buildTransactionFromLine(
     if (refundAmount > 0) {
       // 全额退款:净额为 0,不产生记录
       if (refundAmount >= amount) {
+        onSkip?.('fullyRefunded');
         return null;
       }
       // 部分退款:按净额记账
@@ -841,6 +873,7 @@ function buildTransactionFromLine(
   let parsedDate = parseDate(dateRaw);
   if (!parsedDate) {
     if (hasDateColumn) {
+      onSkip?.('invalidDate');
       return null;
     }
     parsedDate = new Date().toISOString();
@@ -955,15 +988,25 @@ function parseBillCsvToTransactionsInternal(input: ParseBillInput): ParseBillFil
         totalLines: 0,
         dataLines: 0,
         parsedCount: 0,
-        skippedCount: 0
+        skippedCount: 0,
+        skippedBreakdown: createBillImportSkipBreakdown()
       }
     };
   }
 
   const rows: Omit<TransactionItem, 'id'>[] = [];
   const categoryInferences: BillCategoryInference[] = [];
+  const skippedBreakdown = createBillImportSkipBreakdown();
   for (const line of parsed.lines) {
-    const built = buildTransactionFromLine(line, parsed.headers, parsed.delimiter, input);
+    const built = buildTransactionFromLine(
+      line,
+      parsed.headers,
+      parsed.delimiter,
+      input,
+      (reason) => {
+        skippedBreakdown[reason] += 1;
+      }
+    );
     if (built) {
       rows.push(built.row);
       categoryInferences.push(built.categoryInference);
@@ -979,7 +1022,8 @@ function parseBillCsvToTransactionsInternal(input: ParseBillInput): ParseBillFil
       totalLines: parsed.totalLines,
       dataLines: parsed.lines.length,
       parsedCount: rows.length,
-      skippedCount: Math.max(0, parsed.lines.length - rows.length)
+      skippedCount: Math.max(0, parsed.lines.length - rows.length),
+      skippedBreakdown
     }
   };
 }
@@ -1009,20 +1053,25 @@ export async function parseBillCsvToTransactionsAsyncDetailed(
         totalLines: 0,
         dataLines: 0,
         parsedCount: 0,
-        skippedCount: 0
+        skippedCount: 0,
+        skippedBreakdown: createBillImportSkipBreakdown()
       }
     };
   }
 
   const rows: Omit<TransactionItem, 'id'>[] = [];
   const categoryInferences: BillCategoryInference[] = [];
+  const skippedBreakdown = createBillImportSkipBreakdown();
 
   for (let i = 0; i < parsed.lines.length; i++) {
     const built = buildTransactionFromLine(
       parsed.lines[i],
       parsed.headers,
       parsed.delimiter,
-      input
+      input,
+      (reason) => {
+        skippedBreakdown[reason] += 1;
+      }
     );
     if (built) {
       rows.push(built.row);
@@ -1043,7 +1092,8 @@ export async function parseBillCsvToTransactionsAsyncDetailed(
       totalLines: parsed.totalLines,
       dataLines: parsed.lines.length,
       parsedCount: rows.length,
-      skippedCount: Math.max(0, parsed.lines.length - rows.length)
+      skippedCount: Math.max(0, parsed.lines.length - rows.length),
+      skippedBreakdown
     }
   };
 }

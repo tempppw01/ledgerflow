@@ -148,4 +148,29 @@ describe('账单导入按行推断分类', () => {
     const row = result.rows.find((item) => item.note?.startsWith('永辉超市'));
     expect(row?.categoryId).toBe('cat-shopping');
   });
+
+  it('把跳过拆成中性转账、失败状态与非法金额等原因', async () => {
+    const csvWithSkips = [
+      header,
+      '2026-11-22 10:00:00,转账,某人,零钱提现,/,100.00,零钱,支付成功,A1,B1,/',
+      '2026-11-21 10:00:00,商户消费,某店,商品,支出,0,零钱,支付成功,A2,B2,/',
+      '2026-11-20 10:00:00,商户消费,某店,商品,支出,5.00,零钱,支付失败,A3,B3,/'
+    ].join('\n');
+
+    const result = await parseBillCsvToTransactionsAsyncDetailed({
+      csvText: csvWithSkips,
+      source: 'wechat',
+      defaultCategoryId: 'cat-food',
+      defaultAccountId: 'acc-cash',
+      categories
+    } as never);
+
+    expect(result.rows).toHaveLength(0);
+    expect(result.summary.skippedCount).toBe(3);
+    expect(result.summary.skippedBreakdown).toMatchObject({
+      neutral: 1,
+      invalidAmount: 1,
+      invalidStatus: 1
+    });
+  });
 });
