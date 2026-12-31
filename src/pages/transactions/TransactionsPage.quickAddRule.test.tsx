@@ -115,4 +115,34 @@ describe('交易页 · 快速记账规则建议', () => {
     });
     expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBe(1);
   });
+
+  it('采用金额区间规则后改到区间外,保存时不再累计应用次数', async () => {
+    resetStore();
+    render(
+      <MemoryRouter initialEntries={['/transactions?quickAdd=1']}>
+        <TransactionsPage />
+      </MemoryRouter>
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: '快速新增账目' });
+    const shoppingRadio = dialog.querySelector(
+      'input[name="quick-category"][value="cat-shopping"]'
+    ) as HTMLInputElement;
+    fireEvent.change(within(dialog).getByLabelText('金额'), { target: { value: '50' } });
+    fireEvent.change(within(dialog).getByLabelText('备注'), {
+      target: { value: '永辉超市日用品' }
+    });
+    expect(await within(dialog).findByText('规则建议：购物（命中“永辉超市”）')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '使用' }));
+    expect(shoppingRadio.checked).toBe(true);
+
+    fireEvent.change(within(dialog).getByLabelText('金额'), { target: { value: '500' } });
+    expect(within(dialog).queryByText(/规则建议：/)).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: '完成记账' }));
+
+    await waitFor(() => {
+      expect(useFinanceStore.getState().transactions).toHaveLength(1);
+    });
+    expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBeUndefined();
+  });
 });

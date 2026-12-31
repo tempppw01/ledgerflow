@@ -1225,6 +1225,9 @@ export function TransactionsPage() {
   useEffect(() => {
     const evaluated = evaluateCalculatorExpression(quickAddExpression);
     setQuickAddCalculatedAmount(evaluated);
+    // 金额也是规则命中条件(金额区间)的一部分。改了金额之后,之前采用建议时
+    // 记下的待计数规则不再能代表最终落库的交易,先清掉,避免保存时多计一次。
+    setQuickAddRuleAppliedId('');
     if (evaluated === null) {
       setQuickAddAmount(quickAddExpression.trim());
       return;
