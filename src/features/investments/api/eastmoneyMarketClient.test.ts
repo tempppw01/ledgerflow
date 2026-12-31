@@ -3,11 +3,14 @@ import {
   clearEastmoneyMarketQuoteCache,
   EASTMONEY_MARKET_THEMES,
   EASTMONEY_MARKET_NEWS_CATEGORIES,
+  fetchEastmoneyMarketOverview,
   fetchEastmoneyMarketBoards,
   fetchEastmoneyMarketBoardConstituents,
+  fetchEastmoneyStockSearch,
   fetchEastmoneyIndexHistory,
   fetchEastmoneyMarketThemeBoards,
   fetchEastmoneyMarketQuotes,
+  fetchGlobalMarketOverview,
   fetchGlobalMarketSectorBoards,
   fetchGlobalMarketHistory
 } from './eastmoneyMarketClient';
@@ -48,6 +51,122 @@ describe('fetchEastmoneyIndexHistory', () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain(
       '/api/market/eastmoney/history?secid=1.000001&range=3m'
     );
+  });
+});
+
+describe('市场概览与搜索请求合并', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearEastmoneyMarketQuoteCache();
+  });
+
+  it('同一全球概览与同一搜索的并发请求共享在途请求,完成后可再次请求', async () => {
+    let resolveGlobal: (value: Response) => void = () => undefined;
+    const globalPending = new Promise<Response>((resolve) => {
+      resolveGlobal = resolve;
+    });
+    const globalResponse = () =>
+      new Response(
+        JSON.stringify({
+          data: {
+            quotes: [
+              {
+                id: 'us',
+                market: 'us',
+                name: 'Dow',
+                value: 100,
+                change: 1,
+                changePercent: 1,
+                updatedAt: '2027-01-01T00:00:00.000Z'
+              }
+            ]
+          }
+        }),
+        { status: 200 }
+      );
+    let globalCallCount = 0;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/api/market/global-quotes')) {
+        globalCallCount += 1;
+        return globalCallCount === 1 ? globalPending : Promise.resolve(globalResponse());
+      }
+      if (url.includes('stock-search')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: {
+                results: [
+                  {
+                    code: '600519',
+                    name: '贵州茅台',
+                    secId: '1.600519',
+                    market: '1',
+                    securityType: '1',
+                    securityTypeName: '股票',
+                    pinyin: 'gzmt'
+                  }
+                ]
+              }
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      return Promise.reject(new Error('unexpected request: ' + url));
+    });
+
+    const globalFirst = fetchGlobalMarketOverview();
+    const globalSecond = fetchGlobalMarketOverview();
+    const searchFirst = fetchEastmoneyStockSearch('茅台');
+    const searchSecond = fetchEastmoneyStockSearch(' 茅台 ');
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('global-quotes'))
+    ).toHaveLength(1);
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('stock-search'))
+    ).toHaveLength(1);
+
+    resolveGlobal(globalResponse());
+    const [globalA, globalB] = await Promise.all([globalFirst, globalSecond]);
+    expect(globalA).toEqual(globalB);
+    expect(globalA.quotes).toHaveLength(1);
+    const [searchA, searchB] = await Promise.all([searchFirst, searchSecond]);
+    expect(searchA).toEqual(searchB);
+    expect(searchA[0].code).toBe('600519');
+
+    await fetchGlobalMarketOverview();
+    await fetchEastmoneyStockSearch('茅台');
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('global-quotes'))
+    ).toHaveLength(2);
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('stock-search'))
+    ).toHaveLength(2);
+  });
+
+  it('同一大盘查询的并发概览请求共享一次趋势请求', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/market/eastmoney/quotes')) {
+        return new Response(JSON.stringify({ data: { data: { diff: [] } } }), { status: 200 });
+      }
+      if (url.includes('/api/market/eastmoney/trend')) {
+        return new Response(JSON.stringify({ data: { data: { trends: [] } } }), {
+          status: 200
+        });
+      }
+      throw new Error('unexpected request: ' + url);
+    });
+
+    const [first, second] = await Promise.all([
+      fetchEastmoneyMarketOverview('1.000001'),
+      fetchEastmoneyMarketOverview('1.000001')
+    ]);
+    expect(first).toEqual(second);
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('/eastmoney/trend'))
+    ).toHaveLength(1);
   });
 });
 

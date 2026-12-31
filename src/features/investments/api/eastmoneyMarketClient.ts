@@ -599,8 +599,8 @@ export async function fetchEastmoneyIndexHistory(
     .filter((item): item is EastmoneyMarketHistoryPoint => Boolean(item));
 }
 
-export async function fetchEastmoneyMarketOverview(
-  selectedSecId = EASTMONEY_MARKET_INDEXES[0].secId
+async function requestEastmoneyMarketOverview(
+  selectedSecId: string
 ): Promise<EastmoneyMarketOverview> {
   const [quotesResult, trendResult] = await Promise.allSettled([
     fetchEastmoneyMarketQuotes(),
@@ -627,13 +627,26 @@ export async function fetchEastmoneyMarketOverview(
   };
 }
 
-export async function fetchEastmoneyStockSearch(
-  query: string,
-  pageSize = 8
-): Promise<EastmoneyStockSearchResult[]> {
-  const normalizedQuery = String(query || '').trim();
-  if (!normalizedQuery) return [];
+const marketOverviewInFlight = new Map<string, Promise<EastmoneyMarketOverview>>();
 
+export function fetchEastmoneyMarketOverview(
+  selectedSecId = EASTMONEY_MARKET_INDEXES[0].secId
+): Promise<EastmoneyMarketOverview> {
+  const inFlight = marketOverviewInFlight.get(selectedSecId);
+  if (inFlight) return inFlight;
+  const request = requestEastmoneyMarketOverview(selectedSecId).finally(() => {
+    if (marketOverviewInFlight.get(selectedSecId) === request) {
+      marketOverviewInFlight.delete(selectedSecId);
+    }
+  });
+  marketOverviewInFlight.set(selectedSecId, request);
+  return request;
+}
+
+async function requestEastmoneyStockSearch(
+  normalizedQuery: string,
+  pageSize: number
+): Promise<EastmoneyStockSearchResult[]> {
   const response = await fetch(
     `/api/market/eastmoney/stock-search?query=${encodeURIComponent(
       normalizedQuery
@@ -664,7 +677,27 @@ export async function fetchEastmoneyStockSearch(
     .filter((item) => item.code && item.name && item.secId);
 }
 
-export async function fetchGlobalMarketOverview(): Promise<GlobalMarketOverview> {
+const stockSearchInFlight = new Map<string, Promise<EastmoneyStockSearchResult[]>>();
+
+export function fetchEastmoneyStockSearch(
+  query: string,
+  pageSize = 8
+): Promise<EastmoneyStockSearchResult[]> {
+  const normalizedQuery = String(query || '').trim();
+  if (!normalizedQuery) return Promise.resolve([]);
+  const key = `${normalizedQuery}::${pageSize}`;
+  const inFlight = stockSearchInFlight.get(key);
+  if (inFlight) return inFlight;
+  const request = requestEastmoneyStockSearch(normalizedQuery, pageSize).finally(() => {
+    if (stockSearchInFlight.get(key) === request) {
+      stockSearchInFlight.delete(key);
+    }
+  });
+  stockSearchInFlight.set(key, request);
+  return request;
+}
+
+async function requestGlobalMarketOverview(): Promise<GlobalMarketOverview> {
   const response = await fetch('/api/market/global-quotes');
   if (!response.ok)
     throw new Error(
@@ -707,6 +740,17 @@ export async function fetchGlobalMarketOverview(): Promise<GlobalMarketOverview>
     updatedAt: String(payload.data?.updatedAt || new Date().toISOString()),
     source: String(payload.data?.source || quotes[0].source || 'Yahoo Finance')
   };
+}
+
+let globalMarketOverviewInFlight: Promise<GlobalMarketOverview> | null = null;
+
+export function fetchGlobalMarketOverview(): Promise<GlobalMarketOverview> {
+  if (globalMarketOverviewInFlight) return globalMarketOverviewInFlight;
+  const request = requestGlobalMarketOverview().finally(() => {
+    if (globalMarketOverviewInFlight === request) globalMarketOverviewInFlight = null;
+  });
+  globalMarketOverviewInFlight = request;
+  return request;
 }
 
 export async function fetchGlobalMarketHistory(
