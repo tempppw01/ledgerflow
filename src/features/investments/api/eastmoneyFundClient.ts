@@ -143,20 +143,9 @@ async function fetchRealtimeSnapshot(code: string): Promise<EastmoneyRealtimePay
   return body.data || null;
 }
 
-export async function fetchEastmoneyHoldingStockQuotes(
-  secIds: string[]
+async function requestHoldingStockQuotes(
+  normalizedSecIds: string[]
 ): Promise<EastmoneyHoldingStockQuote[]> {
-  const normalizedSecIds = Array.from(
-    new Set(
-      // 与服务端一致:secid 是「市场.代码」,不能只放行 A 股(否则美股/港股个股取不到行情)
-      secIds
-        .map((item) => String(item || '').trim())
-        .filter((item) => /^\d+\.[A-Za-z0-9]+$/.test(item))
-    )
-  ).slice(0, 32);
-
-  if (normalizedSecIds.length === 0) return [];
-
   const response = await fetch(
     `/api/market/stock-quotes?secids=${encodeURIComponent(normalizedSecIds.join(','))}`
   );
@@ -172,7 +161,8 @@ export async function fetchEastmoneyHoldingStockQuotes(
   const body = (await response.json()) as EastmoneyHoldingStockQuoteResponse;
   return (body.data?.quotes || []).map((item) => ({
     secId: String(item.secId || '').trim(),
-    price: Number.isFinite(Number(item.price)) && Number(item.price) > 0 ? Number(item.price) : null,
+    price:
+      Number.isFinite(Number(item.price)) && Number(item.price) > 0 ? Number(item.price) : null,
     code: String(item.code || '').trim(),
     name: String(item.name || '').trim(),
     changePercent:
@@ -180,6 +170,35 @@ export async function fetchEastmoneyHoldingStockQuotes(
         ? item.changePercent
         : null
   }));
+}
+
+const holdingStockQuoteInFlight = new Map<string, Promise<EastmoneyHoldingStockQuote[]>>();
+
+export function fetchEastmoneyHoldingStockQuotes(
+  secIds: string[]
+): Promise<EastmoneyHoldingStockQuote[]> {
+  const normalizedSecIds = Array.from(
+    new Set(
+      // 与服务端一致:secid 是「市场.代码」,不能只放行 A 股(否则美股/港股个股取不到行情)
+      secIds
+        .map((item) => String(item || '').trim())
+        .filter((item) => /^\d+\.[A-Za-z0-9]+$/.test(item))
+    )
+  ).slice(0, 32);
+
+  if (normalizedSecIds.length === 0) return Promise.resolve([]);
+
+  const key = normalizedSecIds.join(',');
+  const inFlight = holdingStockQuoteInFlight.get(key);
+  if (inFlight) return inFlight;
+
+  const request = requestHoldingStockQuotes(normalizedSecIds).finally(() => {
+    if (holdingStockQuoteInFlight.get(key) === request) {
+      holdingStockQuoteInFlight.delete(key);
+    }
+  });
+  holdingStockQuoteInFlight.set(key, request);
+  return request;
 }
 
 async function loadFundDetailGlobals(code: string) {
