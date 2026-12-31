@@ -19,10 +19,19 @@ function formatIssueMessage(
     transactionId?: string;
     accountId?: string;
     categoryId?: string;
-  }
+  },
+  targets: { transactions: Map<string, string>; accounts: Map<string, string> }
 ): string {
-  const id = issue.transactionId || issue.accountId || issue.categoryId || '';
-  return tf(`dataBackup.ledger.issueMessages.${issue.code}`, issue.message).replace('{id}', id);
+  const rawId = issue.transactionId || issue.accountId || issue.categoryId || '';
+  let label = rawId;
+  if (issue.transactionId) {
+    const transactionLabel = targets.transactions.get(issue.transactionId);
+    if (transactionLabel) label = `“${transactionLabel}”`;
+  } else if (issue.accountId) {
+    const accountLabel = targets.accounts.get(issue.accountId);
+    if (accountLabel) label = `“${accountLabel}”`;
+  }
+  return tf(`dataBackup.ledger.issueMessages.${issue.code}`, issue.message).replace('{id}', label);
 }
 
 /**
@@ -42,6 +51,15 @@ export function LedgerHealthPanel() {
   const report = useMemo(
     () => auditLedger({ accounts, categories, transactions }),
     [accounts, categories, transactions]
+  );
+  const issueTargets = useMemo(
+    () => ({
+      transactions: new Map(
+        transactions.map((item) => [item.id, (item.note || item.date || item.id).slice(0, 40)])
+      ),
+      accounts: new Map(accounts.map((item) => [item.id, item.name || item.id]))
+    }),
+    [accounts, transactions]
   );
   const visibleIssues = report.issues.slice(0, MAX_VISIBLE_ISSUES);
   const remainingIssues = report.issues.slice(MAX_VISIBLE_ISSUES);
@@ -171,7 +189,9 @@ export function LedgerHealthPanel() {
                   ? tf('dataBackup.ledger.errorLabel', '错误')
                   : tf('dataBackup.ledger.warningLabel', '提醒')}
               </span>
-              <span className="ledger-health-issue-message">{formatIssueMessage(tf, issue)}</span>
+              <span className="ledger-health-issue-message">
+                {formatIssueMessage(tf, issue, issueTargets)}
+              </span>
               {issue.transactionId ? (
                 <a
                   className="ledger-health-issue-link"
@@ -203,7 +223,9 @@ export function LedgerHealthPanel() {
                     ? tf('dataBackup.ledger.errorLabel', '错误')
                     : tf('dataBackup.ledger.warningLabel', '提醒')}
                 </span>
-                <span className="ledger-health-issue-message">{formatIssueMessage(tf, issue)}</span>
+                <span className="ledger-health-issue-message">
+                  {formatIssueMessage(tf, issue, issueTargets)}
+                </span>
                 {issue.transactionId ? (
                   <a
                     className="ledger-health-issue-link"

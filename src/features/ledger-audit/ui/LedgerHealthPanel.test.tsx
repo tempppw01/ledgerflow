@@ -124,15 +124,31 @@ describe('LedgerHealthPanel', () => {
 
   it('问题超过 5 项时可展开查看其余全部问题', () => {
     setup(
-      Array.from({ length: 7 }, (_, index) => tx({ id: `tx-${index}`, categoryId: 'cat-missing' }))
+      Array.from({ length: 7 }, (_, index) =>
+        tx({ id: `tx-${index}`, categoryId: 'cat-missing', note: `记录${index}` })
+      )
     );
     render(<LedgerHealthPanel />);
 
     expect(screen.getByText('通过（7 条提醒）')).toBeTruthy();
     expect(screen.getByText('查看其余 2 项问题')).toBeTruthy();
-    expect(screen.getByText('交易引用了不存在的分类：tx-0')).toBeTruthy();
+    expect(screen.getByText('交易引用了不存在的分类：“记录0”')).toBeTruthy();
     expect(
       document.querySelectorAll('.ledger-health-more-details .ledger-health-issues li')
     ).toHaveLength(2);
+  });
+
+  it('账户类问题显示账户名称而不是内部 id', () => {
+    setup([tx()]);
+    useFinanceStore.setState({
+      accounts: useFinanceStore.getState().accounts.map((item) => ({
+        ...item,
+        balance: 123
+      }))
+    });
+    render(<LedgerHealthPanel />);
+
+    expect(screen.getByText('发现 1 个错误')).toBeTruthy();
+    expect(screen.getByText('账户余额与流水重算结果不一致：“现金”')).toBeTruthy();
   });
 });
