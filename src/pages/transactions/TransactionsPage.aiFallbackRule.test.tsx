@@ -2,9 +2,16 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import '../../i18n';
+import { useAiSettings } from '../../shared/store/useAiSettings';
 import { toLocalDateKey } from '../../shared/lib/localDate';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { TransactionsPage } from './TransactionsPage';
+
+const sendAiChatMock = vi.hoisted(() => vi.fn());
+
+vi.mock('../../features/assistant/api/openaiCompatibleClient', () => ({
+  sendAiChat: sendAiChatMock
+}));
 
 /*
  * 批量 AI 重分类在没有可用大模型建议时走回退推断:
@@ -37,6 +44,8 @@ vi.mock('../../features/auth/ui/authContext', () => ({
 
 function resetStore() {
   localStorage.clear();
+  sendAiChatMock.mockReset();
+  useAiSettings.setState({ baseUrl: '', apiKey: '', model: '' });
   useFinanceStore.setState({
     hasHydrated: true,
     transactions: [
@@ -98,5 +107,30 @@ describe('交易页 · AI 重分类规则回退', () => {
       expect(useFinanceStore.getState().transactions[0].categoryId).toBe('cat-shopping');
     });
     expect(screen.getByText(/已按账单信息完成 1 条交易重分类/)).toBeTruthy();
+  });
+
+  it('大模型明确返回当前分类时不再触发回退把分类改走', async () => {
+    resetStore();
+    useAiSettings.setState({
+      baseUrl: 'https://ai.example.test',
+      apiKey: 'test-key',
+      model: 'test-model'
+    });
+    sendAiChatMock.mockResolvedValue({ content: '{"category":"餐饮"}' });
+    render(
+      <MemoryRouter initialEntries={['/transactions']}>
+        <TransactionsPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: '批量操作' }));
+    fireEvent.click((await screen.findAllByLabelText('全选当前页'))[0]);
+    fireEvent.click(screen.getByRole('button', { name: /AI 重分类/ }));
+
+    await waitFor(() => {
+      expect(sendAiChatMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('AI 分类建议未变化，无需替换。')).toBeTruthy();
+    });
+    expect(useFinanceStore.getState().transactions[0].categoryId).toBe('cat-food');
   });
 });

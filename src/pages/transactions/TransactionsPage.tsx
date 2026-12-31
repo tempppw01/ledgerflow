@@ -2072,8 +2072,13 @@ export function TransactionsPage() {
       const suggestedName = parseAiCategoryName(reply.content);
       // 名字 → id 走唯一索引;拿不到唯一 id 就交给 fallback,不猜。
       const matchedId = suggestedName ? categoryLabelIndex.labelToId.get(suggestedName) : undefined;
-      if (!suggestedName || !matchedId || matchedId === tx.categoryId) {
+      if (!suggestedName || !matchedId) {
         return fallbackRecategorize() ? 'fallback-changed' : 'unchanged';
+      }
+      // 大模型明确选中了交易当前分类(提示词也要求不确定时返回当前分类),
+      // 这是「保持不变」的有效答案,不能再用回退规则把它改到别的分类。
+      if (matchedId === tx.categoryId) {
+        return 'unchanged';
       }
 
       updateTransaction(tx.id, { ...tx, categoryId: matchedId }, { skipCategoryLearning: true });
