@@ -283,4 +283,48 @@ describe('TransactionEditPage 的保存接线', () => {
     });
     expect(storeSpies.recordCategoryRuleApplications).not.toHaveBeenCalled();
   });
+
+  it('编辑已有流水采用 AI 建议的分类后保存跳过学习记录', async () => {
+    vi.mocked(sendAiChat).mockResolvedValue({
+      content: '{"merchant":"星巴克","category":"购物","reason":"test"}'
+    });
+    storeState.transactions = [
+      {
+        id: 'tx-existing',
+        type: 'expense',
+        categoryId: 'cat-food',
+        accountId: 'acc-cash',
+        amount: 88,
+        date: '2026-11-20T10:00:00.000Z',
+        note: '星巴克咖啡',
+        tags: [],
+        source: 'manual',
+        status: 'completed',
+        adjustmentKind: 'normal',
+        updatedAt: '2026-11-20T10:00:00.000Z'
+      }
+    ];
+    render(
+      <MemoryRouter initialEntries={['/transactions/tx-existing']}>
+        <Routes>
+          <Route path="/transactions/:id" element={<TransactionEditPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const categorySelect = (await screen.findByLabelText('交易分类')) as HTMLSelectElement;
+    fireEvent.click(screen.getByRole('button', { name: 'AI 识别商户与分类' }));
+    expect(await screen.findByText(/建议:商户/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '应用建议' }));
+    expect(categorySelect.value).toBe('cat-shopping');
+
+    fireEvent.submit(categorySelect.closest('form') as HTMLFormElement);
+    await waitFor(() => {
+      expect(storeSpies.updateTransaction).toHaveBeenCalledTimes(1);
+    });
+    expect(storeSpies.updateTransaction.mock.calls[0][2]).toEqual({
+      skipCategoryLearning: true
+    });
+    expect(storeSpies.recordCategoryRuleApplications).not.toHaveBeenCalled();
+  });
 });

@@ -293,6 +293,9 @@ export function TransactionEditPage() {
   const [recognizing, setRecognizing] = useState(false);
   const [suggestion, setSuggestion] = useState<RecognitionSuggestion | null>(null);
   const [ruleAppliedId, setRuleAppliedId] = useState('');
+  // 分类来自规则或 AI 建议时,保存不应把这次「机器选出的分类」当成用户手改来学习;
+  // 与 ruleAppliedId 独立,因为改金额等会让规则失去计数资格,但分类仍不是用户手选的。
+  const [categoryFromSuggestion, setCategoryFromSuggestion] = useState(false);
   // 金额区间也是规则命中条件。采用建议后金额若发生变化(含计算器键盘),
   // 之前记下的规则不再能代表最终保存的交易,不能再计入应用次数。
   useEffect(() => {
@@ -568,9 +571,13 @@ export function TransactionEditPage() {
     if (id) {
       // updateTransaction 会在「金额低于已退总额」等情况下抛错(守退款不变量),把原因显示在表单里。
       try {
-        // 采用规则建议后保存,规则已经存在;不能再让「改分类」路径重复写一条
-        // 学习记录/累加 hitCount,否则同一笔操作会同时增加 hitCount 与 appliedCount。
-        updateTransaction(id, payload, ruleAppliedId ? { skipCategoryLearning: true } : undefined);
+        // 采用规则或 AI 建议得到的分类不是用户手动改分类:不能让「改分类」路径
+        // 再写学习记录/累加 hitCount(规则应用计数由下面单独处理,避免双重计数)。
+        updateTransaction(
+          id,
+          payload,
+          ruleAppliedId || categoryFromSuggestion ? { skipCategoryLearning: true } : undefined
+        );
       } catch (error) {
         setFormError(
           error instanceof Error
@@ -681,6 +688,7 @@ export function TransactionEditPage() {
                   onChange={(e) => {
                     setCategoryId(e.target.value);
                     setRuleAppliedId('');
+                    setCategoryFromSuggestion(false);
                   }}
                   required
                 >
@@ -904,6 +912,7 @@ export function TransactionEditPage() {
                       onClick={() => {
                         setCategoryId(ruleCategorySuggestion.categoryId);
                         setRuleAppliedId(ruleCategorySuggestion.ruleId);
+                        setCategoryFromSuggestion(true);
                       }}
                     >
                       {tf('transactions.edit.ruleApply', '使用')}
@@ -934,7 +943,10 @@ export function TransactionEditPage() {
                           const matched = categories.find((item) =>
                             item.name.includes(suggestion.category)
                           );
-                          if (matched) setCategoryId(matched.id);
+                          if (matched) {
+                            setCategoryId(matched.id);
+                            setCategoryFromSuggestion(true);
+                          }
                         }
                       }}
                     >
