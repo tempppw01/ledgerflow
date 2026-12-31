@@ -45,6 +45,17 @@ function clampPriority(raw: string): number {
   return Math.max(0, Math.min(MAX_PRIORITY, Math.trunc(numeric)));
 }
 
+function parseAmountInput(raw: string): number | undefined | null {
+  if (raw.trim() === '') return undefined;
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric) || numeric < 0) return null;
+  return Math.round((numeric + Number.EPSILON) * 100) / 100;
+}
+
+function formatAmountInput(value: number | undefined): string {
+  return value === undefined ? '' : String(value);
+}
+
 function categoriesForType(categories: Category[], type: TransactionType): Category[] {
   if (type !== 'expense' && type !== 'income') return categories;
   const matching = categories.filter((category) => !category.kind || category.kind === type);
@@ -79,10 +90,13 @@ export function CategoryRulePanel() {
   const [categoryId, setCategoryId] = useState('');
   const [priority, setPriority] = useState(0);
   const [excludeText, setExcludeText] = useState('');
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
 
   const [previewType, setPreviewType] = useState<TransactionType>('expense');
   const [previewText, setPreviewText] = useState('');
+  const [previewAmount, setPreviewAmount] = useState('');
   const [backfillOpen, setBackfillOpen] = useState(false);
   const [backfillNotice, setBackfillNotice] = useState('');
   const [ruleQuery, setRuleQuery] = useState('');
@@ -108,9 +122,18 @@ export function CategoryRulePanel() {
     () => rules.filter((rule) => rule.enabled !== false).length,
     [rules]
   );
+  const previewAmountValue = parseAmountInput(previewAmount);
   const evaluation = useMemo(
-    () => explainCategoryRules({ type: previewType, note: previewText }, rules),
-    [previewText, previewType, rules]
+    () =>
+      explainCategoryRules(
+        {
+          type: previewType,
+          note: previewText,
+          amount: typeof previewAmountValue === 'number' ? previewAmountValue : undefined
+        },
+        rules
+      ),
+    [previewAmountValue, previewText, previewType, rules]
   );
   const validCategoryIds = useMemo(
     () => new Set(categories.map((category) => category.id)),
@@ -131,13 +154,34 @@ export function CategoryRulePanel() {
       return;
     }
 
+    const parsedMinAmount = parseAmountInput(minAmount);
+    const parsedMaxAmount = parseAmountInput(maxAmount);
+    if (
+      parsedMinAmount === null ||
+      parsedMaxAmount === null ||
+      (parsedMinAmount !== undefined &&
+        parsedMaxAmount !== undefined &&
+        parsedMinAmount > parsedMaxAmount)
+    ) {
+      setNotice({
+        text: tf(
+          'dataBackup.categoryRules.invalidAmountRange',
+          '金额范围无效：请输入不小于 0 的数字，且下限不能大于上限。'
+        ),
+        tone: 'error'
+      });
+      return;
+    }
+
     const id = upsertRule({
       token,
       type,
       categoryId: effectiveCategoryId,
       priority,
       excludeTokens: splitTokens(excludeText),
-      enabled: true
+      enabled: true,
+      minAmount: parsedMinAmount,
+      maxAmount: parsedMaxAmount
     });
     if (!id) {
       setNotice({
@@ -155,6 +199,8 @@ export function CategoryRulePanel() {
       token.trim();
     setToken('');
     setExcludeText('');
+    setMinAmount('');
+    setMaxAmount('');
     setNotice({
       text: fill(tf('dataBackup.categoryRules.added', '已保存规则“{token}”'), {
         token: savedToken
@@ -166,9 +212,14 @@ export function CategoryRulePanel() {
   const updateRuleConfig = (
     rule: CategoryLearningRule,
     patch: Partial<
-      Pick<CategoryLearningRule, 'categoryId' | 'priority' | 'excludeTokens' | 'enabled'>
+      Pick<
+        CategoryLearningRule,
+        'categoryId' | 'priority' | 'excludeTokens' | 'enabled' | 'minAmount' | 'maxAmount'
+      >
     >
   ) => {
+    const nextMinAmount = 'minAmount' in patch ? patch.minAmount : rule.minAmount;
+    const nextMaxAmount = 'maxAmount' in patch ? patch.maxAmount : rule.maxAmount;
     upsertRule({
       id: rule.id,
       token: rule.token,
@@ -176,8 +227,29 @@ export function CategoryRulePanel() {
       categoryId: patch.categoryId ?? rule.categoryId,
       priority: patch.priority ?? rule.priority ?? 0,
       excludeTokens: patch.excludeTokens ?? rule.excludeTokens ?? [],
-      enabled: patch.enabled ?? rule.enabled !== false
+      enabled: patch.enabled ?? rule.enabled !== false,
+      minAmount: nextMinAmount,
+      maxAmount: nextMaxAmount
     });
+  };
+
+  const handleBoundBlur = (
+    rule: CategoryLearningRule,
+    bound: 'minAmount' | 'maxAmount',
+    input: HTMLInputElement
+  ) => {
+    const parsed = parseAmountInput(input.value);
+    if (parsed === null) {
+      input.value = formatAmountInput(rule[bound]);
+      return;
+    }
+    const nextMin = bound === 'minAmount' ? parsed : rule.minAmount;
+    const nextMax = bound === 'maxAmount' ? parsed : rule.maxAmount;
+    if (nextMin !== undefined && nextMax !== undefined && nextMin > nextMax) {
+      input.value = formatAmountInput(rule[bound]);
+      return;
+    }
+    updateRuleConfig(rule, { minAmount: nextMin, maxAmount: nextMax });
   };
 
   const handleApplyBackfill = () => {
@@ -329,6 +401,40 @@ export function CategoryRulePanel() {
             />
             <small>{tf('dataBackup.categoryRules.priorityHint', '0–9，越大越先')}</small>
           </label>
+          <label>
+            <span>{tf('dataBackup.categoryRules.minAmountLabel', '金额下限')}</span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={minAmount}
+              onChange={(event) => setMinAmount(event.target.value)}
+              placeholder={tf('dataBackup.categoryRules.amountPlaceholder', '不限')}
+              aria-label={tf('dataBackup.categoryRules.minAmountLabel', '金额下限')}
+              autoComplete="off"
+            />
+          </label>
+          <label>
+            <span>{tf('dataBackup.categoryRules.maxAmountLabel', '金额上限')}</span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={maxAmount}
+              onChange={(event) => setMaxAmount(event.target.value)}
+              placeholder={tf('dataBackup.categoryRules.amountPlaceholder', '不限')}
+              aria-label={tf('dataBackup.categoryRules.maxAmountLabel', '金额上限')}
+              autoComplete="off"
+            />
+          </label>
+          <button
+            type="submit"
+            className="primary category-rules-add"
+            disabled={addCategories.length === 0}
+          >
+            <Plus size={15} aria-hidden="true" />
+            {tf('dataBackup.categoryRules.addButton', '添加规则')}
+          </button>
           <label className="category-rules-exclude-field">
             <span>{tf('dataBackup.categoryRules.excludeLabel', '排除词')}</span>
             <input
@@ -343,14 +449,6 @@ export function CategoryRulePanel() {
               autoComplete="off"
             />
           </label>
-          <button
-            type="submit"
-            className="primary category-rules-add"
-            disabled={addCategories.length === 0}
-          >
-            <Plus size={15} aria-hidden="true" />
-            {tf('dataBackup.categoryRules.addButton', '添加规则')}
-          </button>
         </div>
         <p
           className={`category-rules-notice${notice ? ` is-${notice.tone}` : ''}`}
@@ -513,6 +611,60 @@ export function CategoryRulePanel() {
                                 ),
                                 { token: rule.token }
                               )}
+                            />
+                          </label>
+                          <label className="category-rule-amount-field">
+                            <span>{tf('dataBackup.categoryRules.minAmountLabel', '金额下限')}</span>
+                            <input
+                              key={`${rule.id}:min:${rule.minAmount ?? ''}:${rule.maxAmount ?? ''}`}
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              defaultValue={formatAmountInput(rule.minAmount)}
+                              placeholder={tf('dataBackup.categoryRules.amountPlaceholder', '不限')}
+                              aria-label={fill(
+                                tf(
+                                  'dataBackup.categoryRules.minAmountAria',
+                                  '设置规则 {token} 的金额下限'
+                                ),
+                                { token: rule.token }
+                              )}
+                              onBlur={(event) =>
+                                handleBoundBlur(rule, 'minAmount', event.currentTarget)
+                              }
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  event.currentTarget.blur();
+                                }
+                              }}
+                            />
+                          </label>
+                          <label className="category-rule-amount-field">
+                            <span>{tf('dataBackup.categoryRules.maxAmountLabel', '金额上限')}</span>
+                            <input
+                              key={`${rule.id}:max:${rule.minAmount ?? ''}:${rule.maxAmount ?? ''}`}
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              defaultValue={formatAmountInput(rule.maxAmount)}
+                              placeholder={tf('dataBackup.categoryRules.amountPlaceholder', '不限')}
+                              aria-label={fill(
+                                tf(
+                                  'dataBackup.categoryRules.maxAmountAria',
+                                  '设置规则 {token} 的金额上限'
+                                ),
+                                { token: rule.token }
+                              )}
+                              onBlur={(event) =>
+                                handleBoundBlur(rule, 'maxAmount', event.currentTarget)
+                              }
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  event.currentTarget.blur();
+                                }
+                              }}
                             />
                           </label>
                           <label className="category-rule-exclude-field">
@@ -719,6 +871,19 @@ export function CategoryRulePanel() {
                 </option>
               ))}
             </select>
+          </label>
+          <label>
+            <span>{tf('dataBackup.categoryRules.previewAmountLabel', '金额（可选）')}</span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={previewAmount}
+              onChange={(event) => setPreviewAmount(event.target.value)}
+              placeholder={tf('dataBackup.categoryRules.amountPlaceholder', '不限')}
+              aria-label={tf('dataBackup.categoryRules.previewAmountLabel', '金额（可选）')}
+              autoComplete="off"
+            />
           </label>
           <label className="category-rules-preview-input">
             <span>{tf('dataBackup.categoryRules.previewTextLabel', '备注 / 商户名')}</span>

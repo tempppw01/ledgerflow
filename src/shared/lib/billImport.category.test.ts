@@ -173,4 +173,33 @@ describe('账单导入按行推断分类', () => {
       invalidStatus: 1
     });
   });
+
+  it('学习规则的金额条件会参与导入匹配', async () => {
+    const baseRule = {
+      id: 'rule-amount',
+      token: '永辉超市',
+      type: 'expense' as const,
+      categoryId: 'cat-food',
+      hitCount: 2,
+      createdAt: '2026-11-01T00:00:00.000Z',
+      lastAppliedAt: '2026-11-01T00:00:00.000Z'
+    };
+    const parseWith = (rule: typeof baseRule & { minAmount?: number; maxAmount?: number }) =>
+      parseBillCsvToTransactionsAsyncDetailed({
+        csvText: csv,
+        source: 'wechat',
+        defaultCategoryId: 'cat-food',
+        defaultAccountId: 'acc-cash',
+        categories,
+        categoryLearningRules: [rule]
+      } as never);
+
+    const tooHigh = await parseWith({ ...baseRule, minAmount: 200 });
+    expect(tooHigh.rows[2].categoryId).toBe('cat-shopping');
+    expect(tooHigh.categoryInferences[2]).toEqual({ source: 'keyword' });
+
+    const matched = await parseWith({ ...baseRule, minAmount: 100, maxAmount: 200 });
+    expect(matched.rows[2].categoryId).toBe('cat-food');
+    expect(matched.categoryInferences[2]).toMatchObject({ source: 'rule', ruleToken: '永辉超市' });
+  });
 });

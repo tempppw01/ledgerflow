@@ -23462,9 +23462,12 @@ select.debt-form-input {
   min-height: 36px;
 }
 
-.category-rules-token-field,
-.category-rules-exclude-field {
+.category-rules-token-field {
   grid-column: span 2;
+}
+
+.category-rules-exclude-field {
+  grid-column: 1 / -1;
 }
 
 .category-rules-priority-field small {
@@ -23665,7 +23668,7 @@ select.debt-form-input {
 
 .category-rule-fields {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) 84px minmax(150px, 1.4fr);
+  grid-template-columns: minmax(110px, 1fr) 76px 86px 86px minmax(140px, 1.4fr);
   gap: 8px;
   align-items: end;
 }
@@ -23866,7 +23869,7 @@ select.debt-form-input {
 
 .category-rules-preview-form {
   display: grid;
-  grid-template-columns: minmax(110px, 0.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(100px, 0.35fr) minmax(110px, 0.35fr) minmax(0, 1fr);
   gap: 8px;
   align-items: end;
 }

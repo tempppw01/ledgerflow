@@ -1058,8 +1058,13 @@ export function TransactionsPage() {
   );
   const quickAddRuleSuggestion = useMemo(() => {
     if (!quickAddOpen || !quickAddNote.trim()) return null;
+    const numericAmount = Number(quickAddAmount);
     const suggestion = suggestCategoryFromRules(
-      { type: quickAddType, note: quickAddNote },
+      {
+        type: quickAddType,
+        note: quickAddNote,
+        amount: Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : undefined
+      },
       categoryLearningRules
     );
     if (!suggestion || suggestion.categoryId === quickAddCategoryId) return null;
@@ -1073,6 +1078,7 @@ export function TransactionsPage() {
     };
   }, [
     categoryLearningRules,
+    quickAddAmount,
     quickAddCategoryId,
     quickAddCategoryOptions,
     quickAddNote,

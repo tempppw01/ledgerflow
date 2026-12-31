@@ -79,6 +79,8 @@ describe('CategoryRulePanel', () => {
       target: { value: '停车，单车' }
     });
     fireEvent.change(screen.getByLabelText('优先级'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('金额下限'), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('金额上限'), { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: '添加规则' }));
 
     expect(screen.getByText('已保存规则“永辉超市”')).toBeTruthy();
@@ -89,11 +91,37 @@ describe('CategoryRulePanel', () => {
       categoryId: 'cat-shopping',
       excludeTokens: ['停车', '单车'],
       priority: 4,
+      minAmount: 20,
+      maxAmount: 200,
       source: 'manual',
       enabled: true
     });
     expect(screen.getByText('1 条规则 · 1 条启用')).toBeTruthy();
     expect(screen.getByText('手动')).toBeTruthy();
+  });
+
+  it('规则金额区间参与试算,缺少金额时不命中', () => {
+    reset([
+      rule({
+        id: 'r-amount',
+        token: '永辉超市',
+        categoryId: 'cat-shopping',
+        minAmount: 100,
+        maxAmount: 200
+      })
+    ]);
+    render(<CategoryRulePanel />);
+
+    fireEvent.change(screen.getByLabelText('试算备注'), {
+      target: { value: '永辉超市日用品' }
+    });
+    expect(screen.getByText('未命中任何规则，导入时将继续使用关键词推断或默认分类。')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('金额（可选）'), { target: { value: '150' } });
+    expect(screen.getByText('命中规则“永辉超市”')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('金额（可选）'), { target: { value: '250' } });
+    expect(screen.getByText('未命中任何规则，导入时将继续使用关键词推断或默认分类。')).toBeTruthy();
   });
 
   it('试算按具体度优先,并显示被排除规则的原因', () => {
@@ -171,6 +199,15 @@ describe('CategoryRulePanel', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: '添加规则' }));
     expect(screen.getByText(/关键词无效/)).toBeTruthy();
+    expect(useFinanceStore.getState().categoryLearningRules).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText('关键词 / 商户名'), {
+      target: { value: '永辉超市' }
+    });
+    fireEvent.change(screen.getByLabelText('金额下限'), { target: { value: '200' } });
+    fireEvent.change(screen.getByLabelText('金额上限'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: '添加规则' }));
+    expect(screen.getByText(/金额范围无效/)).toBeTruthy();
     expect(useFinanceStore.getState().categoryLearningRules).toHaveLength(0);
 
     fireEvent.change(screen.getByLabelText('试算备注'), {

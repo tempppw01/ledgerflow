@@ -753,7 +753,8 @@ interface BillCategoryResolution extends BillCategoryInference {
 function inferBillCategory(
   row: Record<string, string>,
   type: TransactionItem['type'],
-  input: ParseBillInput
+  input: ParseBillInput,
+  amount: number
 ): BillCategoryResolution {
   const categories = input.categories;
   if (!Array.isArray(categories) || categories.length === 0) {
@@ -775,7 +776,10 @@ function inferBillCategory(
    * 先把用户自己改出来的规则问一遍 —— 它比关键词更准(那是这个人自己的习惯)。
    * 规则命中就直接用,不再走关键词。
    */
-  const learned = suggestCategoryFromRules({ type, note: text }, input.categoryLearningRules ?? []);
+  const learned = suggestCategoryFromRules(
+    { type, note: text, amount },
+    input.categoryLearningRules ?? []
+  );
   if (learned?.categoryId && categories.some((category) => category.id === learned.categoryId)) {
     return {
       categoryId: learned.categoryId,
@@ -882,7 +886,7 @@ function buildTransactionFromLine(
   const merchantOrderNo = pickByKeys(row, MERCHANT_ORDER_NO_KEYS) || undefined;
   const status = parseStatus(row);
 
-  const { categoryId, ...categoryInference } = inferBillCategory(row, type, input);
+  const { categoryId, ...categoryInference } = inferBillCategory(row, type, input, amount);
   return {
     row: {
       type,

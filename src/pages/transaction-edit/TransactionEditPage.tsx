@@ -359,8 +359,15 @@ export function TransactionEditPage() {
   );
   const ruleCategorySuggestion = useMemo(() => {
     if (!note.trim()) return null;
+    const numericAmount = Number(amount);
     const suggestion = suggestCategoryFromRules(
-      { type, note, merchantOrderNo, orderNo },
+      {
+        type,
+        note,
+        merchantOrderNo,
+        orderNo,
+        amount: Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : undefined
+      },
       categoryLearningRules ?? []
     );
     if (!suggestion || suggestion.categoryId === categoryId) return null;
@@ -372,7 +379,7 @@ export function TransactionEditPage() {
       token: suggestion.token,
       ruleId: suggestion.ruleId
     };
-  }, [categories, categoryId, categoryLearningRules, merchantOrderNo, note, orderNo, type]);
+  }, [amount, categories, categoryId, categoryLearningRules, merchantOrderNo, note, orderNo, type]);
 
   const handleBack = useCallback(() => {
     navigate('/transactions');

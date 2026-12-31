@@ -26,6 +26,8 @@ describe('normalizeCategoryLearningRules', () => {
         excludeTokens: ['停车', '停车', '12'],
         enabled: 'yes',
         appliedCount: 4.9,
+        minAmount: 50,
+        maxAmount: 20,
         createdAt: 123,
         lastAppliedAt: 'not-a-date'
       },
@@ -40,6 +42,8 @@ describe('normalizeCategoryLearningRules', () => {
         enabled: false,
         source: 'manual',
         appliedCount: -2,
+        minAmount: 100,
+        maxAmount: 200.005,
         createdAt: '2026-11-20T00:00:00.000Z',
         lastAppliedAt: '2026-11-21T00:00:00.000Z'
       }
@@ -68,6 +72,8 @@ describe('normalizeCategoryLearningRules', () => {
       enabled: false,
       source: 'manual',
       appliedCount: 0,
+      minAmount: 100,
+      maxAmount: 200.01,
       createdAt: '2026-11-20T00:00:00.000Z',
       lastAppliedAt: '2026-11-21T00:00:00.000Z'
     });

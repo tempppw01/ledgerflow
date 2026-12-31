@@ -166,6 +166,25 @@ describe('suggestCategoryFromRules', () => {
     expect(withApplied?.appliedCount).toBe(4);
     expect(withApplied!.confidence).toBeGreaterThan(withoutApplied!.confidence);
   });
+
+  it('金额上下限是闭区间,缺少金额时不命中带金额条件的规则', () => {
+    const rule = baseRule({ token: '永辉超市', minAmount: 100, maxAmount: 200 });
+    expect(
+      suggestCategoryFromRules({ type: 'expense', note: '永辉超市', amount: 99.99 }, [rule])
+    ).toBeNull();
+    expect(
+      suggestCategoryFromRules({ type: 'expense', note: '永辉超市', amount: 100 }, [rule])
+        ?.categoryId
+    ).toBe('cat-food');
+    expect(
+      suggestCategoryFromRules({ type: 'expense', note: '永辉超市', amount: 200 }, [rule])
+        ?.categoryId
+    ).toBe('cat-food');
+    expect(
+      suggestCategoryFromRules({ type: 'expense', note: '永辉超市', amount: 200.01 }, [rule])
+    ).toBeNull();
+    expect(suggestCategoryFromRules({ type: 'expense', note: '永辉超市' }, [rule])).toBeNull();
+  });
 });
 
 describe('applyCategoryCorrection', () => {
@@ -277,7 +296,9 @@ describe('upsertCategoryLearningRule', () => {
         type: 'expense',
         categoryId: 'cat-shopping',
         excludeTokens: ['停车', '停车', ' 单车 '],
-        priority: 12
+        priority: 12,
+        minAmount: 20,
+        maxAmount: 200
       },
       '2026-11-26T00:00:00.000Z'
     );
@@ -288,6 +309,8 @@ describe('upsertCategoryLearningRule', () => {
       hitCount: 0,
       priority: 9,
       excludeTokens: ['停车', '单车'],
+      minAmount: 20,
+      maxAmount: 200,
       enabled: true,
       source: 'manual'
     });
@@ -306,6 +329,23 @@ describe('upsertCategoryLearningRule', () => {
         token: '超市',
         type: 'expense',
         categoryId: 'cat-shopping'
+      })
+    ).toBeNull();
+    expect(
+      upsertCategoryLearningRule([], {
+        token: '超市',
+        type: 'expense',
+        categoryId: 'cat-shopping',
+        minAmount: 200,
+        maxAmount: 100
+      })
+    ).toBeNull();
+    expect(
+      upsertCategoryLearningRule([], {
+        token: '超市',
+        type: 'expense',
+        categoryId: 'cat-shopping',
+        minAmount: -1
       })
     ).toBeNull();
   });
@@ -416,5 +456,14 @@ describe('planCategoryRuleBackfill', () => {
     );
     expect(plan.changes).toEqual([]);
     expect(plan.skippedRefundCount).toBe(1);
+  });
+
+  it('回填计划把交易金额传给规则的金额上下限', () => {
+    const plan = planCategoryRuleBackfill(
+      [backfillTx({ id: 'tx-low', amount: 50 }), backfillTx({ id: 'tx-high', amount: 150 })],
+      [baseRule({ token: '永辉超市', categoryId: 'cat-shopping', minAmount: 100 })],
+      new Set(['cat-food', 'cat-shopping'])
+    );
+    expect(plan.changes.map((change) => change.transactionId)).toEqual(['tx-high']);
   });
 });

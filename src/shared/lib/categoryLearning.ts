@@ -12,6 +12,7 @@
  */
 
 import type { TransactionItem, TransactionType } from '../../entities/transaction/types';
+import { roundMoney } from './money';
 import { isTransactionRefundLike } from './transactionMetrics';
 
 export interface CategoryLearningRule {
@@ -32,6 +33,9 @@ export interface CategoryLearningRule {
   source?: 'learned' | 'manual';
   /** 通过导入确认或历史回填实际应用过的次数(不影响手动学习次数)。 */
   appliedCount?: number;
+  /** 可选金额条件(按绝对值,元):交易金额在该闭区间内才命中。 */
+  minAmount?: number;
+  maxAmount?: number;
 }
 
 export interface CategoryLearningEvent {
@@ -49,6 +53,8 @@ export interface CategoryLearningInput {
   note: string;
   merchantOrderNo?: string;
   orderNo?: string;
+  /** 可选交易金额(绝对值,元);规则设置了金额条件而这里没给时视为不命中。 */
+  amount?: number;
 }
 
 export interface CategoryLearningSuggestion {
@@ -70,6 +76,8 @@ export interface CategoryLearningRuleUpsert {
   priority?: number;
   excludeTokens?: string[];
   enabled?: boolean;
+  minAmount?: number;
+  maxAmount?: number;
 }
 
 interface CategoryRuleDecision {
@@ -183,6 +191,25 @@ function normalizePriority(raw: unknown): number {
   return Math.max(0, Math.min(MAX_PRIORITY, Math.trunc(numeric)));
 }
 
+function parseAmountBound(raw: unknown): { valid: boolean; value?: number } {
+  if (raw === undefined || raw === null) return { valid: true };
+  if (typeof raw === 'string' && raw.trim() === '') return { valid: true };
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric) || numeric < 0) return { valid: false };
+  return { valid: true, value: roundMoney(numeric) };
+}
+
+function normalizeAmountBounds(
+  rawMin: unknown,
+  rawMax: unknown
+): { minAmount?: number; maxAmount?: number } {
+  const min = parseAmountBound(rawMin);
+  const max = parseAmountBound(rawMax);
+  if (!min.valid || !max.valid) return {};
+  if (min.value !== undefined && max.value !== undefined && min.value > max.value) return {};
+  return { minAmount: min.value, maxAmount: max.value };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -214,7 +241,7 @@ export function normalizeCategoryLearningRules(raw: unknown): CategoryLearningRu
 
     const createdAt = normalizeRuleTimestamp(item.createdAt);
     const lastAppliedAt = normalizeRuleTimestamp(item.lastAppliedAt);
-    candidates.push({
+    const normalizedRule: CategoryLearningRule = {
       id,
       token,
       type,
@@ -227,7 +254,11 @@ export function normalizeCategoryLearningRules(raw: unknown): CategoryLearningRu
       excludeTokens: normalizeExcludeTokens(item.excludeTokens),
       source: item.source === 'manual' ? 'manual' : 'learned',
       appliedCount: Math.max(0, Math.floor(Number(item.appliedCount) || 0))
-    });
+    };
+    const bounds = normalizeAmountBounds(item.minAmount, item.maxAmount);
+    if (bounds.minAmount !== undefined) normalizedRule.minAmount = bounds.minAmount;
+    if (bounds.maxAmount !== undefined) normalizedRule.maxAmount = bounds.maxAmount;
+    candidates.push(normalizedRule);
   }
 
   candidates.sort(compareCategoryLearningRules);
@@ -358,6 +389,10 @@ export function explainCategoryRules(
   const safeRules = Array.isArray(rules) ? rules : [];
   const decisions: CategoryRuleDecision[] = [];
   const matched: Array<{ rule: CategoryLearningRule; matchedToken: string }> = [];
+  const amount =
+    typeof input.amount === 'number' && Number.isFinite(input.amount)
+      ? Math.abs(input.amount)
+      : null;
 
   if (context.tokens.length > 0) {
     for (const rule of safeRules) {
@@ -374,6 +409,20 @@ export function explainCategoryRules(
       if (!ruleToken) continue;
       const matchedToken = matchRuleToken(ruleToken, context);
       if (!matchedToken) continue;
+
+      const minAmount =
+        typeof rule.minAmount === 'number' && Number.isFinite(rule.minAmount) && rule.minAmount >= 0
+          ? rule.minAmount
+          : undefined;
+      const maxAmount =
+        typeof rule.maxAmount === 'number' && Number.isFinite(rule.maxAmount) && rule.maxAmount >= 0
+          ? rule.maxAmount
+          : undefined;
+      if (minAmount !== undefined || maxAmount !== undefined) {
+        if (amount === null) continue;
+        if (minAmount !== undefined && amount < minAmount) continue;
+        if (maxAmount !== undefined && amount > maxAmount) continue;
+      }
 
       if (rule.enabled === false) {
         decisions.push({ ruleId: rule.id, rule, status: 'disabled', matchedToken });
@@ -487,7 +536,8 @@ export function planCategoryRuleBackfill(
         type: tx.type,
         note: tx.note || '',
         merchantOrderNo: tx.merchantOrderNo,
-        orderNo: tx.orderNo
+        orderNo: tx.orderNo,
+        amount: tx.amount
       },
       rules
     );
@@ -617,6 +667,19 @@ export function upsertCategoryLearningRule(
   const priority = normalizePriority(input.priority);
   const excludeTokens = normalizeExcludeTokens(input.excludeTokens);
   const enabled = input.enabled !== false;
+  const parsedMin = parseAmountBound(input.minAmount);
+  const parsedMax = parseAmountBound(input.maxAmount);
+  if (
+    !parsedMin.valid ||
+    !parsedMax.valid ||
+    (parsedMin.value !== undefined &&
+      parsedMax.value !== undefined &&
+      parsedMin.value > parsedMax.value)
+  ) {
+    return null;
+  }
+  const minAmount = parsedMin.value;
+  const maxAmount = parsedMax.value;
 
   let at = -1;
   if (input.id) {
@@ -639,7 +702,7 @@ export function upsertCategoryLearningRule(
       : previous.source === 'manual'
         ? 0
         : 1;
-    existing[at] = {
+    const updated: CategoryLearningRule = {
       ...previous,
       token,
       type: input.type,
@@ -652,6 +715,11 @@ export function upsertCategoryLearningRule(
       appliedCount: Math.max(0, Math.floor(Number(previous.appliedCount) || 0)),
       lastAppliedAt: sameCategory ? previous.lastAppliedAt : now
     };
+    if (minAmount !== undefined) updated.minAmount = minAmount;
+    else delete updated.minAmount;
+    if (maxAmount !== undefined) updated.maxAmount = maxAmount;
+    else delete updated.maxAmount;
+    existing[at] = updated;
     return { rules: existing, id: previous.id };
   }
 
@@ -669,6 +737,8 @@ export function upsertCategoryLearningRule(
     source: 'manual',
     appliedCount: 0
   };
+  if (minAmount !== undefined) rule.minAmount = minAmount;
+  if (maxAmount !== undefined) rule.maxAmount = maxAmount;
   existing.push(rule);
   return { rules: existing, id: rule.id };
 }
