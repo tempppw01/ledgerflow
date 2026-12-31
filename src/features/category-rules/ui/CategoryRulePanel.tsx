@@ -302,6 +302,15 @@ export function CategoryRulePanel() {
   };
 
   const suggestion = evaluation.suggestion;
+  const suggestionAmountRange = suggestion
+    ? suggestion.minAmount !== undefined && suggestion.maxAmount !== undefined
+      ? `${suggestion.minAmount} – ${suggestion.maxAmount}`
+      : suggestion.minAmount !== undefined
+        ? `≥ ${suggestion.minAmount}`
+        : suggestion.maxAmount !== undefined
+          ? `≤ ${suggestion.maxAmount}`
+          : ''
+    : '';
   const matchedOthers = evaluation.decisions.filter(
     (decision) => decision.status === 'matched' && decision.rank !== 1
   );
@@ -936,6 +945,14 @@ export function CategoryRulePanel() {
                       }
                     )}
                   </p>
+                  {suggestionAmountRange ? (
+                    <p className="category-rules-muted">
+                      {fill(
+                        tf('dataBackup.categoryRules.previewAmountRange', '金额条件：{range}'),
+                        { range: suggestionAmountRange }
+                      )}
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <p>

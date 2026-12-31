@@ -2162,6 +2162,7 @@
       "previewTypeAria": "Dry-run transaction type",
       "previewTextLabel": "Note / merchant",
       "previewAmountLabel": "Amount (optional)",
+      "previewAmountRange": "Amount condition: {range}",
       "previewTextAria": "Dry-run note",
       "previewTextPlaceholder": "e.g. FreshMart groceries",
       "previewIdle": "Enter a note to preview the result instantly. Nothing is written to the ledger.",

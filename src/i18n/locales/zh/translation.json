@@ -2147,6 +2147,7 @@
       "previewTypeAria": "试算交易类型",
       "previewTextLabel": "备注 / 商户名",
       "previewAmountLabel": "金额（可选）",
+      "previewAmountRange": "金额条件：{range}",
       "previewTextAria": "试算备注",
       "previewTextPlaceholder": "例如：永辉超市日用品",
       "previewIdle": "输入备注后即时显示匹配结果，不会写入账本。",

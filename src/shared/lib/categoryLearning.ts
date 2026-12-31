@@ -66,6 +66,8 @@ export interface CategoryLearningSuggestion {
   specificity: number;
   matchedToken: string;
   appliedCount: number;
+  minAmount?: number;
+  maxAmount?: number;
 }
 
 export interface CategoryLearningRuleUpsert {
@@ -465,6 +467,14 @@ export function explainCategoryRules(
       // 置信度:学习命中 + 实际应用都会提高,上限 0.95(留一点余地给用户改回去)
       const evidence = hitCount + Math.min(appliedCount, 9);
       const confidence = Math.min(0.95, 0.5 + Math.min(evidence, 9) * 0.05);
+      const minAmount =
+        typeof rule.minAmount === 'number' && Number.isFinite(rule.minAmount) && rule.minAmount >= 0
+          ? rule.minAmount
+          : undefined;
+      const maxAmount =
+        typeof rule.maxAmount === 'number' && Number.isFinite(rule.maxAmount) && rule.maxAmount >= 0
+          ? rule.maxAmount
+          : undefined;
       suggestion = {
         categoryId: rule.categoryId,
         confidence,
@@ -473,7 +483,9 @@ export function explainCategoryRules(
         priority: normalizePriority(rule.priority),
         specificity: ruleSpecificity(rule),
         matchedToken,
-        appliedCount
+        appliedCount,
+        ...(minAmount !== undefined ? { minAmount } : {}),
+        ...(maxAmount !== undefined ? { maxAmount } : {})
       };
     }
   });

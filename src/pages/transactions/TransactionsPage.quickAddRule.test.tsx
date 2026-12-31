@@ -59,6 +59,8 @@ function resetStore() {
         type: 'expense',
         categoryId: 'cat-shopping',
         hitCount: 2,
+        minAmount: 40,
+        maxAmount: 200,
         createdAt: '2026-11-01T00:00:00.000Z',
         lastAppliedAt: '2026-11-01T00:00:00.000Z'
       }
@@ -86,10 +88,17 @@ describe('交易页 · 快速记账规则建议', () => {
     expect(foodRadio.checked).toBe(true);
     expect(shoppingRadio.checked).toBe(false);
 
+    fireEvent.change(within(dialog).getByLabelText('金额'), {
+      target: { value: '20' }
+    });
     fireEvent.change(within(dialog).getByLabelText('备注'), {
       target: { value: '永辉超市日用品' }
     });
+    expect(within(dialog).queryByText(/规则建议：/)).toBeNull();
 
+    fireEvent.change(within(dialog).getByLabelText('金额'), {
+      target: { value: '50' }
+    });
     expect(await within(dialog).findByText('规则建议：购物（命中“永辉超市”）')).toBeTruthy();
     // 只是建议,用户没点「使用」之前分类不变
     expect(foodRadio.checked).toBe(true);
@@ -100,9 +109,6 @@ describe('交易页 · 快速记账规则建议', () => {
     expect(foodRadio.checked).toBe(false);
     expect(within(dialog).queryByText(/规则建议：/)).toBeNull();
 
-    fireEvent.change(within(dialog).getByLabelText('金额'), {
-      target: { value: '50' }
-    });
     fireEvent.click(within(dialog).getByRole('button', { name: '完成记账' }));
     await waitFor(() => {
       expect(useFinanceStore.getState().transactions).toHaveLength(1);

@@ -45,6 +45,8 @@ vi.mock('../../shared/store/useFinanceStore', () => ({
           type: 'expense',
           categoryId: 'cat-shopping',
           hitCount: 2,
+          minAmount: 50,
+          maxAmount: 200,
           createdAt: '2026-11-01T00:00:00.000Z',
           lastAppliedAt: '2026-11-01T00:00:00.000Z'
         }
@@ -158,9 +160,14 @@ describe('TransactionEditPage 的保存接线', () => {
 
     const noteInput = await screen.findByLabelText('交易备注');
     const categorySelect = screen.getByLabelText('交易分类') as HTMLSelectElement;
+    const amountInput = screen.getByLabelText('交易金额');
     expect(categorySelect.value).toBe('cat-food');
 
+    fireEvent.change(amountInput, { target: { value: '20' } });
     fireEvent.change(noteInput, { target: { value: '永辉超市日用品' } });
+    expect(screen.queryByText(/规则建议：/)).toBeNull();
+
+    fireEvent.change(amountInput, { target: { value: '88' } });
     expect(await screen.findByText('规则建议：购物（命中“永辉超市”）')).toBeTruthy();
     expect(categorySelect.value).toBe('cat-food');
 
@@ -168,7 +175,6 @@ describe('TransactionEditPage 的保存接线', () => {
     expect(categorySelect.value).toBe('cat-shopping');
     expect(screen.queryByText(/规则建议：/)).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('交易金额'), { target: { value: '88' } });
     const form = categorySelect.closest('form');
     fireEvent.submit(form as HTMLFormElement);
     await waitFor(() => {

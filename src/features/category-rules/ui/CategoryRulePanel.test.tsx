@@ -119,6 +119,7 @@ describe('CategoryRulePanel', () => {
 
     fireEvent.change(screen.getByLabelText('金额（可选）'), { target: { value: '150' } });
     expect(screen.getByText('命中规则“永辉超市”')).toBeTruthy();
+    expect(screen.getByText('金额条件：100 – 200')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('金额（可选）'), { target: { value: '250' } });
     expect(screen.getByText('未命中任何规则，导入时将继续使用关键词推断或默认分类。')).toBeTruthy();
