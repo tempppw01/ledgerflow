@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { FlaskConical, Plus, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionType } from '../../../entities/transaction/types';
@@ -320,6 +320,17 @@ export function CategoryRulePanel() {
     });
     setRemovedRule(null);
   };
+
+  // 删除后的撤销只对「仍处于删除状态」的规则有效:若此后又新建/导入了同 id
+  // 或同「类型+关键词」的规则,旧的快照已经过期,恢复它会覆盖刚写入的新规则。
+  useEffect(() => {
+    if (!removedRule) return;
+    const removedKey = `${removedRule.type}::${removedRule.token}`;
+    const hasConflict = rules.some(
+      (rule) => rule.id === removedRule.id || `${rule.type}::${rule.token}` === removedKey
+    );
+    if (hasConflict) setRemovedRule(null);
+  }, [removedRule, rules]);
 
   const handleExportRules = () => {
     try {

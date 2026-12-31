@@ -316,6 +316,33 @@ describe('CategoryRulePanel', () => {
     expect(screen.getByText('没有符合筛选条件的规则。')).toBeTruthy();
   });
 
+  it('删除后重新添加同关键词规则时,旧的撤销入口失效且不覆盖新规则', () => {
+    reset([rule({ id: 'rule-old', token: '永辉超市', categoryId: 'cat-food', hitCount: 5 })]);
+    render(<CategoryRulePanel />);
+
+    fireEvent.click(screen.getByLabelText('删除规则 永辉超市'));
+    expect(screen.getByRole('button', { name: '撤销' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('关键词 / 商户名'), {
+      target: { value: '永辉超市' }
+    });
+    fireEvent.change(screen.getByLabelText('目标分类'), {
+      target: { value: 'cat-shopping' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: '添加规则' }));
+
+    expect(screen.queryByRole('button', { name: '撤销' })).toBeNull();
+    const current = useFinanceStore.getState().categoryLearningRules;
+    expect(current).toHaveLength(1);
+    expect(current[0]).toMatchObject({
+      token: '永辉超市',
+      categoryId: 'cat-shopping',
+      source: 'manual',
+      hitCount: 0
+    });
+    expect(current[0].id).not.toBe('rule-old');
+  });
+
   it('支持导出规则 JSON 并按 id 或类型+关键词合并导入', async () => {
     reset([
       rule({
