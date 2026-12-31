@@ -1543,12 +1543,16 @@ export function TransactionsPage() {
     setPage(expectedPage);
 
     const inferenceCounts = { rule: 0, keyword: 0, default: 0 };
-    for (const inference of pendingImport.categoryInferences) {
+    // 报告描述的是「这次真正写入账本的行」。增量模式下被跳过的重复行
+    // 虽然在预检里展示过分类来源,但它们没有写入,不能算进完成报告。
+    for (const sourceIndex of pendingImport.result.appliedSourceIndices) {
+      const inference = pendingImport.categoryInferences[sourceIndex];
+      if (!inference) continue;
       inferenceCounts[inference.source] += 1;
     }
     const categorySummaryLine = tf(
-      'txPage.import.previewCategorySummary',
-      '分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条'
+      'txPage.import.reportCategorySummary',
+      '写入分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条'
     )
       .replace('{rule}', String(inferenceCounts.rule))
       .replace('{keyword}', String(inferenceCounts.keyword))

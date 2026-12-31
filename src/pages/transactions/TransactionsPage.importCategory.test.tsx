@@ -135,8 +135,62 @@ describe('交易页 · 账单导入分类与来源', () => {
       expect(writeText).toHaveBeenCalledTimes(1);
     });
     const report = String(writeText.mock.calls[0][0]);
-    expect(report).toContain('分类来源：规则 1 条 · 关键词 1 条 · 默认 1 条');
+    expect(report).toContain('写入分类来源：规则 1 条 · 关键词 1 条 · 默认 1 条');
     expect(report).toContain('不计收支/转账跳过：1 条');
+  });
+
+  it('导入完成报告只统计实际写入行的分类来源,不含跳过的重复行', async () => {
+    useFinanceStore.setState({
+      transactions: [
+        {
+          id: 'tx-existing-row',
+          type: 'expense',
+          categoryId: 'cat-food',
+          accountId: 'acc-cash',
+          amount: 120,
+          date: '2026-11-24',
+          note: '永辉超市 · 日用品 · 周末采购',
+          source: 'wechat',
+          orderNo: 'A1',
+          merchantOrderNo: 'B1',
+          tags: ['微信导入'],
+          status: 'completed',
+          adjustmentKind: 'normal'
+        }
+      ]
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+    fireEvent.click(screen.getByRole('button', { name: '导入微信' }));
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = {
+      name: 'wechat-bill.csv',
+      arrayBuffer: async () => new TextEncoder().encode(csv).buffer
+    } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const dialog = await screen.findByRole('dialog', { name: '第 2 步：导入预检确认' });
+    // 预检仍展示所有解析行的来源:规则 1 / 关键词 1 / 默认 1
+    expect(within(dialog).getByText('分类来源：规则 1 条 · 关键词 1 条 · 默认 1 条')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '确认进入第 3 步（写入账本）' }));
+
+    await waitFor(() => {
+      expect(useFinanceStore.getState().transactions).toHaveLength(3);
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true
+    });
+    fireEvent.click(screen.getByRole('button', { name: '复制报告' }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const report = String(writeText.mock.calls[0][0]);
+    // 首行重复被跳过,只有关键词行与默认行真正写入
+    expect(report).toContain('写入分类来源：规则 0 条 · 关键词 1 条 · 默认 1 条');
+    expect(report).toContain('跳过重复 1 条');
   });
 
   it('超过 5 条时提供可展开的全部解析结果,并保留每行分类来源', async () => {

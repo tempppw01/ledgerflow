@@ -4508,6 +4508,7 @@
       "categoryOriginKeyword": "Keyword inference → {category}",
       "categoryOriginDefault": "Default category → {category}",
       "previewCategorySummary": "Category sources: {rule} rules · {keyword} keyword · {default} default",
+      "reportCategorySummary": "Written category sources: {rule} rules · {keyword} keyword · {default} default",
       "previewSkippedNeutral": "Skipped {count} neutral rows (not income or expense).",
       "neutralSkippedLabel": "Neutral rows skipped: ",
       "showAllRows": "View all {total} parsed rows",
