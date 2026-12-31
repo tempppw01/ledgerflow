@@ -153,5 +153,20 @@ describe('交易页 · 账单导入分类与来源', () => {
     expect(
       dialog.querySelectorAll('.import-confirm-all-row .import-confirm-row-origin')
     ).toHaveLength(7);
+
+    fireEvent.change(within(dialog).getByLabelText('筛选解析结果'), {
+      target: { value: '备注1' }
+    });
+    expect(within(dialog).getByText('显示 1 / 7 条')).toBeTruthy();
+    expect(dialog.querySelectorAll('.import-confirm-all-row')).toHaveLength(1);
+
+    fireEvent.change(within(dialog).getByLabelText('筛选解析结果'), {
+      target: { value: '' }
+    });
+    fireEvent.change(within(dialog).getByLabelText('按分类来源筛选'), {
+      target: { value: 'rule' }
+    });
+    expect(within(dialog).getByText('显示 0 / 7 条')).toBeTruthy();
+    expect(within(dialog).getByText('没有符合筛选条件的解析结果。')).toBeTruthy();
   });
 });

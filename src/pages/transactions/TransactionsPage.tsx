@@ -508,6 +508,10 @@ export function TransactionsPage() {
     result: ApplyBillImportModeResult;
     parseSummary: BillImportParseSummary;
   } | null>(null);
+  const [importPreviewQuery, setImportPreviewQuery] = useState('');
+  const [importPreviewSourceFilter, setImportPreviewSourceFilter] = useState<
+    'all' | 'rule' | 'keyword' | 'default'
+  >('all');
   /*
    * 「检查重复账单」是两步选择,原来靠两个 window.confirm 承担,而且第一个的
    * 「取消」其实是「进入下一步」。现在改成两步弹层:按钮直接写清动作。
@@ -1399,6 +1403,8 @@ export function TransactionsPage() {
     if (!file || !activeSource) {
       return;
     }
+    setImportPreviewQuery('');
+    setImportPreviewSourceFilter('all');
 
     try {
       const defaultCategoryId = categories[0]?.id;
@@ -2667,6 +2673,21 @@ export function TransactionsPage() {
     };
   }, [categories, pendingImport, tf, transactions.length]);
 
+  const filteredImportPreviewRows = useMemo(() => {
+    if (!pendingImportPreview) return [];
+    const query = importPreviewQuery.trim().toLowerCase();
+    return pendingImportPreview.allRows.filter((item) => {
+      if (
+        importPreviewSourceFilter !== 'all' &&
+        item.categorySource !== importPreviewSourceFilter
+      ) {
+        return false;
+      }
+      if (!query) return true;
+      return `${item.note || ''} ${item.categoryOriginText}`.toLowerCase().includes(query);
+    });
+  }, [importPreviewQuery, importPreviewSourceFilter, pendingImportPreview]);
+
   const pendingImportDescription = useMemo(() => {
     if (!pendingImportPreview) {
       return '';
@@ -2824,32 +2845,70 @@ export function TransactionsPage() {
                 String(pendingImportPreview.allRowsTotal)
               )}
             </summary>
-            <div className="import-confirm-all-list">
-              {pendingImportPreview.allRows.map((item, index) => {
-                const sign = item.type === 'income' ? '+' : '-';
-                return (
-                  <div
-                    key={`all-${index}-${item.date}-${item.amount}`}
-                    className="import-confirm-all-row"
-                  >
-                    <span className="import-confirm-all-index">{index + 1}</span>
-                    <div className="import-confirm-all-main">
-                      <strong>{item.note || tf('txPage.import.noNote', '无备注')}</strong>
-                      <small>{resolveTransactionLocalDay(item.date)}</small>
-                      <span className={`import-confirm-row-origin is-${item.categorySource}`}>
-                        {item.categoryOriginText}
+            <div className="import-confirm-all-filters">
+              <input
+                type="search"
+                value={importPreviewQuery}
+                onChange={(event) => setImportPreviewQuery(event.target.value)}
+                placeholder={tf('txPage.import.filterRowsPlaceholder', '按备注或分类筛选')}
+                aria-label={tf('txPage.import.filterRowsAria', '筛选解析结果')}
+              />
+              <select
+                value={importPreviewSourceFilter}
+                onChange={(event) =>
+                  setImportPreviewSourceFilter(
+                    event.target.value as 'all' | 'rule' | 'keyword' | 'default'
+                  )
+                }
+                aria-label={tf('txPage.import.filterSourceAria', '按分类来源筛选')}
+              >
+                <option value="all">{tf('txPage.import.filterSourceAll', '全部来源')}</option>
+                <option value="rule">{tf('txPage.import.filterSourceRule', '规则命中')}</option>
+                <option value="keyword">
+                  {tf('txPage.import.filterSourceKeyword', '关键词推断')}
+                </option>
+                <option value="default">
+                  {tf('txPage.import.filterSourceDefault', '默认分类')}
+                </option>
+              </select>
+              <span className="import-confirm-all-count">
+                {tf('txPage.import.filterRowsCount', '显示 {shown} / {total} 条')
+                  .replace('{shown}', String(filteredImportPreviewRows.length))
+                  .replace('{total}', String(pendingImportPreview.allRows.length))}
+              </span>
+            </div>
+            {filteredImportPreviewRows.length > 0 ? (
+              <div className="import-confirm-all-list">
+                {filteredImportPreviewRows.map((item, index) => {
+                  const sign = item.type === 'income' ? '+' : '-';
+                  return (
+                    <div
+                      key={`all-${index}-${item.date}-${item.amount}`}
+                      className="import-confirm-all-row"
+                    >
+                      <span className="import-confirm-all-index">{index + 1}</span>
+                      <div className="import-confirm-all-main">
+                        <strong>{item.note || tf('txPage.import.noNote', '无备注')}</strong>
+                        <small>{resolveTransactionLocalDay(item.date)}</small>
+                        <span className={`import-confirm-row-origin is-${item.categorySource}`}>
+                          {item.categoryOriginText}
+                        </span>
+                      </div>
+                      <span
+                        className={`import-confirm-all-amount ${item.type === 'income' ? 'income' : 'expense'}`}
+                      >
+                        {sign}
+                        {formatCurrencyAuto(item.amount)}
                       </span>
                     </div>
-                    <span
-                      className={`import-confirm-all-amount ${item.type === 'income' ? 'income' : 'expense'}`}
-                    >
-                      {sign}
-                      {formatCurrencyAuto(item.amount)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="import-confirm-all-empty">
+                {tf('txPage.import.filterRowsEmpty', '没有符合筛选条件的解析结果。')}
+              </p>
+            )}
             {pendingImportPreview.allRowsTotal > pendingImportPreview.allRows.length ? (
               <p className="import-confirm-all-more">
                 {tf('txPage.import.allRowsTruncated', '仅显示前 {shown} 条，共 {total} 条。')

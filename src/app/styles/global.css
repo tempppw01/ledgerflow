@@ -7707,6 +7707,37 @@ small.mono {
   margin-bottom: 8px;
 }
 
+.import-confirm-all-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 0.45fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.import-confirm-all-filters input,
+.import-confirm-all-filters select {
+  width: 100%;
+  min-height: 32px;
+  font-size: 12px;
+}
+
+.import-confirm-all-count {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.import-confirm-all-empty {
+  margin: 0;
+  padding: 10px;
+  border: 1px dashed var(--color-border-light);
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
 .import-confirm-all-list {
   display: grid;
   gap: 6px;
@@ -7838,6 +7869,14 @@ small.mono {
 
   .import-confirm-meta-grid {
     grid-template-columns: 1fr;
+  }
+
+  .import-confirm-all-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .import-confirm-all-count {
+    white-space: normal;
   }
 
   .import-confirm-row {
