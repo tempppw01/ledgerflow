@@ -1996,7 +1996,24 @@ export function TransactionsPage() {
     signal?: AbortSignal
   ): Promise<'changed' | 'unchanged' | 'fallback-changed' | 'aborted'> => {
     const fallbackRecategorize = () => {
-      const nextCategoryId = inferCategoryIdByTransaction(tx, categories, tx.categoryId);
+      // 回退推断必须和导入、单条建议共用同一套用户规则;旧的静态关键词表
+      // 只作为规则未命中时的兜底,不能反过来覆盖用户明确教过的分类。
+      const ruleSuggestion = suggestCategoryFromRules(
+        {
+          type: tx.type,
+          note: tx.note || '',
+          merchantOrderNo: tx.merchantOrderNo,
+          orderNo: tx.orderNo,
+          amount: tx.amount
+        },
+        categoryLearningRules
+      );
+      const ruleCategoryId =
+        ruleSuggestion && categories.some((item) => item.id === ruleSuggestion.categoryId)
+          ? ruleSuggestion.categoryId
+          : '';
+      const nextCategoryId =
+        ruleCategoryId || inferCategoryIdByTransaction(tx, categories, tx.categoryId);
       if (!nextCategoryId || nextCategoryId === tx.categoryId) {
         return false;
       }

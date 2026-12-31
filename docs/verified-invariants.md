@@ -289,7 +289,9 @@ for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type='table'").
 - **批量 AI 重分类**:AI 只返回**分类名**,再用 `buildCategoryLabelIndex` 的**唯一索引**换成 id;
   同名子分类被排除在这张索引之外(否则「餐饮/其他」和「交通/其他」会让它随机命中),
   换不到唯一 id 就退回按账单信息的规则推断、**绝不猜**。因此它不会写出不存在的分类 id ——
-  也就不会触发上面那个「引用不可解析的行被服务端静默丢弃」的机制。
+  也就不会触发上面那个「引用不可解析的行被服务端静默丢弃」的机制。回退推断先查用户的
+  学习/手动规则(目标分类必须存在),无命中才退回内置关键词;`TransactionsPage.aiFallbackRule.test.tsx`
+  守着「用户规则优先于静态关键词」这条顺序。
 
 ### 边界数据(验过,干净)
 
