@@ -2575,7 +2575,7 @@ export function TransactionsPage() {
     for (const inference of pendingImport.categoryInferences ?? []) {
       inferenceCounts[inference.source] += 1;
     }
-    const previewLines = pendingImport.normalizedParsed.slice(0, 5).map((item, index) => {
+    const allRows = pendingImport.normalizedParsed.slice(0, 200).map((item, index) => {
       const inference = pendingImport.categoryInferences[index];
       const source = inference?.source ?? 'default';
       const categoryName =
@@ -2603,6 +2603,8 @@ export function TransactionsPage() {
               );
       return { ...item, categorySource: source, categoryOriginText };
     });
+    const previewLines = allRows.slice(0, 5);
+    const allRowsTotal = pendingImport.normalizedParsed.length;
     const categorySummary = tf(
       'txPage.import.previewCategorySummary',
       '分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条'
@@ -2639,6 +2641,8 @@ export function TransactionsPage() {
       neutralSkipped,
       skippedNeutralText,
       previewLines,
+      allRows,
+      allRowsTotal,
       appendLines,
       updateLines
     };
@@ -2793,6 +2797,49 @@ export function TransactionsPage() {
             </div>
           )}
         </div>
+        {pendingImportPreview.allRowsTotal > 5 ? (
+          <details className="import-confirm-all">
+            <summary>
+              {tf('txPage.import.showAllRows', '查看全部 {total} 条解析结果').replace(
+                '{total}',
+                String(pendingImportPreview.allRowsTotal)
+              )}
+            </summary>
+            <div className="import-confirm-all-list">
+              {pendingImportPreview.allRows.map((item, index) => {
+                const sign = item.type === 'income' ? '+' : '-';
+                return (
+                  <div
+                    key={`all-${index}-${item.date}-${item.amount}`}
+                    className="import-confirm-all-row"
+                  >
+                    <span className="import-confirm-all-index">{index + 1}</span>
+                    <div className="import-confirm-all-main">
+                      <strong>{item.note || tf('txPage.import.noNote', '无备注')}</strong>
+                      <small>{resolveTransactionLocalDay(item.date)}</small>
+                      <span className={`import-confirm-row-origin is-${item.categorySource}`}>
+                        {item.categoryOriginText}
+                      </span>
+                    </div>
+                    <span
+                      className={`import-confirm-all-amount ${item.type === 'income' ? 'income' : 'expense'}`}
+                    >
+                      {sign}
+                      {formatCurrencyAuto(item.amount)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            {pendingImportPreview.allRowsTotal > pendingImportPreview.allRows.length ? (
+              <p className="import-confirm-all-more">
+                {tf('txPage.import.allRowsTruncated', '仅显示前 {shown} 条，共 {total} 条。')
+                  .replace('{shown}', String(pendingImportPreview.allRows.length))
+                  .replace('{total}', String(pendingImportPreview.allRowsTotal))}
+              </p>
+            ) : null}
+          </details>
+        ) : null}
       </section>
 
       {pendingImportPreview.appendLines.length || pendingImportPreview.updateLines.length ? (

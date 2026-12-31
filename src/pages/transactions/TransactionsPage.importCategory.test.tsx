@@ -125,4 +125,33 @@ describe('交易页 · 账单导入分类与来源', () => {
     expect(saved.find((item) => item.note?.includes('某不知名小店'))?.categoryId).toBe('cat-food');
     expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBe(1);
   });
+
+  it('超过 5 条时提供可展开的全部解析结果,并保留每行分类来源', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+    fireEvent.click(screen.getByRole('button', { name: '导入微信' }));
+
+    const manyCsv = [
+      header,
+      ...Array.from(
+        { length: 7 },
+        (_, index) =>
+          `2026-11-${String(20 - index).padStart(2, '0')} 10:00:00,商户消费,商家${index},商品,支出,${10 + index}.00,零钱,支付成功,B${index},C${index},备注${index}`
+      )
+    ].join('\n');
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = {
+      name: 'many-rows.csv',
+      arrayBuffer: async () => new TextEncoder().encode(manyCsv).buffer
+    } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const dialog = await screen.findByRole('dialog', { name: '第 2 步：导入预检确认' });
+    expect(within(dialog).getByText('查看全部 7 条解析结果')).toBeTruthy();
+    expect(within(dialog).queryByText('仅显示前 7 条，共 7 条。')).toBeNull();
+    expect(dialog.querySelectorAll('.import-confirm-all-row')).toHaveLength(7);
+    expect(
+      dialog.querySelectorAll('.import-confirm-all-row .import-confirm-row-origin')
+    ).toHaveLength(7);
+  });
 });

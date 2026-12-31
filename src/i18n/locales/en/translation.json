@@ -4463,6 +4463,8 @@
       "previewCategorySummary": "Category sources: {rule} rules · {keyword} keyword · {default} default",
       "previewSkippedNeutral": "Skipped {count} neutral rows (not income or expense).",
       "neutralSkippedLabel": "Neutral rows skipped: ",
+      "showAllRows": "View all {total} parsed rows",
+      "allRowsTruncated": "Showing first {shown} of {total} rows.",
       "cardSource": "Source",
       "cardDetected": "Detected",
       "cardUnit": "items",

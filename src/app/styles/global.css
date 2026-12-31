@@ -7681,6 +7681,107 @@ small.mono {
   color: var(--color-success-text, #16845b);
 }
 
+.import-confirm-all {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 12px;
+  background: var(--color-bg-elevated);
+}
+
+.import-confirm-all summary {
+  padding: 4px 0;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.import-confirm-all summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.import-confirm-all[open] summary {
+  margin-bottom: 8px;
+}
+
+.import-confirm-all-list {
+  display: grid;
+  gap: 6px;
+  max-height: 320px;
+  padding-right: 4px;
+  overflow: auto;
+}
+
+.import-confirm-all-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 8px;
+  padding: 8px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  font-size: 12px;
+}
+
+.import-confirm-all-index {
+  min-width: 22px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.import-confirm-all-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.import-confirm-all-main strong {
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.import-confirm-all-main small {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.import-confirm-all-main .import-confirm-row-origin {
+  justify-self: start;
+}
+
+.import-confirm-all-amount {
+  font-family: var(--font-number);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-confirm-all-amount.income {
+  color: var(--color-success-text, #16845b);
+}
+
+.import-confirm-all-amount.expense {
+  color: var(--color-danger-text);
+}
+
+.import-confirm-all-more {
+  margin: 8px 0 2px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .import-confirm-row-amount {
   font-family: var(--font-number);
   font-size: 15px;
