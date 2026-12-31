@@ -1,0 +1,125 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../i18n';
+import { useFinanceStore } from '../../shared/store/useFinanceStore';
+import { TransactionsPage } from './TransactionsPage';
+
+/*
+ * 导入预检的页面级回归:
+ * 旧实现解析完账单后,又用交易页里一份静态关键词表覆盖了分类,
+ * 导致「规则命中 A → 预检展示 B → 写入 B」。
+ * 这里从上传文件一路走到确认写入,钉住分类与来源不被二次覆盖。
+ */
+
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn()
+  }))
+});
+
+(globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+vi.mock('../../features/auth/ui/authContext', () => ({
+  useAuth: () => ({ user: { id: 'u1', email: 'test@example.com' }, isDemo: false })
+}));
+
+const header =
+  '交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注';
+const csv = [
+  header,
+  '2026-11-24 18:46:13,商户消费,永辉超市,日用品,支出,120.00,零钱,支付成功,A1,B1,周末采购',
+  '2026-11-23 12:10:00,商户消费,智慧停车,停车费,支出,8.00,零钱,支付成功,A2,B2,/',
+  '2026-11-22 09:00:00,商户消费,某不知名小店,说不清,支出,5.00,零钱,支付成功,A3,B3,/'
+].join('\n');
+
+function resetStore() {
+  localStorage.clear();
+  useFinanceStore.setState({
+    hasHydrated: true,
+    transactions: [],
+    trashedTransactions: [],
+    trashedAccounts: [],
+    trashedCategories: [],
+    trashedSubscriptions: [],
+    balanceChangeEntries: [],
+    subscriptions: [],
+    accounts: [
+      { id: 'acc-cash', name: '现金', type: 'cash', initialBalance: 0, balance: 0, sortOrder: 1 }
+    ],
+    categories: [
+      { id: 'cat-food', name: '餐饮', kind: 'expense', sortOrder: 1 },
+      { id: 'cat-shopping', name: '购物', kind: 'expense', sortOrder: 2 },
+      { id: 'cat-transport', name: '交通', kind: 'expense', sortOrder: 3 }
+    ],
+    categoryLearningRules: [
+      {
+        id: 'rule-supermarket',
+        token: '永辉超市',
+        type: 'expense',
+        categoryId: 'cat-shopping',
+        hitCount: 2,
+        createdAt: '2026-11-01T00:00:00.000Z',
+        lastAppliedAt: '2026-11-01T00:00:00.000Z'
+      }
+    ],
+    categoryLearningEvents: []
+  });
+}
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <TransactionsPage />
+    </MemoryRouter>
+  );
+}
+
+describe('交易页 · 账单导入分类与来源', () => {
+  beforeEach(() => {
+    resetStore();
+  });
+
+  it('学习规则在预检和写入时都不会被旧关键词表覆盖,并显示分类来源统计', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+    fireEvent.click(screen.getByRole('button', { name: '导入微信' }));
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(fileInput).toBeTruthy();
+    const file = {
+      name: 'wechat-bill.csv',
+      arrayBuffer: async () => new TextEncoder().encode(csv).buffer
+    } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const dialog = await screen.findByRole('dialog', { name: '第 2 步：导入预检确认' });
+    expect(within(dialog).getByText('规则命中“永辉超市” → 购物')).toBeTruthy();
+    expect(within(dialog).getByText('关键词推断 → 交通')).toBeTruthy();
+    expect(within(dialog).getByText('默认分类 → 餐饮')).toBeTruthy();
+    expect(within(dialog).getByText('分类来源：规则 1 条 · 关键词 1 条 · 默认 1 条')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '确认进入第 3 步（写入账本）' }));
+
+    await waitFor(() => {
+      expect(useFinanceStore.getState().transactions).toHaveLength(3);
+    });
+    const saved = useFinanceStore.getState().transactions;
+    expect(saved.find((item) => item.note?.includes('永辉超市'))?.categoryId).toBe('cat-shopping');
+    expect(saved.find((item) => item.note?.includes('智慧停车'))?.categoryId).toBe('cat-transport');
+    expect(saved.find((item) => item.note?.includes('某不知名小店'))?.categoryId).toBe('cat-food');
+  });
+});

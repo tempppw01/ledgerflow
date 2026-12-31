@@ -7625,6 +7625,51 @@ small.mono {
   color: var(--color-text-muted);
 }
 
+.import-confirm-category-summary {
+  margin: -2px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.import-confirm-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.import-confirm-row-origin {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 7px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 999px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.import-confirm-row-origin.is-rule {
+  border-color: color-mix(in srgb, var(--color-primary) 35%, var(--color-border-light));
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+}
+
+.import-confirm-row-origin.is-keyword {
+  border-color: color-mix(in srgb, var(--color-success, #16845b) 28%, var(--color-border-light));
+  background: color-mix(in srgb, var(--color-success-bg, #e8f7ef) 55%, var(--color-bg-elevated));
+  color: var(--color-success-text, #16845b);
+}
+
 .import-confirm-row-amount {
   font-family: var(--font-number);
   font-size: 15px;

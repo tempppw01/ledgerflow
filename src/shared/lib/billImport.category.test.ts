@@ -69,6 +69,61 @@ describe('账单导入按行推断分类', () => {
     expect(new Set(result.rows.map((row) => row.categoryId))).toEqual(new Set(['cat-food']));
   });
 
+  it('每行返回分类来源:规则 / 关键词 / 默认', async () => {
+    const result = await parseBillCsvToTransactionsAsyncDetailed({
+      csvText: csv,
+      source: 'wechat',
+      defaultCategoryId: 'cat-food',
+      defaultAccountId: 'acc-cash',
+      categories,
+      categoryLearningRules: [
+        {
+          id: 'rule-supermarket',
+          token: '永辉超市',
+          type: 'expense',
+          categoryId: 'cat-food',
+          hitCount: 2,
+          createdAt: '2026-11-01T00:00:00.000Z',
+          lastAppliedAt: '2026-11-01T00:00:00.000Z'
+        }
+      ]
+    } as never);
+
+    expect(result.categoryInferences).toHaveLength(result.rows.length);
+    expect(result.categoryInferences[0]).toEqual({ source: 'keyword' });
+    expect(result.categoryInferences[2]).toMatchObject({
+      source: 'rule',
+      ruleToken: '永辉超市',
+      ruleId: 'rule-supermarket'
+    });
+    expect(result.categoryInferences[4]).toEqual({ source: 'default' });
+    expect(result.rows[2].categoryId).toBe('cat-food');
+  });
+
+  it('学习规则指向已删除分类时忽略该规则,继续关键词推断', async () => {
+    const result = await parseBillCsvToTransactionsAsyncDetailed({
+      csvText: csv,
+      source: 'wechat',
+      defaultCategoryId: 'cat-food',
+      defaultAccountId: 'acc-cash',
+      categories,
+      categoryLearningRules: [
+        {
+          id: 'rule-deleted-category',
+          token: '永辉超市',
+          type: 'expense',
+          categoryId: 'cat-deleted',
+          hitCount: 10,
+          createdAt: '2026-11-01T00:00:00.000Z',
+          lastAppliedAt: '2026-11-01T00:00:00.000Z'
+        }
+      ]
+    } as never);
+
+    expect(result.rows[2].categoryId).toBe('cat-shopping');
+    expect(result.categoryInferences[2]).toEqual({ source: 'keyword' });
+  });
+
   it('学习规则命中排除词时不生效,继续走关键词推断', async () => {
     const result = await parseBillCsvToTransactionsAsyncDetailed({
       csvText: csv,

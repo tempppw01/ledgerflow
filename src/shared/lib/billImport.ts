@@ -1,6 +1,9 @@
 import { TransactionItem, TransactionStatus } from '../../entities/transaction/types';
 import { roundMoney } from './money';
-import { inferCategoryFromText, resolveCategoryId } from '../../features/assistant/workbench/workbenchMapping';
+import {
+  inferCategoryFromText,
+  resolveCategoryId
+} from '../../features/assistant/workbench/workbenchMapping';
 import type { Category } from '../../entities/category/types';
 import { suggestCategoryFromRules, type CategoryLearningRule } from './categoryLearning';
 import { resolveTransactionLocalDay } from './localDate';
@@ -17,7 +20,7 @@ interface ParseBillInput {
   defaultCategoryId: string;
   defaultAccountId: string;
   /**
-   * 用户现有的分类。给了就**按每行内容推断分类**(见 inferBillCategoryId),
+   * 用户现有的分类。给了就**按每行内容推断分类**(见 inferBillCategory),
    * 不给则全部用 defaultCategoryId —— 保持旧行为,不影响已有调用方与测试。
    */
   categories?: Category[];
@@ -27,7 +30,7 @@ interface ParseBillInput {
 
 interface ParseBillFileInput {
   file: File;
-  /** 用户现有的分类;给了才按行推断分类(见 inferBillCategoryId)。 */
+  /** 用户现有的分类;给了才按行推断分类(见 inferBillCategory)。 */
   categories?: Category[];
   /** 用户改分类学出来的规则,优先级高于关键词。 */
   categoryLearningRules?: CategoryLearningRule[];
@@ -47,9 +50,20 @@ export interface BillImportParseSummary {
   skippedCount: number;
 }
 
+export type BillCategoryInferenceSource = 'rule' | 'keyword' | 'default';
+
+export interface BillCategoryInference {
+  source: BillCategoryInferenceSource;
+  /** 命中学习/手动规则时的关键词与规则 id(仅 source === 'rule' 时存在)。 */
+  ruleToken?: string;
+  ruleId?: string;
+}
+
 export interface ParseBillFileResult {
   rows: Omit<TransactionItem, 'id'>[];
   summary: BillImportParseSummary;
+  /** 与 rows 一一对应的分类来源,用于导入预检解释,不会写进交易。 */
+  categoryInferences: BillCategoryInference[];
 }
 
 interface ApplyBillImportModeInput {
@@ -327,8 +341,7 @@ function hasImportedFieldChanges(
   const sameOrderNo =
     String(existing.orderNo || '').trim() === String(incoming.orderNo || '').trim();
   const sameMerchantOrderNo =
-    String(existing.merchantOrderNo || '').trim() ===
-    String(incoming.merchantOrderNo || '').trim();
+    String(existing.merchantOrderNo || '').trim() === String(incoming.merchantOrderNo || '').trim();
 
   // 来源为 undefined 表示「这份账单没提供该字段」,不算变化 —— 否则每次重新导入
   // 都会生成一批内容其实没变的更新。
@@ -700,14 +713,18 @@ function isNeutralCashflowRow(row: Record<string, string>): boolean {
  * 按「交易对方 + 商品 + 备注 + 交易类型」匹配关键词,推到哪个分类就用哪个;
  * 推不出来(或用户没有这个分类)才退回 defaultCategoryId。
  */
-function inferBillCategoryId(
+interface BillCategoryResolution extends BillCategoryInference {
+  categoryId: string;
+}
+
+function inferBillCategory(
   row: Record<string, string>,
   type: TransactionItem['type'],
   input: ParseBillInput
-): string {
+): BillCategoryResolution {
   const categories = input.categories;
   if (!Array.isArray(categories) || categories.length === 0) {
-    return input.defaultCategoryId;
+    return { categoryId: input.defaultCategoryId, source: 'default' };
   }
 
   const text = [
@@ -719,25 +736,29 @@ function inferBillCategoryId(
     .filter(Boolean)
     .join(' ');
 
-  if (!text.trim()) return input.defaultCategoryId;
+  if (!text.trim()) return { categoryId: input.defaultCategoryId, source: 'default' };
 
   /*
    * 先把用户自己改出来的规则问一遍 —— 它比关键词更准(那是这个人自己的习惯)。
    * 规则命中就直接用,不再走关键词。
    */
-  const learned = suggestCategoryFromRules(
-    { type, note: text },
-    input.categoryLearningRules ?? []
-  );
-  if (learned?.categoryId) {
-    return learned.categoryId;
+  const learned = suggestCategoryFromRules({ type, note: text }, input.categoryLearningRules ?? []);
+  if (learned?.categoryId && categories.some((category) => category.id === learned.categoryId)) {
+    return {
+      categoryId: learned.categoryId,
+      source: 'rule',
+      ruleToken: learned.token,
+      ruleId: learned.ruleId
+    };
   }
 
   const inferredName = inferCategoryFromText(type, text);
-  if (!inferredName) return input.defaultCategoryId;
+  if (!inferredName) return { categoryId: input.defaultCategoryId, source: 'default' };
 
   const resolvedId = resolveCategoryId(inferredName, categories);
-  return resolvedId || input.defaultCategoryId;
+  return resolvedId
+    ? { categoryId: resolvedId, source: 'keyword' }
+    : { categoryId: input.defaultCategoryId, source: 'default' };
 }
 
 function buildTransactionFromLine(
@@ -745,7 +766,10 @@ function buildTransactionFromLine(
   headers: string[],
   delimiter: ',' | '\t',
   input: ParseBillInput
-): Omit<TransactionItem, 'id'> | null {
+): {
+  row: Omit<TransactionItem, 'id'>;
+  categoryInference: BillCategoryInference;
+} | null {
   if (shouldSkipRow(line)) {
     return null;
   }
@@ -817,18 +841,22 @@ function buildTransactionFromLine(
   const merchantOrderNo = pickByKeys(row, MERCHANT_ORDER_NO_KEYS) || undefined;
   const status = parseStatus(row);
 
+  const { categoryId, ...categoryInference } = inferBillCategory(row, type, input);
   return {
-    type,
-    amount,
-    date: parsedDate,
-    note: buildNote(row),
-    tags: [input.source === 'wechat' ? '微信导入' : '支付宝'],
-    categoryId: inferBillCategoryId(row, type, input),
-    accountId: input.defaultAccountId,
-    source: input.source,
-    orderNo,
-    merchantOrderNo,
-    status
+    row: {
+      type,
+      amount,
+      date: parsedDate,
+      note: buildNote(row),
+      tags: [input.source === 'wechat' ? '微信导入' : '支付宝'],
+      categoryId,
+      accountId: input.defaultAccountId,
+      source: input.source,
+      orderNo,
+      merchantOrderNo,
+      status
+    },
+    categoryInference
   };
 }
 
@@ -912,6 +940,7 @@ function parseBillCsvToTransactionsInternal(input: ParseBillInput): ParseBillFil
   if (!parsed) {
     return {
       rows: [],
+      categoryInferences: [],
       summary: {
         delimiter: null,
         headerDetected: false,
@@ -924,15 +953,18 @@ function parseBillCsvToTransactionsInternal(input: ParseBillInput): ParseBillFil
   }
 
   const rows: Omit<TransactionItem, 'id'>[] = [];
+  const categoryInferences: BillCategoryInference[] = [];
   for (const line of parsed.lines) {
-    const item = buildTransactionFromLine(line, parsed.headers, parsed.delimiter, input);
-    if (item) {
-      rows.push(item);
+    const built = buildTransactionFromLine(line, parsed.headers, parsed.delimiter, input);
+    if (built) {
+      rows.push(built.row);
+      categoryInferences.push(built.categoryInference);
     }
   }
 
   return {
     rows,
+    categoryInferences,
     summary: {
       delimiter: parsed.delimiter,
       headerDetected: parsed.headerDetected,
@@ -962,6 +994,7 @@ export async function parseBillCsvToTransactionsAsyncDetailed(
   if (!parsed) {
     return {
       rows: [],
+      categoryInferences: [],
       summary: {
         delimiter: null,
         headerDetected: false,
@@ -974,11 +1007,18 @@ export async function parseBillCsvToTransactionsAsyncDetailed(
   }
 
   const rows: Omit<TransactionItem, 'id'>[] = [];
+  const categoryInferences: BillCategoryInference[] = [];
 
   for (let i = 0; i < parsed.lines.length; i++) {
-    const item = buildTransactionFromLine(parsed.lines[i], parsed.headers, parsed.delimiter, input);
-    if (item) {
-      rows.push(item);
+    const built = buildTransactionFromLine(
+      parsed.lines[i],
+      parsed.headers,
+      parsed.delimiter,
+      input
+    );
+    if (built) {
+      rows.push(built.row);
+      categoryInferences.push(built.categoryInference);
     }
 
     if (i > 0 && i % IMPORT_PARSE_YIELD_INTERVAL === 0) {
@@ -988,6 +1028,7 @@ export async function parseBillCsvToTransactionsAsyncDetailed(
 
   return {
     rows,
+    categoryInferences,
     summary: {
       delimiter: parsed.delimiter,
       headerDetected: parsed.headerDetected,
@@ -1212,7 +1253,9 @@ async function xlsxToDelimitedText(file: File): Promise<string> {
   }
 
   const stylesXml = entries.get('xl/styles.xml');
-  const dateStyles = stylesXml ? collectDateStyleIndexes(decoder.decode(stylesXml)) : new Set<number>();
+  const dateStyles = stylesXml
+    ? collectDateStyleIndexes(decoder.decode(stylesXml))
+    : new Set<number>();
   const rows = extractSheetRows(decoder.decode(sheetEntry), sharedStrings, dateStyles);
   return rows
     .map((row) => row.map((cell) => String(cell || '').replace(/\r?\n/g, ' ')).join('\t'))

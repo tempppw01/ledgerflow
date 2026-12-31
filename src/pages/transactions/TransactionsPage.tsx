@@ -60,6 +60,7 @@ import { escapeHtml } from '../../shared/lib/escapeHtml';
 import {
   applyBillImportMode,
   ApplyBillImportModeResult,
+  BillCategoryInference,
   BillImportMode,
   BillImportParseSummary,
   parseBillFileToTransactionsDetailed
@@ -222,15 +223,6 @@ const TX_VISIBLE_COLUMNS_KEY = 'ledgerflow.transactions.visibleColumns';
 const TX_COLUMN_ORDER_KEY = 'ledgerflow.transactions.columnOrder';
 const TX_COLUMN_WIDTHS_KEY = 'ledgerflow.transactions.columnWidths';
 
-const IMPORT_CATEGORY_RULES: Array<{ pattern: RegExp; names: string[] }> = [
-  { pattern: /工资|薪资|salary|payroll|奖金/i, names: ['工资', '收入'] },
-  {
-    pattern: /打车|出租|滴滴|顺风车|地铁|公交|高德|出行|交通|taxi|metro|bus/i,
-    names: ['交通', '出行', '打车']
-  },
-  { pattern: /餐|外卖|奶茶|咖啡|food|meal|restaurant/i, names: ['餐饮', '美食'] }
-];
-
 function restoreRecordState<K extends string>(
   storageKey: string,
   defaults: Record<K, boolean>
@@ -311,25 +303,20 @@ function restoreColumnWidths(storageKey: string): Partial<Record<TransactionColu
 }
 
 /**
- * 导入账单分类匹配：优先按关键字命中“交通/工资/餐饮”等，失败时回落到默认分类。
- * 规则顺序很关键：交通在餐饮前，避免“高德打车”被误命中到餐饮。
+ * 只做兜底校验:解析器已经依次用「用户规则 → 关键词 → 默认分类」算出了 categoryId,
+ * 这里不能再跑第二套规则覆盖它。只确认该分类仍存在,否则回退到默认分类。
+ *
+ * 旧实现在这里又跑了一份三关键词规则,结果学习规则刚命中的分类会被静态关键词覆盖,
+ * 导入预检看到的是 A、真正写入的却是 B。
  */
 function resolveImportedCategoryId(
-  item: { type: string; note: string; tags?: string[] },
+  item: { categoryId?: string },
   categories: Category[],
   fallbackCategoryId: string
 ): string {
-  const text = `${item.note || ''} ${(item.tags || []).join(' ')}`;
-  const typePrefixedText = `${item.type} ${text}`;
-
-  for (const rule of IMPORT_CATEGORY_RULES) {
-    if (!rule.pattern.test(typePrefixedText)) continue;
-    const hit = categories.find((category) =>
-      rule.names.some((name) => category.name.includes(name))
-    );
-    if (hit) return hit.id;
+  if (item.categoryId && categories.some((category) => category.id === item.categoryId)) {
+    return item.categoryId;
   }
-
   return fallbackCategoryId;
 }
 
@@ -513,6 +500,7 @@ export function TransactionsPage() {
     source: BillSource;
     mode: BillImportMode;
     normalizedParsed: Omit<TransactionItem, 'id'>[];
+    categoryInferences: BillCategoryInference[];
     result: ApplyBillImportModeResult;
     parseSummary: BillImportParseSummary;
   } | null>(null);
@@ -1405,6 +1393,14 @@ export function TransactionsPage() {
         ...item,
         categoryId: resolveImportedCategoryId(item, categories, defaultCategoryId)
       }));
+      const categoryInferences = parsed.map((item, index) => {
+        const inference = parsedResult.categoryInferences[index] ?? { source: 'default' as const };
+        // 万一目标分类在解析后被删掉、行被兜底到默认分类,来源也要跟着改成默认,
+        // 不能在预检里还显示「规则命中」。
+        return normalizedParsed[index]?.categoryId === item.categoryId
+          ? inference
+          : { source: 'default' as const };
+      });
 
       const result = applyBillImportMode({
         mode: importMode,
@@ -1417,6 +1413,7 @@ export function TransactionsPage() {
         source: activeSource,
         mode: importMode,
         normalizedParsed,
+        categoryInferences,
         result,
         parseSummary: parsedResult.summary
       });
@@ -2523,7 +2520,45 @@ export function TransactionsPage() {
           ? tf('txPage.import.mergeHint', '合并模式会覆盖已存在的重复账单。')
           : tf('txPage.import.incrementalHint', '增量模式会跳过已存在的重复账单。');
 
-    const previewLines = pendingImport.normalizedParsed.slice(0, 5);
+    const inferenceCounts = { rule: 0, keyword: 0, default: 0 };
+    for (const inference of pendingImport.categoryInferences ?? []) {
+      inferenceCounts[inference.source] += 1;
+    }
+    const previewLines = pendingImport.normalizedParsed.slice(0, 5).map((item, index) => {
+      const inference = pendingImport.categoryInferences[index];
+      const source = inference?.source ?? 'default';
+      const categoryName =
+        categories.find((category) => category.id === item.categoryId)?.name ||
+        item.categoryId ||
+        tf('txPage.import.uncategorized', '未分类');
+      const categoryOriginText =
+        source === 'rule'
+          ? inference?.ruleToken
+            ? tf('txPage.import.categoryOriginRule', '规则命中“{token}” → {category}')
+                .replace('{token}', inference.ruleToken)
+                .replace('{category}', categoryName)
+            : tf('txPage.import.categoryOriginRuleNoToken', '规则命中 → {category}').replace(
+                '{category}',
+                categoryName
+              )
+          : source === 'keyword'
+            ? tf('txPage.import.categoryOriginKeyword', '关键词推断 → {category}').replace(
+                '{category}',
+                categoryName
+              )
+            : tf('txPage.import.categoryOriginDefault', '默认分类 → {category}').replace(
+                '{category}',
+                categoryName
+              );
+      return { ...item, categorySource: source, categoryOriginText };
+    });
+    const categorySummary = tf(
+      'txPage.import.previewCategorySummary',
+      '分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条'
+    )
+      .replace('{rule}', String(inferenceCounts.rule))
+      .replace('{keyword}', String(inferenceCounts.keyword))
+      .replace('{default}', String(inferenceCounts.default));
     const appendLines = pendingImport.result.append.slice(0, 3);
     const updateLines = pendingImport.result.update.slice(0, 3);
 
@@ -2541,11 +2576,12 @@ export function TransactionsPage() {
       appendCount: pendingImport.result.append.length,
       updateCount: pendingImport.result.update.length,
       skippedDuplicateCount: pendingImport.result.skipped,
+      categorySummary,
       previewLines,
       appendLines,
       updateLines
     };
-  }, [pendingImport, tf, transactions.length]);
+  }, [categories, pendingImport, tf, transactions.length]);
 
   const pendingImportDescription = useMemo(() => {
     if (!pendingImportPreview) {
@@ -2553,12 +2589,19 @@ export function TransactionsPage() {
     }
 
     const renderLine = (
-      item: { date: string; type: TransactionType; amount: number; note?: string | null },
+      item: {
+        date: string;
+        type: TransactionType;
+        amount: number;
+        note?: string | null;
+        categoryOriginText?: string;
+      },
       index: number,
       marker?: string
     ) => {
       const sign = item.type === 'income' ? '+' : '-';
-      return `${marker || `${index + 1}.`} ${resolveTransactionLocalDay(item.date)} ${sign}${formatCurrencyAuto(item.amount)} ${item.note || tf('txPage.import.noNote', '无备注')}`;
+      const origin = item.categoryOriginText ? ` [${item.categoryOriginText}]` : '';
+      return `${marker || `${index + 1}.`} ${resolveTransactionLocalDay(item.date)} ${sign}${formatCurrencyAuto(item.amount)} ${item.note || tf('txPage.import.noNote', '无备注')}${origin}`;
     };
 
     return [
@@ -2569,6 +2612,7 @@ export function TransactionsPage() {
       '',
       `${tf('txPage.import.previewParsedLabel', `识别结果：`)}${pendingImportPreview.parsedCount}${tf('txPage.import.previewRowsMiddle', ` 条（数据行 `)}${pendingImportPreview.dataLines}${tf('txPage.import.previewSkippedMiddle', `，跳过 `)}${pendingImportPreview.skippedCount}）`,
       `${tf('txPage.import.previewImpactHead', `执行影响：新增 `)}${pendingImportPreview.appendCount}${tf('txPage.import.previewUpdatedMiddle', ` 条，更新 `)}${pendingImportPreview.updateCount}${tf('txPage.import.previewSkippedRepeatsMiddle', ` 条，跳过重复 `)}${pendingImportPreview.skippedDuplicateCount}${tf('txPage.import.previewUnitTail', ` 条`)}`,
+      pendingImportPreview.categorySummary,
       '',
       pendingImportPreview.previewLines.length
         ? `${tf('txPage.import.previewSampleHead', `预检样例（前 5 条）：\n`)}${pendingImportPreview.previewLines.map((item, index) => renderLine(item, index)).join('\n')}`
@@ -2638,6 +2682,8 @@ export function TransactionsPage() {
         </div>
       </section>
 
+      <p className="import-confirm-category-summary">{pendingImportPreview.categorySummary}</p>
+
       <section className="import-confirm-section">
         <div className="import-confirm-section-head">
           <strong>{tf('txPage.import.sampleHeading', `预检样例`)}</strong>
@@ -2658,7 +2704,12 @@ export function TransactionsPage() {
                   <span className="import-confirm-row-index">{index + 1}</span>
                   <div className="import-confirm-row-main">
                     <strong>{item.note || tf('txPage.import.noNote', '无备注')}</strong>
-                    <small>{resolveTransactionLocalDay(item.date)}</small>
+                    <div className="import-confirm-row-meta">
+                      <small>{resolveTransactionLocalDay(item.date)}</small>
+                      <span className={`import-confirm-row-origin is-${item.categorySource}`}>
+                        {item.categoryOriginText}
+                      </span>
+                    </div>
                   </div>
                   <span
                     className={`import-confirm-row-amount ${item.type === 'income' ? 'income' : 'expense'}`}
