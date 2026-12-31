@@ -205,6 +205,106 @@ describe('SqlDataSyncGate initial cloud handling', () => {
   });
 });
 
+describe('SqlDataSyncGate 分类规则归一化', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.demoState.isDemo = false;
+    mocks.financeState.transactions = [];
+    mocks.financeState.hasHydrated = true;
+    mocks.memoryState.memories = [];
+    mocks.importRelationalData.mockResolvedValue({ ok: true });
+  });
+
+  it('载入云端账本时丢弃损坏规则,并把有效规则与事件填成完整结构', async () => {
+    mocks.getRelationalBootstrap.mockResolvedValue({
+      ok: true,
+      hasData: true,
+      counts: {},
+      updatedAt: 'rev-1',
+      data: {
+        finance: {
+          transactions: [],
+          categories: [],
+          accounts: [],
+          subscriptions: [],
+          trashedTransactions: [],
+          trashedCategories: [],
+          trashedAccounts: [],
+          balanceChangeEntries: [],
+          trashedSubscriptions: [],
+          categoryLearningRules: [
+            null,
+            { id: 'rule-bad', token: '12345', type: 'expense', categoryId: 'cat-food' },
+            {
+              id: 'rule-good',
+              token: '永辉超市',
+              type: 'expense',
+              categoryId: 'cat-food',
+              hitCount: 1,
+              priority: 12,
+              createdAt: '2026-11-01T00:00:00.000Z',
+              lastAppliedAt: '2026-11-01T00:00:00.000Z'
+            }
+          ],
+          categoryLearningEvents: [
+            null,
+            {
+              id: 'event-good',
+              type: 'expense',
+              fromCategoryId: 'cat-food',
+              toCategoryId: 'cat-shopping',
+              tokens: ['永辉超市'],
+              ruleIds: ['rule-good'],
+              createdAt: '2026-11-01T00:00:00.000Z'
+            }
+          ]
+        },
+        preferences: {},
+        globalMemories: []
+      }
+    });
+
+    render(
+      <SqlDataSyncGate>
+        <div>应用内容</div>
+      </SqlDataSyncGate>
+    );
+
+    expect(await screen.findByText('应用内容')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.useFinanceStore.setState).toHaveBeenCalled());
+    const payload = mocks.useFinanceStore.setState.mock.calls
+      .map((call) => call[0] as Record<string, unknown> | undefined)
+      .find((item) => item && Array.isArray(item.categoryLearningRules));
+
+    expect(payload?.categoryLearningRules).toEqual([
+      {
+        id: 'rule-good',
+        token: '永辉超市',
+        type: 'expense',
+        categoryId: 'cat-food',
+        hitCount: 1,
+        createdAt: '2026-11-01T00:00:00.000Z',
+        lastAppliedAt: '2026-11-01T00:00:00.000Z',
+        enabled: true,
+        priority: 9,
+        excludeTokens: [],
+        source: 'learned'
+      }
+    ]);
+    expect(payload?.categoryLearningEvents).toEqual([
+      {
+        id: 'event-good',
+        createdAt: '2026-11-01T00:00:00.000Z',
+        type: 'expense',
+        fromCategoryId: 'cat-food',
+        toCategoryId: 'cat-shopping',
+        tokens: ['永辉超市'],
+        ruleIds: ['rule-good']
+      }
+    ]);
+  });
+});
+
 /*
  * 这两条是一对,必须一起看:
  *   · 第一条钉住"纯本地偏好不触发上传" —— 改之前它会失败(会多出第 2 次调用);

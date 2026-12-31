@@ -46,6 +46,10 @@ import {
   sanitizeWebdavConfig
 } from '../../shared/lib/backup';
 import { BACKUP_ICON_URL, RESTORE_ICON_URL } from '../../shared/config/brandAssets';
+import {
+  normalizeCategoryLearningEvents,
+  normalizeCategoryLearningRules
+} from '../../shared/lib/categoryLearning';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { useAppPreferences } from '../../shared/store/useAppPreferences';
 import { useGlobalMemoryStore } from '../../shared/store/useGlobalMemoryStore';
@@ -638,10 +642,10 @@ export function DatabaseSettingsPage() {
       });
       useFinanceStore.setState({
         categoryLearningRules: Array.isArray(restoredPreferences.categoryLearningRules)
-          ? (restoredPreferences.categoryLearningRules as never)
+          ? normalizeCategoryLearningRules(restoredPreferences.categoryLearningRules)
           : categoryLearningRules,
         categoryLearningEvents: Array.isArray(restoredPreferences.categoryLearningEvents)
-          ? (restoredPreferences.categoryLearningEvents as never)
+          ? normalizeCategoryLearningEvents(restoredPreferences.categoryLearningEvents)
           : categoryLearningEvents
       });
     }

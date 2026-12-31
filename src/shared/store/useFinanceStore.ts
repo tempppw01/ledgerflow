@@ -20,6 +20,8 @@ import { advanceSubscriptionDate } from '../lib/subscriptionSchedule';
 import { roundMoney } from '../lib/money';
 import {
   applyCategoryCorrection,
+  normalizeCategoryLearningEvents,
+  normalizeCategoryLearningRules,
   suggestCategoryFromRules,
   upsertCategoryLearningRule,
   type CategoryLearningEvent,
@@ -1902,12 +1904,16 @@ export const useFinanceStore = create<FinanceState>()(
           categoryLearningRules: Array.isArray(
             (incoming as Partial<FinanceState>).categoryLearningRules
           )
-            ? (incoming as Partial<FinanceState>).categoryLearningRules || []
+            ? normalizeCategoryLearningRules(
+                (incoming as Partial<FinanceState>).categoryLearningRules
+              )
             : currentState.categoryLearningRules,
           categoryLearningEvents: Array.isArray(
             (incoming as Partial<FinanceState>).categoryLearningEvents
           )
-            ? (incoming as Partial<FinanceState>).categoryLearningEvents || []
+            ? normalizeCategoryLearningEvents(
+                (incoming as Partial<FinanceState>).categoryLearningEvents
+              )
             : currentState.categoryLearningEvents
         };
       }

@@ -180,6 +180,121 @@ function normalizePriority(raw: unknown): number {
   return Math.max(0, Math.min(MAX_PRIORITY, Math.trunc(numeric)));
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeRuleTimestamp(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) return new Date(0).toISOString();
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? new Date(time).toISOString() : new Date(0).toISOString();
+}
+
+/**
+ * 归一化从本地持久化 / 备份 / SQL 同步拿到的规则列表。
+ *
+ * 过滤掉缺字段、非法类型和无法匹配的空关键词;把关键词、优先级、排除词、时间戳与
+ * 计数修正到引擎期望的形状。重复 id 或同类型同关键词只保留排序更靠前的一条,
+ * 防止一条坏规则让规则面板排序或批量回填空指针崩溃。输出顺序与规则优先级一致。
+ */
+export function normalizeCategoryLearningRules(raw: unknown): CategoryLearningRule[] {
+  if (!Array.isArray(raw)) return [];
+  const candidates: CategoryLearningRule[] = [];
+
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    const token = normalizeCategoryLearningToken(item.token);
+    const categoryId = typeof item.categoryId === 'string' ? item.categoryId.trim() : '';
+    const type = item.type as TransactionType;
+    if (!id || !token || !categoryId || !VALID_TYPES.has(type)) continue;
+
+    const createdAt = normalizeRuleTimestamp(item.createdAt);
+    const lastAppliedAt = normalizeRuleTimestamp(item.lastAppliedAt);
+    candidates.push({
+      id,
+      token,
+      type,
+      categoryId,
+      hitCount: Math.max(0, Math.floor(Number(item.hitCount) || 0)),
+      createdAt,
+      lastAppliedAt,
+      enabled: item.enabled !== false,
+      priority: normalizePriority(item.priority),
+      excludeTokens: normalizeExcludeTokens(item.excludeTokens),
+      source: item.source === 'manual' ? 'manual' : 'learned'
+    });
+  }
+
+  candidates.sort(compareCategoryLearningRules);
+  const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
+  const normalized: CategoryLearningRule[] = [];
+  for (const rule of candidates) {
+    const key = `${rule.type}::${rule.token}`;
+    if (seenIds.has(rule.id) || seenKeys.has(key)) continue;
+    seenIds.add(rule.id);
+    seenKeys.add(key);
+    normalized.push(rule);
+  }
+  return normalized;
+}
+
+/**
+ * 归一化分类学习事件(撤销记录)。
+ *
+ * 保留最近 200 条(与 store 写入上限一致),过滤无效条目/重复 id,并清洗时间、
+ * 令牌与规则 id;undoLatestCategoryLearning 依赖的 ruleIds 不会包含非字符串。
+ */
+export function normalizeCategoryLearningEvents(raw: unknown): CategoryLearningEvent[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const normalized: CategoryLearningEvent[] = [];
+
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    const type = item.type as TransactionType;
+    const fromCategoryId =
+      typeof item.fromCategoryId === 'string' ? item.fromCategoryId.trim() : '';
+    const toCategoryId = typeof item.toCategoryId === 'string' ? item.toCategoryId.trim() : '';
+    if (!id || !toCategoryId || !VALID_TYPES.has(type) || seen.has(id)) continue;
+
+    const tokens = Array.isArray(item.tokens)
+      ? [
+          ...new Set(
+            item.tokens
+              .filter((token): token is string => typeof token === 'string')
+              .map((token) => token.trim())
+              .filter(Boolean)
+          )
+        ]
+      : [];
+    const ruleIds = Array.isArray(item.ruleIds)
+      ? [
+          ...new Set(
+            item.ruleIds
+              .filter((ruleId): ruleId is string => typeof ruleId === 'string')
+              .map((ruleId) => ruleId.trim())
+              .filter(Boolean)
+          )
+        ]
+      : [];
+    seen.add(id);
+    normalized.push({
+      id,
+      createdAt: normalizeRuleTimestamp(item.createdAt),
+      type,
+      fromCategoryId,
+      toCategoryId,
+      tokens,
+      ruleIds
+    });
+  }
+
+  return normalized.slice(0, 200);
+}
+
 function timeValue(value: string | undefined): number {
   const time = Date.parse(value || '');
   return Number.isFinite(time) ? time : 0;

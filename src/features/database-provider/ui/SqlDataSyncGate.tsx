@@ -6,6 +6,10 @@ import {
 } from '../../../shared/api/relationalDataClient';
 import { useAppPreferences } from '../../../shared/store/useAppPreferences';
 import { LEDGER_BASE_CURRENCIES, type LedgerBaseCurrency } from '../../../shared/lib/format';
+import {
+  normalizeCategoryLearningEvents,
+  normalizeCategoryLearningRules
+} from '../../../shared/lib/categoryLearning';
 import { type FinanceDataSnapshot, useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { useGlobalMemoryStore } from '../../../shared/store/useGlobalMemoryStore';
 import { useSmartBudgetStore } from '../../../shared/store/useSmartBudgetStore';
@@ -193,10 +197,10 @@ export function SqlDataSyncGate({ children }: SqlDataSyncGateProps) {
           useFinanceStore.getState().replaceAllData(finance as unknown as FinanceDataSnapshot);
           useFinanceStore.setState({
             categoryLearningRules: Array.isArray(finance.categoryLearningRules)
-              ? (finance.categoryLearningRules as never[])
+              ? normalizeCategoryLearningRules(finance.categoryLearningRules)
               : [],
             categoryLearningEvents: Array.isArray(finance.categoryLearningEvents)
-              ? (finance.categoryLearningEvents as never[])
+              ? normalizeCategoryLearningEvents(finance.categoryLearningEvents)
               : []
           });
           useGlobalMemoryStore.getState().replaceAllData(globalMemories as never[]);
