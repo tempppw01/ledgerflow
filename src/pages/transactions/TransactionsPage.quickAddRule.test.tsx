@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import '../../i18n';
@@ -99,5 +99,14 @@ describe('交易页 · 快速记账规则建议', () => {
     expect(shoppingRadio.checked).toBe(true);
     expect(foodRadio.checked).toBe(false);
     expect(within(dialog).queryByText(/规则建议：/)).toBeNull();
+
+    fireEvent.change(within(dialog).getByLabelText('金额'), {
+      target: { value: '50' }
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: '完成记账' }));
+    await waitFor(() => {
+      expect(useFinanceStore.getState().transactions).toHaveLength(1);
+    });
+    expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBe(1);
   });
 });

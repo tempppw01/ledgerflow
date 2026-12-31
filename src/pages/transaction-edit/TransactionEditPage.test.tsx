@@ -20,7 +20,8 @@ const updateTransactionMock = vi.fn();
 const storeSpies = vi.hoisted(() => ({
   addTransaction: vi.fn(),
   updateTransaction: vi.fn(),
-  clearCategoryLearning: vi.fn()
+  clearCategoryLearning: vi.fn(),
+  recordCategoryRuleApplications: vi.fn()
 }));
 
 vi.mock('react-router-dom', async () => {
@@ -50,7 +51,8 @@ vi.mock('../../shared/store/useFinanceStore', () => ({
       ],
       addTransaction: storeSpies.addTransaction,
       updateTransaction: storeSpies.updateTransaction,
-      clearCategoryLearning: storeSpies.clearCategoryLearning
+      clearCategoryLearning: storeSpies.clearCategoryLearning,
+      recordCategoryRuleApplications: storeSpies.recordCategoryRuleApplications
     })
 }));
 
@@ -81,6 +83,7 @@ describe('TransactionEditPage 的保存接线', () => {
     updateTransactionMock.mockReset();
     storeSpies.addTransaction.mockReset();
     storeSpies.updateTransaction.mockReset();
+    storeSpies.recordCategoryRuleApplications.mockReset();
     storeSpies.addTransaction.mockReturnValue('tx-new');
     localStorage.clear();
   });
@@ -164,5 +167,13 @@ describe('TransactionEditPage 的保存接线', () => {
     fireEvent.click(screen.getByRole('button', { name: '使用' }));
     expect(categorySelect.value).toBe('cat-shopping');
     expect(screen.queryByText(/规则建议：/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('交易金额'), { target: { value: '88' } });
+    const form = categorySelect.closest('form');
+    fireEvent.submit(form as HTMLFormElement);
+    await waitFor(() => {
+      expect(storeSpies.addTransaction).toHaveBeenCalledTimes(1);
+    });
+    expect(storeSpies.recordCategoryRuleApplications).toHaveBeenCalledWith(['rule-supermarket']);
   });
 });

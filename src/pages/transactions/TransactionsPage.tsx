@@ -582,6 +582,7 @@ export function TransactionsPage() {
   const [quickAddCalculatedAmount, setQuickAddCalculatedAmount] = useState<number | null>(null);
   const [quickAddDate, setQuickAddDate] = useState(initialQuickDraft?.date ?? quickAddDefaultDate);
   const [quickAddNote, setQuickAddNote] = useState(initialQuickDraft?.note ?? '');
+  const [quickAddRuleAppliedId, setQuickAddRuleAppliedId] = useState('');
   const [quickAddErrorKey, setQuickAddErrorKey] = useState('');
   const [quickAddDraftStatus, setQuickAddDraftStatus] = useState(
     initialQuickDraft ? tf('txPage.quickAdd.draftRestored', '已恢复未完成草稿') : ''
@@ -1067,7 +1068,8 @@ export function TransactionsPage() {
     return {
       categoryId: suggestion.categoryId,
       categoryName: quickCategoryLabels.get(suggestion.categoryId) || category.name,
-      token: suggestion.token
+      token: suggestion.token,
+      ruleId: suggestion.ruleId
     };
   }, [
     categoryLearningRules,
@@ -1145,6 +1147,7 @@ export function TransactionsPage() {
     setQuickAddCalculatedAmount(null);
     setQuickAddDate(quickAddDefaultDate);
     setQuickAddNote('');
+    setQuickAddRuleAppliedId('');
     setQuickAddErrorKey('');
     setQuickAddDraftStatus('');
     clearQuickTransactionDraft(user.ledgerUserId);
@@ -1314,6 +1317,10 @@ export function TransactionsPage() {
     const transactionId = addTransaction(
       buildQuickAddTransaction(draft, t('transactions.quickAdd.defaultNote'))
     );
+    if (quickAddRuleAppliedId) {
+      recordCategoryRuleApplications([quickAddRuleAppliedId]);
+      setQuickAddRuleAppliedId('');
+    }
 
     setPage(1);
     setLastAddedTransactionId(transactionId);
@@ -3369,7 +3376,10 @@ export function TransactionsPage() {
                     type="button"
                     className={quickAddType === 'expense' ? 'is-active' : ''}
                     aria-pressed={quickAddType === 'expense'}
-                    onClick={() => setQuickAddType('expense')}
+                    onClick={() => {
+                      setQuickAddType('expense');
+                      setQuickAddRuleAppliedId('');
+                    }}
                   >
                     {tf('txPage.quickAdd.expense', `支出`)}
                   </button>
@@ -3377,7 +3387,10 @@ export function TransactionsPage() {
                     type="button"
                     className={quickAddType === 'income' ? 'is-active' : ''}
                     aria-pressed={quickAddType === 'income'}
-                    onClick={() => setQuickAddType('income')}
+                    onClick={() => {
+                      setQuickAddType('income');
+                      setQuickAddRuleAppliedId('');
+                    }}
                   >
                     {tf('txPage.quickAdd.income', `收入`)}
                   </button>
@@ -3452,6 +3465,7 @@ export function TransactionsPage() {
                             value={item.id}
                             onChange={() => {
                               setQuickAddCategoryId(item.id);
+                              setQuickAddRuleAppliedId('');
                               setQuickAddErrorKey('');
                             }}
                           />
@@ -3497,7 +3511,10 @@ export function TransactionsPage() {
                       id="quick-add-note"
                       placeholder={tf('txPage.quickAdd.optional', '可选')}
                       value={quickAddNote}
-                      onChange={(event) => setQuickAddNote(event.target.value)}
+                      onChange={(event) => {
+                        setQuickAddNote(event.target.value);
+                        setQuickAddRuleAppliedId('');
+                      }}
                     />
                   </div>
                 </div>
@@ -3513,6 +3530,7 @@ export function TransactionsPage() {
                       type="button"
                       onClick={() => {
                         setQuickAddCategoryId(quickAddRuleSuggestion.categoryId);
+                        setQuickAddRuleAppliedId(quickAddRuleSuggestion.ruleId);
                         setQuickAddErrorKey('');
                       }}
                     >

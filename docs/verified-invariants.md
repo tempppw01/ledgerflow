@@ -1595,8 +1595,8 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 | `features/category-rules/ui/CategoryRulePanel.test.tsx`       | 规则面板支持手动添加、改分类、优先级、排除词、启停、删除与试算解释;无效输入不落库;历史回填先预览再确认,跳过退款且不新增规则,应用后显示已应用次数;支持搜索/启停筛选与撤销删除 |
 | `shared/lib/billImport.category.test.ts`                      | 导入时学习规则优先于关键词;排除词、停用或目标分类已删除时回退关键词/默认分类;每行返回规则/关键词/默认来源;跳过原因拆成中性转账/失败状态/非法金额等分别计数                   |
 | `pages/transactions/TransactionsPage.importCategory.test.tsx` | 页面级导入流程中,预检展示的分类来源与真正写入的分类一致;学习规则不会被交易页旧关键词表二次覆盖;确认导入后只给实际落库的规则行累计应用次数;中性转账行被跳过时在预检中明确说明 |
-| `pages/transactions/TransactionsPage.quickAddRule.test.tsx`   | 快速记账输入备注命中规则时展示建议分类;未点「使用」不自动改分类,点击后才切换                                                                                                 |
-| `pages/transaction-edit/TransactionEditPage.test.tsx`         | 新增/编辑流水时输入备注命中规则给出分类建议;未点「使用」不改分类,点击后才切换                                                                                                |
+| `pages/transactions/TransactionsPage.quickAddRule.test.tsx`   | 快速记账输入备注命中规则时展示建议分类;未点「使用」不自动改分类,点击后才切换;真正保存后才累计规则应用次数                                                                    |
+| `pages/transaction-edit/TransactionEditPage.test.tsx`         | 新增/编辑流水时输入备注命中规则给出分类建议;未点「使用」不改分类,点击后才切换;真正保存后才累计规则应用次数                                                                   |
 | `shared/lib/categoryLearning.normalization.test.ts`           | 规则/事件归一化:过滤坏条目、清洗关键词/优先级/排除词/时间、重复 id 与键去重保留排名更高者、事件限 200 条且幂等                                                               |
 | `features/database-provider/ui/SqlDataSyncGate.test.tsx`      | 云端引导载入时丢弃损坏规则,并把有效规则/事件归一化后再写入 store                                                                                                             |
 
@@ -1607,6 +1607,6 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 - **导入分类只有一条计算链**:解析器按「学习规则 → 关键词 → 默认分类」算出结果后,页面只校验分类仍存在,不再跑第二套关键词表 —— 预检显示什么,写入就是什么。
 - **历史回填先预览后应用**:只改交易的 `categoryId`,跳过退款/冲正与目标分类已不存在的行;不改金额、余额、日期,不写学习事件也不新建规则,确认后才通过批量更新写入账本。
 - **规则/事件入库前先归一化**:本地水合、备份恢复与 SQL 引导载入都走同一套 `normalizeCategoryLearningRules/Events`,坏条目不会进入 store,也不会让规则排序、匹配或回填出现空指针。
-- **规则应用次数只在确认写入后累计**:导入按真正新增/更新的来源行(`appliedSourceIndices`)记账,历史回填只统计实际改到的行;预览/试算不改变计数。`appliedCount` 独立于「学习次数」`hitCount`,并参与置信度计算。
+- **规则应用次数只在确认写入后累计**:导入按真正新增/更新的来源行(`appliedSourceIndices`)记账,历史回填只统计实际改到的行;快速记账/编辑表单点了「使用」并成功保存才计数,改备注/类型/分类会清除待计数的规则;预览/试算不改变计数。`appliedCount` 独立于「学习次数」`hitCount`,并参与置信度计算。
 - **跳过不是无原因**:解析器把跳过拆成 `meta / malformed / invalidStatus / neutral / invalidAmount / fullyRefunded / invalidDate`;不计收支/转账行仍按既有语义跳过,但预检与导入报告会明确展示数量,不再静默。
 - **删除规则可撤销**:面板删除后保留被删规则的完整快照(命中/应用次数、优先级、排除词),撤销即按原 id 恢复并重新归一化;同一 id 不会重复堆积。

@@ -233,6 +233,7 @@ export function TransactionEditPage() {
   const accounts = useFinanceStore((s) => s.accounts);
   const transactions = useFinanceStore((s) => s.transactions);
   const categoryLearningRules = useFinanceStore((s) => s.categoryLearningRules);
+  const recordCategoryRuleApplications = useFinanceStore((s) => s.recordCategoryRuleApplications);
   const addTransaction = useFinanceStore((s) => s.addTransaction);
   const updateTransaction = useFinanceStore((s) => s.updateTransaction);
   const clearCategoryLearning = useFinanceStore((s) => s.clearCategoryLearning);
@@ -291,6 +292,7 @@ export function TransactionEditPage() {
   const [formError, setFormError] = useState('');
   const [recognizing, setRecognizing] = useState(false);
   const [suggestion, setSuggestion] = useState<RecognitionSuggestion | null>(null);
+  const [ruleAppliedId, setRuleAppliedId] = useState('');
   const amountInputRef = useRef<HTMLInputElement | null>(null);
   const [draftStatus, setDraftStatus] = useState(
     initialDraft ? tf('transactions.edit.draftRestored', '已恢复未完成草稿') : ''
@@ -367,7 +369,8 @@ export function TransactionEditPage() {
     return {
       categoryId: category.id,
       categoryName: category.name,
-      token: suggestion.token
+      token: suggestion.token,
+      ruleId: suggestion.ruleId
     };
   }, [categories, categoryId, categoryLearningRules, merchantOrderNo, note, orderNo, type]);
 
@@ -566,6 +569,9 @@ export function TransactionEditPage() {
       addTransaction(payload);
       clearTransactionDraft(draftStorageId);
     }
+    if (ruleAppliedId) {
+      recordCategoryRuleApplications([ruleAppliedId]);
+    }
     /*
      * 保存成功后跳回列表,并把「保存了什么」交给列表页去提示。
      *
@@ -622,9 +628,10 @@ export function TransactionEditPage() {
                   id="tx-type"
                   aria-label={tf('transactions.edit.typeAria', '交易类型')}
                   value={type}
-                  onChange={(e) =>
-                    setType(e.target.value as 'income' | 'expense' | 'budget' | 'repayment')
-                  }
+                  onChange={(e) => {
+                    setType(e.target.value as 'income' | 'expense' | 'budget' | 'repayment');
+                    setRuleAppliedId('');
+                  }}
                 >
                   <option value="expense">{tf('transactions.table.type.expense', '支出')}</option>
                   <option value="income">{tf('transactions.table.type.income', '收入')}</option>
@@ -659,6 +666,7 @@ export function TransactionEditPage() {
                   value={categoryId}
                   onChange={(e) => {
                     setCategoryId(e.target.value);
+                    setRuleAppliedId('');
                   }}
                   required
                 >
@@ -844,7 +852,10 @@ export function TransactionEditPage() {
                   aria-label={tf('transactions.edit.noteAria', '交易备注')}
                   placeholder={tf('transactions.edit.notePlaceholder', '例如：工作日午餐')}
                   value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  onChange={(e) => {
+                    setNote(e.target.value);
+                    setRuleAppliedId('');
+                  }}
                 />
                 <div className="row" style={{ marginTop: 8 }}>
                   <button
@@ -876,7 +887,10 @@ export function TransactionEditPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setCategoryId(ruleCategorySuggestion.categoryId)}
+                      onClick={() => {
+                        setCategoryId(ruleCategorySuggestion.categoryId);
+                        setRuleAppliedId(ruleCategorySuggestion.ruleId);
+                      }}
                     >
                       {tf('transactions.edit.ruleApply', '使用')}
                     </button>
