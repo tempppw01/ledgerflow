@@ -11,10 +11,12 @@ import {
 import {
   buildCategoryRulesExport,
   downloadCategoryRulesFile,
+  mergeCategoryLearningRules,
   parseCategoryRulesImport
 } from '../../../shared/lib/categoryRulesTransfer';
 import { useTFallback, type TfFallback } from '../../../shared/lib/useTFallback';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
 
 const TRANSACTION_TYPES: TransactionType[] = ['expense', 'income', 'budget', 'repayment'];
 const TYPE_FALLBACK: Record<TransactionType, string> = {
@@ -108,6 +110,11 @@ export function CategoryRulePanel() {
   const [ruleQuery, setRuleQuery] = useState('');
   const [ruleStatusFilter, setRuleStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [removedRule, setRemovedRule] = useState<CategoryLearningRule | null>(null);
+  const [pendingRuleImport, setPendingRuleImport] = useState<{
+    rules: CategoryLearningRule[];
+    addedCount: number;
+    updatedCount: number;
+  } | null>(null);
   const ruleFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const addCategories = useMemo(() => categoriesForType(categories, type), [categories, type]);
@@ -347,16 +354,14 @@ export function CategoryRulePanel() {
         });
         return;
       }
-      const result = importRules(imported);
-      setNotice({
-        text: fill(
-          tf(
-            'dataBackup.categoryRules.rulesImported',
-            '已导入规则：新增 {added} 条，更新 {updated} 条'
-          ),
-          { added: result.addedCount, updated: result.updatedCount }
-        ),
-        tone: 'success'
+      const plan = mergeCategoryLearningRules(
+        useFinanceStore.getState().categoryLearningRules,
+        imported
+      );
+      setPendingRuleImport({
+        rules: imported,
+        addedCount: plan.addedCount,
+        updatedCount: plan.updatedCount
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -367,6 +372,22 @@ export function CategoryRulePanel() {
         tone: 'error'
       });
     }
+  };
+
+  const handleConfirmRuleImport = () => {
+    if (!pendingRuleImport) return;
+    const result = importRules(pendingRuleImport.rules);
+    setPendingRuleImport(null);
+    setNotice({
+      text: fill(
+        tf(
+          'dataBackup.categoryRules.rulesImported',
+          '已导入规则：新增 {added} 条，更新 {updated} 条'
+        ),
+        { added: result.addedCount, updated: result.updatedCount }
+      ),
+      tone: 'success'
+    });
   };
 
   const suggestion = evaluation.suggestion;
@@ -1094,6 +1115,28 @@ export function CategoryRulePanel() {
           )}
         </div>
       </section>
+      <ConfirmDialog
+        open={Boolean(pendingRuleImport)}
+        title={tf('dataBackup.categoryRules.importConfirmTitle', '确认导入分类规则')}
+        description={
+          pendingRuleImport
+            ? fill(
+                tf(
+                  'dataBackup.categoryRules.importConfirmBody',
+                  '将新增 {added} 条、更新 {updated} 条规则；匹配 id 或“类型+关键词”的本地规则会被文件内容覆盖，其余本地规则保留。'
+                ),
+                {
+                  added: pendingRuleImport.addedCount,
+                  updated: pendingRuleImport.updatedCount
+                }
+              )
+            : ''
+        }
+        confirmText={tf('dataBackup.categoryRules.importConfirmAction', '确认导入')}
+        cancelText={tf('dataBackup.categoryRules.importConfirmCancel', '取消')}
+        onConfirm={handleConfirmRuleImport}
+        onCancel={() => setPendingRuleImport(null)}
+      />
     </section>
   );
 }

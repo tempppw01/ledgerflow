@@ -356,6 +356,12 @@ describe('CategoryRulePanel', () => {
     } as unknown as File;
     fireEvent.change(fileInput, { target: { files: [file] } });
 
+    const dialog = await screen.findByRole('dialog', { name: '确认导入分类规则' });
+    expect(dialog.textContent).toContain('将新增 1 条、更新 1 条规则');
+    // 确认前不写回 store
+    expect(useFinanceStore.getState().categoryLearningRules).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '确认导入' }));
+
     await waitFor(() => {
       expect(screen.getByText('已导入规则：新增 1 条，更新 1 条')).toBeTruthy();
     });
