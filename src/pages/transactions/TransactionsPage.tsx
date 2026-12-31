@@ -2638,7 +2638,9 @@ export function TransactionsPage() {
     for (const inference of pendingImport.categoryInferences ?? []) {
       inferenceCounts[inference.source] += 1;
     }
-    const allRows = pendingImport.normalizedParsed.slice(0, 200).map((item, index) => {
+    // 先为全部解析行建立筛选所需的轻量展示信息,界面渲染时再截断到 200 条,
+    // 否则第 201 行之后的关键词会「搜不到」,让用户误以为账单里没有那一行。
+    const allRows = pendingImport.normalizedParsed.map((item, index) => {
       const inference = pendingImport.categoryInferences[index];
       const source = inference?.source ?? 'default';
       const categoryName =
@@ -2912,12 +2914,12 @@ export function TransactionsPage() {
               <span className="import-confirm-all-count">
                 {tf('txPage.import.filterRowsCount', '显示 {shown} / {total} 条')
                   .replace('{shown}', String(filteredImportPreviewRows.length))
-                  .replace('{total}', String(pendingImportPreview.allRows.length))}
+                  .replace('{total}', String(pendingImportPreview.allRowsTotal))}
               </span>
             </div>
             {filteredImportPreviewRows.length > 0 ? (
               <div className="import-confirm-all-list">
-                {filteredImportPreviewRows.map((item) => {
+                {filteredImportPreviewRows.slice(0, 200).map((item) => {
                   const sign = item.type === 'income' ? '+' : '-';
                   return (
                     <div
@@ -2947,11 +2949,11 @@ export function TransactionsPage() {
                 {tf('txPage.import.filterRowsEmpty', '没有符合筛选条件的解析结果。')}
               </p>
             )}
-            {pendingImportPreview.allRowsTotal > pendingImportPreview.allRows.length ? (
+            {filteredImportPreviewRows.length > 200 ? (
               <p className="import-confirm-all-more">
                 {tf('txPage.import.allRowsTruncated', '仅显示前 {shown} 条，共 {total} 条。')
-                  .replace('{shown}', String(pendingImportPreview.allRows.length))
-                  .replace('{total}', String(pendingImportPreview.allRowsTotal))}
+                  .replace('{shown}', '200')
+                  .replace('{total}', String(filteredImportPreviewRows.length))}
               </p>
             ) : null}
           </details>

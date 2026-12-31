@@ -239,4 +239,36 @@ describe('交易页 · 账单导入分类与来源', () => {
     expect(within(dialog).getByText('显示 0 / 7 条')).toBeTruthy();
     expect(within(dialog).getByText('没有符合筛选条件的解析结果。')).toBeTruthy();
   });
+
+  it('超过 200 条时仍可在全部解析结果中筛选,并保留原始行号', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+    fireEvent.click(screen.getByRole('button', { name: '导入微信' }));
+
+    const manyCsv = [
+      header,
+      ...Array.from(
+        { length: 205 },
+        (_, index) =>
+          `2026-11-20 10:00:00,商户消费,商家${index},商品,支出,${10 + index}.00,零钱,支付成功,B${index},C${index},备注${index}`
+      )
+    ].join('\n');
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = {
+      name: 'many-rows.csv',
+      arrayBuffer: async () => new TextEncoder().encode(manyCsv).buffer
+    } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const dialog = await screen.findByRole('dialog', { name: '第 2 步：导入预检确认' });
+    fireEvent.change(within(dialog).getByLabelText('筛选解析结果'), {
+      target: { value: '备注204' }
+    });
+
+    expect(within(dialog).getByText('显示 1 / 205 条')).toBeTruthy();
+    const rows = dialog.querySelectorAll('.import-confirm-all-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].querySelector('.import-confirm-all-index')?.textContent).toBe('205');
+    expect(rows[0].textContent).toContain('备注204');
+  });
 });
