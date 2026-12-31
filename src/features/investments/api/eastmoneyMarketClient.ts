@@ -558,7 +558,7 @@ export async function fetchEastmoneyIndexTrend(
     .filter((item): item is EastmoneyMarketTrendPoint => Boolean(item));
 }
 
-export async function fetchEastmoneyIndexHistory(
+async function requestEastmoneyIndexHistory(
   secId: string,
   options: {
     range?: EastmoneyMarketHistoryRange;
@@ -597,6 +597,30 @@ export async function fetchEastmoneyIndexHistory(
       };
     })
     .filter((item): item is EastmoneyMarketHistoryPoint => Boolean(item));
+}
+
+const eastmoneyIndexHistoryInFlight = new Map<string, Promise<EastmoneyMarketHistoryPoint[]>>();
+
+export function fetchEastmoneyIndexHistory(
+  secId: string,
+  options: {
+    range?: EastmoneyMarketHistoryRange;
+    startDate?: string;
+    endDate?: string;
+  } = {}
+): Promise<EastmoneyMarketHistoryPoint[]> {
+  const key = [secId, options.range ?? '', options.startDate ?? '', options.endDate ?? ''].join(
+    '|'
+  );
+  const inFlight = eastmoneyIndexHistoryInFlight.get(key);
+  if (inFlight) return inFlight;
+  const request = requestEastmoneyIndexHistory(secId, options).finally(() => {
+    if (eastmoneyIndexHistoryInFlight.get(key) === request) {
+      eastmoneyIndexHistoryInFlight.delete(key);
+    }
+  });
+  eastmoneyIndexHistoryInFlight.set(key, request);
+  return request;
 }
 
 async function requestEastmoneyMarketOverview(
@@ -685,10 +709,11 @@ export function fetchEastmoneyStockSearch(
 ): Promise<EastmoneyStockSearchResult[]> {
   const normalizedQuery = String(query || '').trim();
   if (!normalizedQuery) return Promise.resolve([]);
-  const key = `${normalizedQuery}::${pageSize}`;
+  const normalizedPageSize = Math.min(12, Math.max(1, pageSize));
+  const key = `${normalizedQuery}::${normalizedPageSize}`;
   const inFlight = stockSearchInFlight.get(key);
   if (inFlight) return inFlight;
-  const request = requestEastmoneyStockSearch(normalizedQuery, pageSize).finally(() => {
+  const request = requestEastmoneyStockSearch(normalizedQuery, normalizedPageSize).finally(() => {
     if (stockSearchInFlight.get(key) === request) {
       stockSearchInFlight.delete(key);
     }
@@ -753,7 +778,7 @@ export function fetchGlobalMarketOverview(): Promise<GlobalMarketOverview> {
   return request;
 }
 
-export async function fetchGlobalMarketHistory(
+async function requestGlobalMarketHistory(
   indexId: string,
   options: {
     range?: EastmoneyMarketHistoryRange;
@@ -792,6 +817,30 @@ export async function fetchGlobalMarketHistory(
       } satisfies GlobalMarketHistoryPoint;
     })
     .filter((item): item is GlobalMarketHistoryPoint => Boolean(item));
+}
+
+const globalMarketHistoryInFlight = new Map<string, Promise<GlobalMarketHistoryPoint[]>>();
+
+export function fetchGlobalMarketHistory(
+  indexId: string,
+  options: {
+    range?: EastmoneyMarketHistoryRange;
+    startDate?: string;
+    endDate?: string;
+  } = {}
+): Promise<GlobalMarketHistoryPoint[]> {
+  const key = [indexId, options.range ?? '', options.startDate ?? '', options.endDate ?? ''].join(
+    '|'
+  );
+  const inFlight = globalMarketHistoryInFlight.get(key);
+  if (inFlight) return inFlight;
+  const request = requestGlobalMarketHistory(indexId, options).finally(() => {
+    if (globalMarketHistoryInFlight.get(key) === request) {
+      globalMarketHistoryInFlight.delete(key);
+    }
+  });
+  globalMarketHistoryInFlight.set(key, request);
+  return request;
 }
 
 export async function fetchGlobalMarketTrend(indexId: string): Promise<GlobalMarketTrendPoint[]> {

@@ -743,3 +743,72 @@ describe('并发请求同一轮行情(StrictMode 双挂载)', () => {
     expect(next).toHaveLength(5);
   });
 });
+
+describe('历史行情与搜索分页键请求合并', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearEastmoneyMarketQuoteCache();
+  });
+
+  it('同一参数的大盘/全球历史行情并发请求共享一次网络请求', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/market/eastmoney/history')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              data: {
+                klines: ['2026-08-07,3980,4000,4010,3970,120000,300000000,1.00,0.50,20,0.80']
+              }
+            }
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/market/global-history')) {
+        return new Response(
+          JSON.stringify({ data: { points: [{ date: '2026-08-07', value: 100 }] } }),
+          { status: 200 }
+        );
+      }
+      throw new Error('unexpected request: ' + url);
+    });
+
+    const [firstA, firstB] = await Promise.all([
+      fetchEastmoneyIndexHistory('1.000001', { range: '3m' }),
+      fetchEastmoneyIndexHistory('1.000001', { range: '3m' })
+    ]);
+    expect(firstA).toEqual(firstB);
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('/eastmoney/history'))
+    ).toHaveLength(1);
+
+    const [globalA, globalB] = await Promise.all([
+      fetchGlobalMarketHistory('us', { range: '3m' }),
+      fetchGlobalMarketHistory('us', { range: '3m' })
+    ]);
+    expect(globalA).toEqual(globalB);
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('/global-history'))
+    ).toHaveLength(1);
+
+    await fetchEastmoneyIndexHistory('1.000001', { range: '1y' });
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('/eastmoney/history'))
+    ).toHaveLength(2);
+  });
+
+  it('搜索分页大小归一后在途键一致,20 与 12 共用一次请求', async () => {
+    let resolveFirst: (value: Response) => void = () => undefined;
+    const pending = new Promise<Response>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pending);
+
+    const first = fetchEastmoneyStockSearch('茅台', 20);
+    const second = fetchEastmoneyStockSearch('茅台', 12);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resolveFirst(new Response(JSON.stringify({ data: { results: [] } }), { status: 200 }));
+    await Promise.all([first, second]);
+  });
+});
