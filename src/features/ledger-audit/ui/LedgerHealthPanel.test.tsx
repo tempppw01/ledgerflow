@@ -86,7 +86,7 @@ describe('LedgerHealthPanel', () => {
     expect(screen.getByText('发现 1 个错误')).toBeTruthy();
     expect(screen.getByText('错误')).toBeTruthy();
     expect(screen.getByText(/退款\/冲正引用的原交易不存在/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: '查看交易' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: '查看交易：午餐' }).getAttribute('href')).toBe(
       '/transactions?highlight=orphan'
     );
     const exportButton = screen.getByRole('button', {
@@ -150,7 +150,7 @@ describe('LedgerHealthPanel', () => {
 
     expect(screen.getByText('发现 1 个错误')).toBeTruthy();
     expect(screen.getByText('账户余额与流水重算结果不一致：“现金”')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '查看账户' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: '查看账户：现金' }).getAttribute('href')).toBe(
       '/categories-accounts?highlight=acc-cash'
     );
   });

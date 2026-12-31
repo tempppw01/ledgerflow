@@ -1590,7 +1590,7 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 | `store/ledgerCore.integration.test.ts`                        | 真实 store 写入、退款、移入回收站后,复式分录与账户余额审计仍然通过                                                                                                                                                                                                            |
 | `shared/lib/beancountExport.test.ts`                          | 审计有 error 时拒绝导出;期初余额、科目映射、代理/预算/还款方向正确;metadata 转义且输出确定                                                                                                                                                                                    |
 | `shared/lib/ledgerAuditExport.test.ts`                        | 审计报告 JSON 含 schema/时间/币种/计数/问题/账户余额;有 error 时仍可导出且 ok=false                                                                                                                                                                                           |
-| `features/ledger-audit/ui/LedgerHealthPanel.test.tsx`         | 健康检查通过可下载 Beancount;有 error 时禁用标准账本导出并展示问题;只有 warning 仍可导出;问题超过 5 项可展开;有 error 时仍可下载 JSON 审计报告;问题文案按问题码本地化并优先显示交易备注/账户名称;交易/账户问题提供直达链接                                                    |
+| `features/ledger-audit/ui/LedgerHealthPanel.test.tsx`         | 健康检查通过可下载 Beancount;有 error 时禁用标准账本导出并展示问题;只有 warning 仍可导出;问题超过 5 项可展开;有 error 时仍可下载 JSON 审计报告;问题文案按问题码本地化并优先显示交易备注/账户名称;交易/账户问题提供带目标上下文读屏名称的直达链接                              |
 | `shared/lib/categoryLearning.test.ts`                         | 学习 token 归一化;规则排序固定为优先级 > 关键词具体度 > 命中次数 > 最近应用 > id;排除词、停用、多词关键词与手动 upsert 校验;金额上下限闭区间;回填跳过退款与已删分类且按金额匹配;应用次数提升置信度                                                                            |
 | `store/categoryLearning.wiring.test.ts`                       | 真实 store 的改分类学习、撤销、手动增删改、启停、无效规则拦截、规则应用次数累加与删除后恢复(同 id 不重复)                                                                                                                                                                     |
 | `features/category-rules/ui/CategoryRulePanel.test.tsx`       | 规则面板支持手动添加、改分类、优先级、金额区间、排除词、启停、删除与试算解释;无效输入不落库;历史回填先预览再确认,跳过退款且不新增规则,应用后显示已应用次数;支持搜索/启停筛选、撤销删除与规则导出/合并导入(导入前确认数量并预览前 5 条动作)                                    |
@@ -1617,7 +1617,7 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 - **规则应用次数只在确认写入后累计**:导入按真正新增/更新的来源行(`appliedSourceIndices`)记账,历史回填只统计实际改到的行;快速记账/编辑表单点了「使用」并成功保存才计数,改备注/类型/分类或采用 AI 建议覆盖都会清除待计数的规则;预览/试算不改变计数。`appliedCount` 独立于「学习次数」`hitCount`,并参与置信度计算。
 - **金额条件是规则的可选门槛**:`minAmount`/`maxAmount` 为绝对值闭区间;规则设置金额条件但调用方没有金额(或金额不在区间内)时不命中;试算、导入、历史回填与快捷建议共用同一判定;试算命中时展示金额区间,快捷记账/编辑建议随金额是否落在区间内出现或消失。
 - **跳过不是无原因**:解析器把跳过拆成 `meta / malformed / invalidStatus / neutral / invalidAmount / fullyRefunded / invalidDate`;不计收支/转账行仍按既有语义跳过,但预检与导入报告会明确展示数量,不再静默;可复制的导入完成报告同时保留分类来源统计。
-- **预检可以看全貌**:超过 5 条时用原生 `<details>` 展开前 200 条解析结果,每行仍带分类来源;展开列表支持按备注/分类关键词与分类来源筛选并显示匹配数量;超出 200 条明确说明截断,不让用户误以为只导入了这些行。
+- **预检可以看全貌**:超过 5 条时用原生 `<details>` 展开前 200 条解析结果,每行仍带分类来源;展开列表支持按备注/分类关键词与分类来源筛选并显示匹配数量,筛选后保留原始行号;超出 200 条明确说明截断,不让用户误以为只导入了这些行。
 - **删除规则可撤销**:面板删除后保留被删规则的完整快照(命中/应用次数、优先级、排除词),撤销即按原 id 恢复并重新归一化;同一 id 不会重复堆积。
 
 ## 投资行情请求合并(2027-01-01)

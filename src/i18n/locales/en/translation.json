@@ -2058,6 +2058,8 @@
       "moreIssuesExpand": "View remaining {count} issues",
       "viewTransaction": "View transaction",
       "viewAccount": "View account",
+      "viewTransactionAria": "View transaction: {target}",
+      "viewAccountAria": "View account: {target}",
       "export": "Export Beancount",
       "exported": "Exported {filename}",
       "exportFailed": "Export failed: {message}",

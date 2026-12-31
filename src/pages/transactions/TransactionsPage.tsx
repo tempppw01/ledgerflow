@@ -2640,7 +2640,7 @@ export function TransactionsPage() {
                 '{category}',
                 categoryName
               );
-      return { ...item, categorySource: source, categoryOriginText };
+      return { ...item, rowNumber: index + 1, categorySource: source, categoryOriginText };
     });
     const previewLines = allRows.slice(0, 5);
     const allRowsTotal = pendingImport.normalizedParsed.length;
@@ -2893,14 +2893,14 @@ export function TransactionsPage() {
             </div>
             {filteredImportPreviewRows.length > 0 ? (
               <div className="import-confirm-all-list">
-                {filteredImportPreviewRows.map((item, index) => {
+                {filteredImportPreviewRows.map((item) => {
                   const sign = item.type === 'income' ? '+' : '-';
                   return (
                     <div
-                      key={`all-${index}-${item.date}-${item.amount}`}
+                      key={`all-${item.rowNumber}-${item.date}-${item.amount}`}
                       className="import-confirm-all-row"
                     >
-                      <span className="import-confirm-all-index">{index + 1}</span>
+                      <span className="import-confirm-all-index">{item.rowNumber}</span>
                       <div className="import-confirm-all-main">
                         <strong>{item.note || tf('txPage.import.noNote', '无备注')}</strong>
                         <small>{resolveTransactionLocalDay(item.date)}</small>

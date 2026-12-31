@@ -196,6 +196,13 @@ export function LedgerHealthPanel() {
                 <a
                   className="ledger-health-issue-link"
                   href={`/transactions?highlight=${encodeURIComponent(issue.transactionId)}`}
+                  aria-label={tf(
+                    'dataBackup.ledger.viewTransactionAria',
+                    '查看交易：{target}'
+                  ).replace(
+                    '{target}',
+                    issueTargets.transactions.get(issue.transactionId) || issue.transactionId
+                  )}
                 >
                   {tf('dataBackup.ledger.viewTransaction', '查看交易')}
                 </a>
@@ -203,6 +210,10 @@ export function LedgerHealthPanel() {
                 <a
                   className="ledger-health-issue-link"
                   href={`/categories-accounts?highlight=${encodeURIComponent(issue.accountId)}`}
+                  aria-label={tf('dataBackup.ledger.viewAccountAria', '查看账户：{target}').replace(
+                    '{target}',
+                    issueTargets.accounts.get(issue.accountId) || issue.accountId
+                  )}
                 >
                   {tf('dataBackup.ledger.viewAccount', '查看账户')}
                 </a>
@@ -237,6 +248,13 @@ export function LedgerHealthPanel() {
                   <a
                     className="ledger-health-issue-link"
                     href={`/transactions?highlight=${encodeURIComponent(issue.transactionId)}`}
+                    aria-label={tf(
+                      'dataBackup.ledger.viewTransactionAria',
+                      '查看交易：{target}'
+                    ).replace(
+                      '{target}',
+                      issueTargets.transactions.get(issue.transactionId) || issue.transactionId
+                    )}
                   >
                     {tf('dataBackup.ledger.viewTransaction', '查看交易')}
                   </a>
@@ -244,6 +262,13 @@ export function LedgerHealthPanel() {
                   <a
                     className="ledger-health-issue-link"
                     href={`/categories-accounts?highlight=${encodeURIComponent(issue.accountId)}`}
+                    aria-label={tf(
+                      'dataBackup.ledger.viewAccountAria',
+                      '查看账户：{target}'
+                    ).replace(
+                      '{target}',
+                      issueTargets.accounts.get(issue.accountId) || issue.accountId
+                    )}
                   >
                     {tf('dataBackup.ledger.viewAccount', '查看账户')}
                   </a>

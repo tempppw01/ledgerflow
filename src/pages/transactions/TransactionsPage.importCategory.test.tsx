@@ -172,6 +172,9 @@ describe('交易页 · 账单导入分类与来源', () => {
     });
     expect(within(dialog).getByText('显示 1 / 7 条')).toBeTruthy();
     expect(dialog.querySelectorAll('.import-confirm-all-row')).toHaveLength(1);
+    expect(
+      dialog.querySelector('.import-confirm-all-row .import-confirm-all-index')?.textContent
+    ).toBe('2');
 
     fireEvent.change(within(dialog).getByLabelText('筛选解析结果'), {
       target: { value: '' }
