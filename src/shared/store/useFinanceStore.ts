@@ -21,9 +21,12 @@ import { roundMoney } from '../lib/money';
 import {
   applyCategoryCorrection,
   suggestCategoryFromRules,
+  upsertCategoryLearningRule,
   type CategoryLearningEvent,
   type CategoryLearningInput,
-  type CategoryLearningRule
+  type CategoryLearningRule,
+  type CategoryLearningRuleUpsert,
+  type CategoryLearningSuggestion
 } from '../lib/categoryLearning';
 import { resolveSubscriptionStatus } from '../../features/subscriptions/model/subscriptionStatus';
 
@@ -172,16 +175,15 @@ interface FinanceState {
   generateSubscriptionTransaction: (id: string) => GenerateSubscriptionTransactionResult;
   clearAllAccountBills: () => void;
   clearRecycleBin: () => ClearRecycleBinResult;
-  suggestCategoryByLearning: (input: CategoryLearningInput) => {
-    categoryId: string;
-    confidence: number;
-    token: string;
-  } | null;
+  suggestCategoryByLearning: (input: CategoryLearningInput) => CategoryLearningSuggestion | null;
   recordCategoryCorrection: (
     input: CategoryLearningInput & { fromCategoryId: string; toCategoryId: string }
   ) => void;
   undoLatestCategoryLearning: () => boolean;
   clearCategoryLearning: () => void;
+  upsertCategoryLearningRule: (input: CategoryLearningRuleUpsert) => string | null;
+  removeCategoryLearningRule: (ruleId: string) => void;
+  setCategoryLearningRuleEnabled: (ruleId: string, enabled: boolean) => void;
   replaceAllData: (payload: FinanceDataSnapshot) => void;
 }
 
@@ -1829,6 +1831,24 @@ export const useFinanceStore = create<FinanceState>()(
           categoryLearningRules: [],
           categoryLearningEvents: []
         });
+      },
+      upsertCategoryLearningRule: (input) => {
+        const result = upsertCategoryLearningRule(get().categoryLearningRules, input);
+        if (!result) return null;
+        set({ categoryLearningRules: result.rules });
+        return result.id;
+      },
+      removeCategoryLearningRule: (ruleId) => {
+        set((s) => ({
+          categoryLearningRules: s.categoryLearningRules.filter((rule) => rule.id !== ruleId)
+        }));
+      },
+      setCategoryLearningRuleEnabled: (ruleId, enabled) => {
+        set((s) => ({
+          categoryLearningRules: s.categoryLearningRules.map((rule) =>
+            rule.id === ruleId ? { ...rule, enabled } : rule
+          )
+        }));
       },
       replaceAllData: (payload) => {
         const normalized = normalizeImportedFinanceSnapshot(payload);

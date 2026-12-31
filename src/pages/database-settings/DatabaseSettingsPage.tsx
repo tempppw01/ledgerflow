@@ -7,6 +7,7 @@ import { MysqlSnapshotPanel } from '../../features/mysql-snapshot/ui/MysqlSnapsh
 import { DatabaseProviderSetupPanel } from '../../features/database-provider/ui/DatabaseProviderSetupPanel';
 import { BackupScopeSelector } from '../../features/backup/ui/BackupScopeSelector';
 import { LedgerHealthPanel } from '../../features/ledger-audit/ui/LedgerHealthPanel';
+import { CategoryRulePanel } from '../../features/category-rules/ui/CategoryRulePanel';
 import {
   applyBillImportMode,
   BillImportMode,
@@ -1475,6 +1476,7 @@ export function DatabaseSettingsPage() {
               onChange={handleImportBillFile}
             />
           </div>
+          <CategoryRulePanel />
         </section>
       ) : null}
 

@@ -1,14 +1,14 @@
 /**
  * 分类学习:从用户的一次「改分类」里学一个规则,之后同类交易自动归到那个分类。
  *
- * 这套东西在 store 里**一直是空壳**:`suggestCategoryByLearning` 返回 null、
- * `recordCategoryCorrection` 是 noop,而数据模型、备份、多设备同步、设置页文案全都建好了 ——
- * 也就是「管道铺好了,逻辑从来没写」。这里把逻辑补上,并且写成**纯函数**,便于测试与复用。
- *
  * 三个概念:
  *   · token  —— 从备注/订单号里抽出来的**商户名**(去掉数字、标点、分店后缀),规则按它匹配;
- *   · rule   —— token + 交易类型 → 分类,带命中次数;
+ *   · rule   —— token + 交易类型 → 分类,带命中次数、优先级、排除词与启停开关;
  *   · event  —— 一次修正的记录(从哪个分类改到哪个分类、动了哪些 token),用于撤销与展示。
+ *
+ * 排序刻意是确定性的:优先级 > 关键词具体度(越长越具体) > 命中次数 > 最近应用 > id。
+ * 先看具体度再看次数,是为了避免泛词(如「超市」)因为改得多就压过更具体的「永辉超市」。
+ * 这个模块不读写数据库、不依赖浏览器 API,导入器、设置页试算与测试共用同一套实现。
  */
 
 import type { TransactionType } from '../../entities/transaction/types';
@@ -21,6 +21,14 @@ export interface CategoryLearningRule {
   hitCount: number;
   createdAt: string;
   lastAppliedAt: string;
+  /** 停用后保留规则但不参与匹配(默认启用,兼容旧数据)。 */
+  enabled?: boolean;
+  /** 显式优先级 0–9,越大越先;缺省按 0 处理。 */
+  priority?: number;
+  /** 出现任意一个排除词时,整条规则不命中。 */
+  excludeTokens?: string[];
+  /** 手动创建或从改分类学习而来;旧数据缺省按 learned 处理。 */
+  source?: 'learned' | 'manual';
 }
 
 export interface CategoryLearningEvent {
@@ -40,12 +48,90 @@ export interface CategoryLearningInput {
   orderNo?: string;
 }
 
+export interface CategoryLearningSuggestion {
+  categoryId: string;
+  confidence: number;
+  token: string;
+  ruleId: string;
+  priority: number;
+  specificity: number;
+  matchedToken: string;
+}
+
+export interface CategoryLearningRuleUpsert {
+  id?: string;
+  token: string;
+  type: TransactionType;
+  categoryId: string;
+  priority?: number;
+  excludeTokens?: string[];
+  enabled?: boolean;
+}
+
+interface CategoryRuleDecision {
+  ruleId: string;
+  rule: CategoryLearningRule;
+  status: 'matched' | 'excluded' | 'disabled';
+  matchedToken: string;
+  excludedBy?: string[];
+  rank?: number;
+}
+
+interface CategoryRuleEvaluation {
+  suggestion: CategoryLearningSuggestion | null;
+  decisions: CategoryRuleDecision[];
+}
+
+interface LearningContext {
+  tokens: string[];
+  text: string;
+  compactText: string;
+}
+
 /** 括号里的通常是分店名/门店地址,不是商户本体,匹配时要丢掉。 */
 const BRANCH_PATTERN = /[（(][^）)]*[）)]/g;
 /** 订单号、卡号这类纯数字串对分类没有信息量。 */
 const DIGITS_PATTERN = /\d+/g;
 /** 拆分符:账单里常见的是中点、空格、竖线、斜杠。 */
-const SEPARATOR_PATTERN = /[\s·|/\\,，、;；:：-]+/;
+const SEPARATOR_PATTERN = /[\s·|/\\,，、;；:：-]+/g;
+const FULLWIDTH_PATTERN = /[\uFF01-\uFF5E]/g;
+const VALID_TYPES = new Set<TransactionType>(['expense', 'income', 'budget', 'repayment']);
+const MAX_PRIORITY = 9;
+
+function normalizeText(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(BRANCH_PATTERN, ' ')
+    .replace(DIGITS_PATTERN, ' ')
+    .replace(FULLWIDTH_PATTERN, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .toLowerCase()
+    .replace(SEPARATOR_PATTERN, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * 归一化一个关键词 / 排除词。
+ *
+ * 与 `buildLearningTokens` 用同一套清洗规则,但保留词内空格,并允许关键词由多个词组成。
+ * 清洗后不足 2 个有效字符(例如纯数字、单字)视为无效,返回空串。
+ */
+function normalizeCategoryLearningToken(raw: unknown): string {
+  const normalized = normalizeText(raw);
+  if (!normalized) return '';
+  const compactLength = normalized.replace(/\s+/g, '').length;
+  return compactLength >= 2 ? normalized : '';
+}
+
+function buildLearningContext(
+  input: Pick<CategoryLearningInput, 'note' | 'merchantOrderNo' | 'orderNo'>
+): LearningContext {
+  const raw = [input.note, input.merchantOrderNo, input.orderNo]
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    .join(' ');
+  const text = normalizeText(raw);
+  const tokens = text ? [...new Set(text.split(' ').filter((token) => token.length >= 2))] : [];
+  return { tokens, text, compactText: text.replace(/\s+/g, '') };
+}
 
 /**
  * 把一段商户文本切成若干 token(已归一化)。
@@ -53,65 +139,182 @@ const SEPARATOR_PATTERN = /[\s·|/\\,，、;；:：-]+/;
  * 归一化做四件事:全角转半角、去掉括号里的分店名、去掉数字、去掉标点。
  * 全部做完再拆词 —— 这样「稻家乐社区厨房(寮步坑口店)」与「稻家乐社区厨房」能匹配上。
  */
-export function buildLearningTokens(input: Pick<CategoryLearningInput, 'note' | 'merchantOrderNo' | 'orderNo'>): string[] {
-  const raw = [input.note, input.merchantOrderNo, input.orderNo]
-    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
-    .join(' ');
+export function buildLearningTokens(
+  input: Pick<CategoryLearningInput, 'note' | 'merchantOrderNo' | 'orderNo'>
+): string[] {
+  return buildLearningContext(input).tokens;
+}
 
-  const normalized = raw
-    .replace(BRANCH_PATTERN, ' ')
-    .replace(DIGITS_PATTERN, ' ')
-    // 全角字母数字转半角,再做小写化
-    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
-    .toLowerCase()
-    .replace(SEPARATOR_PATTERN, ' ')
-    .trim();
-
-  if (!normalized) return [];
-
-  const tokens = new Set<string>();
-  for (const piece of normalized.split(' ')) {
-    const token = piece.trim();
-    // 单字太泛(「餐」「行」会误伤),只保留两字以上
-    if (token.length >= 2) tokens.add(token);
+function normalizeExcludeTokens(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const unique = new Set<string>();
+  for (const item of raw) {
+    const token = normalizeCategoryLearningToken(item);
+    if (token) unique.add(token);
   }
-  return [...tokens];
+  return [...unique];
+}
+
+function normalizePriority(raw: unknown): number {
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric)) return 0;
+  return Math.max(0, Math.min(MAX_PRIORITY, Math.trunc(numeric)));
+}
+
+function timeValue(value: string | undefined): number {
+  const time = Date.parse(value || '');
+  return Number.isFinite(time) ? time : 0;
+}
+
+function ruleSpecificity(rule: Pick<CategoryLearningRule, 'token'>): number {
+  return normalizeCategoryLearningToken(rule.token).replace(/\s+/g, '').length;
+}
+
+/**
+ * 规则排序:优先级 > 具体度 > 命中次数 > 最近应用 > id。
+ * 导出给界面复用,保证列表顺序与真正匹配顺序一致。
+ */
+export function compareCategoryLearningRules(
+  a: CategoryLearningRule,
+  b: CategoryLearningRule
+): number {
+  const priorityDiff = normalizePriority(b.priority) - normalizePriority(a.priority);
+  if (priorityDiff !== 0) return priorityDiff;
+
+  const specificityDiff = ruleSpecificity(b) - ruleSpecificity(a);
+  if (specificityDiff !== 0) return specificityDiff;
+
+  const hitDiff = (Number(b.hitCount) || 0) - (Number(a.hitCount) || 0);
+  if (hitDiff !== 0) return hitDiff;
+
+  const timeDiff = timeValue(b.lastAppliedAt) - timeValue(a.lastAppliedAt);
+  if (timeDiff !== 0) return timeDiff;
+
+  return String(a.id).localeCompare(String(b.id));
+}
+
+function matchRuleToken(ruleToken: string, context: LearningContext): string | null {
+  if (!ruleToken || context.tokens.length === 0) return null;
+  for (const token of context.tokens) {
+    if (token === ruleToken || token.includes(ruleToken)) {
+      return token;
+    }
+  }
+  const compactRule = ruleToken.replace(/\s+/g, '');
+  if (!compactRule) return null;
+  const direct = context.tokens.find((token) => token.replace(/\s+/g, '').includes(compactRule));
+  if (direct) return direct;
+  if (context.compactText.includes(compactRule)) return ruleToken;
+  return null;
+}
+
+/**
+ * 试算:返回命中建议以及每条相关规则的判定(命中/排除/停用),供界面解释结果。
+ * 只包含同交易类型且关键词确实出现在文本里的规则,未命中的规则不占位置。
+ */
+export function explainCategoryRules(
+  input: CategoryLearningInput,
+  rules: CategoryLearningRule[]
+): CategoryRuleEvaluation {
+  const context = buildLearningContext(input);
+  const safeRules = Array.isArray(rules) ? rules : [];
+  const decisions: CategoryRuleDecision[] = [];
+  const matched: Array<{ rule: CategoryLearningRule; matchedToken: string }> = [];
+
+  if (context.tokens.length > 0) {
+    for (const rule of safeRules) {
+      if (
+        !rule ||
+        !VALID_TYPES.has(rule.type) ||
+        rule.type !== input.type ||
+        typeof rule.categoryId !== 'string' ||
+        !rule.categoryId
+      ) {
+        continue;
+      }
+      const ruleToken = normalizeCategoryLearningToken(rule.token);
+      if (!ruleToken) continue;
+      const matchedToken = matchRuleToken(ruleToken, context);
+      if (!matchedToken) continue;
+
+      if (rule.enabled === false) {
+        decisions.push({ ruleId: rule.id, rule, status: 'disabled', matchedToken });
+        continue;
+      }
+
+      const excludedBy = normalizeExcludeTokens(rule.excludeTokens).filter(
+        (excludeToken) => matchRuleToken(excludeToken, context) !== null
+      );
+      if (excludedBy.length > 0) {
+        decisions.push({
+          ruleId: rule.id,
+          rule,
+          status: 'excluded',
+          matchedToken,
+          excludedBy
+        });
+        continue;
+      }
+
+      matched.push({ rule, matchedToken });
+    }
+  }
+
+  matched.sort((a, b) => compareCategoryLearningRules(a.rule, b.rule));
+
+  let suggestion: CategoryLearningSuggestion | null = null;
+  matched.forEach((entry, index) => {
+    const { rule, matchedToken } = entry;
+    decisions.push({
+      ruleId: rule.id,
+      rule,
+      status: 'matched',
+      matchedToken,
+      rank: index + 1
+    });
+    if (index === 0) {
+      const hitCount = Math.max(0, Number(rule.hitCount) || 0);
+      // 置信度:命中次数越多越高,上限 0.95(留一点余地给用户改回去)
+      const confidence = Math.min(0.95, 0.5 + Math.min(hitCount, 9) * 0.05);
+      suggestion = {
+        categoryId: rule.categoryId,
+        confidence,
+        token: rule.token,
+        ruleId: rule.id,
+        priority: normalizePriority(rule.priority),
+        specificity: ruleSpecificity(rule),
+        matchedToken
+      };
+    }
+  });
+
+  const statusOrder: Record<CategoryRuleDecision['status'], number> = {
+    matched: 0,
+    excluded: 1,
+    disabled: 2
+  };
+  decisions.sort(
+    (a, b) =>
+      statusOrder[a.status] - statusOrder[b.status] ||
+      (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) ||
+      String(a.ruleId).localeCompare(String(b.ruleId))
+  );
+
+  return { suggestion, decisions };
 }
 
 /**
  * 按已有规则给出建议。
  *
- * 命中规则 = 规则 token 出现在这段文本的归一化结果里。多条命中时取**命中次数最高**的,
- * 次数相同取**最近更新的** —— 用户改得越多越准。
+ * 命中规则 = 规则 token 出现在这段文本的归一化结果里。多条命中时先比优先级,
+ * 再比关键词具体度、命中次数与最近更新时间。返回值保留旧字段(token/categoryId/confidence),
+ * 另带 ruleId、priority、specificity 与 matchedToken 供调用方解释。
  */
 export function suggestCategoryFromRules(
   input: CategoryLearningInput,
   rules: CategoryLearningRule[]
-): { categoryId: string; confidence: number; token: string } | null {
-  if (!Array.isArray(rules) || rules.length === 0) return null;
-
-  const tokens = buildLearningTokens(input);
-  if (tokens.length === 0) return null;
-
-  const candidates = rules
-    .filter((rule) => rule.type === input.type)
-    .filter((rule) => tokens.some((token) => token === rule.token || token.includes(rule.token)));
-
-  if (candidates.length === 0) return null;
-
-  const best = candidates.reduce((winner, rule) => {
-    if (!winner) return rule;
-    if ((rule.hitCount ?? 0) !== (winner.hitCount ?? 0)) {
-      return (rule.hitCount ?? 0) > (winner.hitCount ?? 0) ? rule : winner;
-    }
-    return new Date(rule.lastAppliedAt ?? 0) > new Date(winner.lastAppliedAt ?? 0) ? rule : winner;
-  }, null as CategoryLearningRule | null);
-
-  if (!best) return null;
-
-  // 置信度:命中次数越多越高,上限 0.95(留一点余地给用户改回去)
-  const confidence = Math.min(0.95, 0.5 + Math.min(best.hitCount ?? 1, 9) * 0.05);
-  return { categoryId: best.categoryId, confidence, token: best.token };
+): CategoryLearningSuggestion | null {
+  return explainCategoryRules(input, rules).suggestion;
 }
 
 let ruleIdSeed = 0;
@@ -120,9 +323,18 @@ function nextId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${ruleIdSeed}`;
 }
 
+function cloneRules(rules: CategoryLearningRule[]): CategoryLearningRule[] {
+  return rules.map((rule) => ({
+    ...rule,
+    excludeTokens: Array.isArray(rule.excludeTokens) ? [...rule.excludeTokens] : rule.excludeTokens
+  }));
+}
+
 /**
  * 记录一次分类修正:把每个 token 落成规则(同 token 同类则加次数,分类变了则重置),
  * 并生成一条事件(含动过的规则 id)供撤销与展示。
+ *
+ * 已有的优先级、排除词、启停状态原样保留;改动不会反向修改传入的 rules 对象。
  */
 export function applyCategoryCorrection(
   rules: CategoryLearningRule[],
@@ -130,7 +342,7 @@ export function applyCategoryCorrection(
   now: string = new Date().toISOString()
 ): { rules: CategoryLearningRule[]; event: CategoryLearningEvent } {
   const tokens = buildLearningTokens(input);
-  const existing = Array.isArray(rules) ? [...rules] : [];
+  const existing = Array.isArray(rules) ? cloneRules(rules) : [];
   const ruleIds: string[] = [];
   const byKey = new Map(existing.map((rule, index) => [`${rule.type}::${rule.token}`, index]));
 
@@ -145,7 +357,8 @@ export function applyCategoryCorrection(
         categoryId: input.toCategoryId,
         hitCount: 1,
         createdAt: now,
-        lastAppliedAt: now
+        lastAppliedAt: now,
+        source: 'learned'
       };
       existing.push(rule);
       byKey.set(key, existing.length - 1);
@@ -163,6 +376,7 @@ export function applyCategoryCorrection(
     rule.categoryId = input.toCategoryId;
     rule.hitCount = sameCategory ? (rule.hitCount ?? 0) + 1 : 1;
     rule.lastAppliedAt = now;
+    rule.source = 'learned';
     ruleIds.push(rule.id);
   }
 
@@ -178,4 +392,81 @@ export function applyCategoryCorrection(
       ruleIds
     }
   };
+}
+
+/**
+ * 新建或更新一条手动/学习规则。
+ *
+ *   · token 经同一套归一化清洗,无效(不足 2 个有效字符)或缺少目标分类时返回 null;
+ *   · 没有 id 且同类型同关键词已存在时更新那一条,不产生重复规则;
+ *   · 指定 id 但不存在、或改动后与另一条规则撞键时返回 null;
+ *   · 目标分类变化时,旧的命中次数不再算数(重置为 1,手动规则保持 0)。
+ */
+export function upsertCategoryLearningRule(
+  rules: CategoryLearningRule[],
+  input: CategoryLearningRuleUpsert,
+  now: string = new Date().toISOString()
+): { rules: CategoryLearningRule[]; id: string } | null {
+  const token = normalizeCategoryLearningToken(input.token);
+  if (!token || !VALID_TYPES.has(input.type) || !String(input.categoryId || '').trim()) {
+    return null;
+  }
+
+  const existing = Array.isArray(rules) ? cloneRules(rules) : [];
+  const categoryId = String(input.categoryId).trim();
+  const priority = normalizePriority(input.priority);
+  const excludeTokens = normalizeExcludeTokens(input.excludeTokens);
+  const enabled = input.enabled !== false;
+
+  let at = -1;
+  if (input.id) {
+    at = existing.findIndex((rule) => rule.id === input.id);
+    if (at < 0) return null;
+  } else {
+    at = existing.findIndex((rule) => rule.type === input.type && rule.token === token);
+  }
+
+  if (at >= 0) {
+    const previous = existing[at];
+    const conflict = existing.findIndex(
+      (rule, index) => index !== at && rule.type === input.type && rule.token === token
+    );
+    if (conflict >= 0) return null;
+
+    const sameCategory = previous.categoryId === categoryId;
+    const hitCount = sameCategory
+      ? Math.max(0, Number(previous.hitCount) || 0)
+      : previous.source === 'manual'
+        ? 0
+        : 1;
+    existing[at] = {
+      ...previous,
+      token,
+      type: input.type,
+      categoryId,
+      priority,
+      excludeTokens,
+      enabled,
+      hitCount,
+      source: previous.source ?? (input.id ? 'learned' : 'manual'),
+      lastAppliedAt: sameCategory ? previous.lastAppliedAt : now
+    };
+    return { rules: existing, id: previous.id };
+  }
+
+  const rule: CategoryLearningRule = {
+    id: nextId('rule'),
+    token,
+    type: input.type,
+    categoryId,
+    hitCount: 0,
+    createdAt: now,
+    lastAppliedAt: now,
+    priority,
+    excludeTokens,
+    enabled,
+    source: 'manual'
+  };
+  existing.push(rule);
+  return { rules: existing, id: rule.id };
 }

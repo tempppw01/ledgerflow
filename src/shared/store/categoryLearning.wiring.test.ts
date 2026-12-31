@@ -84,7 +84,11 @@ describe('分类学习(接线)', () => {
      * 那些是**机器猜的**,不该进规则 —— 否则规则里混进 AI 的猜测,
      * 以后同类交易按 AI 当时猜的走,而规则本该学的是人的习惯。
      */
-    state().updateTransaction('tx-1', { ...tx(), categoryId: 'cat-food' }, { skipCategoryLearning: true });
+    state().updateTransaction(
+      'tx-1',
+      { ...tx(), categoryId: 'cat-food' },
+      { skipCategoryLearning: true }
+    );
 
     expect(state().categoryLearningRules).toHaveLength(0);
     expect(state().categoryLearningEvents).toHaveLength(0);
@@ -102,5 +106,65 @@ describe('分类学习(接线)', () => {
     expect(state().categoryLearningEvents).toHaveLength(0);
     // 没有可撤销的东西时返回 false
     expect(state().undoLatestCategoryLearning()).toBe(false);
+  });
+
+  it('可以手动添加、停用、改分类与删除规则', () => {
+    reset([]);
+    const ruleId = state().upsertCategoryLearningRule({
+      token: ' 永辉超市(大朗店) ',
+      type: 'expense',
+      categoryId: 'cat-default',
+      excludeTokens: ['停车'],
+      priority: 3
+    });
+    expect(ruleId).toBeTruthy();
+    expect(state().categoryLearningRules).toHaveLength(1);
+    expect(state().categoryLearningRules[0]).toMatchObject({
+      token: '永辉超市',
+      categoryId: 'cat-default',
+      priority: 3,
+      excludeTokens: ['停车'],
+      enabled: true,
+      source: 'manual'
+    });
+
+    // 同类型同关键词再次保存 → 更新原规则
+    const updatedId = state().upsertCategoryLearningRule({
+      token: '永辉超市',
+      type: 'expense',
+      categoryId: 'cat-food',
+      priority: 5
+    });
+    expect(updatedId).toBe(ruleId);
+    expect(state().categoryLearningRules).toHaveLength(1);
+    expect(state().categoryLearningRules[0]).toMatchObject({
+      categoryId: 'cat-food',
+      priority: 5,
+      excludeTokens: []
+    });
+
+    state().setCategoryLearningRuleEnabled(ruleId!, false);
+    expect(
+      state().suggestCategoryByLearning({ type: 'expense', note: '永辉超市日用品' })
+    ).toBeNull();
+    state().setCategoryLearningRuleEnabled(ruleId!, true);
+    expect(
+      state().suggestCategoryByLearning({ type: 'expense', note: '永辉超市日用品' })?.categoryId
+    ).toBe('cat-food');
+
+    state().removeCategoryLearningRule(ruleId!);
+    expect(state().categoryLearningRules).toHaveLength(0);
+  });
+
+  it('无效关键词不会写入规则', () => {
+    reset([]);
+    expect(
+      state().upsertCategoryLearningRule({
+        token: '12345',
+        type: 'expense',
+        categoryId: 'cat-food'
+      })
+    ).toBeNull();
+    expect(state().categoryLearningRules).toHaveLength(0);
   });
 });

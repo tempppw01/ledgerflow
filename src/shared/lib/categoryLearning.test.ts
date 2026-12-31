@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   applyCategoryCorrection,
   buildLearningTokens,
+  compareCategoryLearningRules,
+  explainCategoryRules,
   suggestCategoryFromRules,
+  upsertCategoryLearningRule,
   type CategoryLearningRule
 } from './categoryLearning';
 
@@ -74,6 +77,81 @@ describe('suggestCategoryFromRules', () => {
     const result = suggestCategoryFromRules({ type: 'expense', note: '稻家乐社区厨房' }, rules);
     expect(result?.categoryId).toBe('cat-shopping');
   });
+
+  it('更具体的关键词优先于命中次数更多的泛词', () => {
+    const rules = [
+      baseRule({ id: 'r1', token: '超市', categoryId: 'cat-shopping', hitCount: 99 }),
+      baseRule({ id: 'r2', token: '永辉超市', categoryId: 'cat-food', hitCount: 1 })
+    ];
+    const result = suggestCategoryFromRules({ type: 'expense', note: '永辉超市日用品' }, rules);
+    expect(result).toMatchObject({
+      categoryId: 'cat-food',
+      token: '永辉超市',
+      priority: 0,
+      specificity: 4,
+      matchedToken: '永辉超市日用品'
+    });
+  });
+
+  it('显式优先级高于关键词具体度', () => {
+    const rules = [
+      baseRule({ id: 'r1', token: '超市', categoryId: 'cat-shopping', priority: 5 }),
+      baseRule({ id: 'r2', token: '永辉超市', categoryId: 'cat-food', priority: 0 })
+    ];
+    expect(suggestCategoryFromRules({ type: 'expense', note: '永辉超市' }, rules)?.categoryId).toBe(
+      'cat-shopping'
+    );
+  });
+
+  it('停用的规则不参与匹配,但会在试算中被说明', () => {
+    const rule = baseRule({ enabled: false, hitCount: 20 });
+    const result = explainCategoryRules({ type: 'expense', note: '稻家乐社区厨房' }, [rule]);
+    expect(result.suggestion).toBeNull();
+    expect(result.decisions).toEqual([
+      expect.objectContaining({ ruleId: 'rule-1', status: 'disabled' })
+    ]);
+  });
+
+  it('命中排除词时跳过该规则,并继续考虑其它规则', () => {
+    const rules = [
+      baseRule({
+        id: 'r1',
+        token: '美团',
+        categoryId: 'cat-food',
+        priority: 5,
+        excludeTokens: ['单车']
+      }),
+      baseRule({ id: 'r2', token: '美团单车', categoryId: 'cat-transport' })
+    ];
+    const result = explainCategoryRules({ type: 'expense', note: '美团单车月卡' }, rules);
+    expect(result.suggestion?.categoryId).toBe('cat-transport');
+    expect(result.decisions.find((item) => item.ruleId === 'r1')).toMatchObject({
+      status: 'excluded',
+      excludedBy: ['单车']
+    });
+  });
+
+  it('同优先级、同具体度时按 id 稳定排序', () => {
+    const rules = [
+      baseRule({ id: 'rule-b', token: '咖啡', categoryId: 'cat-food' }),
+      baseRule({ id: 'rule-a', token: '咖啡', categoryId: 'cat-shopping' })
+    ];
+    expect([...rules].sort(compareCategoryLearningRules)[0].id).toBe('rule-a');
+    expect(
+      suggestCategoryFromRules({ type: 'expense', note: '咖啡店' }, [...rules].reverse())
+        ?.categoryId
+    ).toBe('cat-shopping');
+    expect(suggestCategoryFromRules({ type: 'expense', note: '咖啡店' }, rules)?.categoryId).toBe(
+      'cat-shopping'
+    );
+  });
+
+  it('多词关键词兼容带空格与不带空格的写法', () => {
+    const rule = baseRule({ token: '永辉 超市', categoryId: 'cat-shopping' });
+    expect(
+      suggestCategoryFromRules({ type: 'expense', note: '永辉超市(大朗店)' }, [rule])?.categoryId
+    ).toBe('cat-shopping');
+  });
 });
 
 describe('applyCategoryCorrection', () => {
@@ -90,7 +168,11 @@ describe('applyCategoryCorrection', () => {
     );
 
     expect(rules).toHaveLength(1);
-    expect(rules[0]).toMatchObject({ token: '稻家乐社区厨房', categoryId: 'cat-food', hitCount: 1 });
+    expect(rules[0]).toMatchObject({
+      token: '稻家乐社区厨房',
+      categoryId: 'cat-food',
+      hitCount: 1
+    });
     expect(event).toMatchObject({
       fromCategoryId: 'cat-default',
       toCategoryId: 'cat-food',
@@ -102,7 +184,12 @@ describe('applyCategoryCorrection', () => {
   it('改到同一分类时次数累加', () => {
     const { rules } = applyCategoryCorrection(
       [baseRule({ hitCount: 3 })],
-      { type: 'expense', note: '稻家乐社区厨房', fromCategoryId: 'cat-food', toCategoryId: 'cat-food' },
+      {
+        type: 'expense',
+        note: '稻家乐社区厨房',
+        fromCategoryId: 'cat-food',
+        toCategoryId: 'cat-food'
+      },
       '2026-11-24T00:00:00.000Z'
     );
     expect(rules[0].hitCount).toBe(4);
@@ -138,5 +225,114 @@ describe('applyCategoryCorrection', () => {
     );
     expect(state.rules).toHaveLength(1);
     expect(state.rules[0].hitCount).toBe(2);
+  });
+
+  it('学习更新保留已有优先级、排除词与停用状态,且不修改传入数组', () => {
+    const original = baseRule({
+      priority: 4,
+      excludeTokens: ['停车'],
+      enabled: false,
+      hitCount: 3
+    });
+    const { rules } = applyCategoryCorrection(
+      [original],
+      {
+        type: 'expense',
+        note: '稻家乐社区厨房',
+        fromCategoryId: 'cat-food',
+        toCategoryId: 'cat-food'
+      },
+      '2026-11-25T00:00:00.000Z'
+    );
+    expect(rules[0]).toMatchObject({
+      hitCount: 4,
+      priority: 4,
+      excludeTokens: ['停车'],
+      enabled: false
+    });
+    expect(original.hitCount).toBe(3);
+  });
+});
+
+describe('upsertCategoryLearningRule', () => {
+  it('清洗并规范化手动规则,新规则默认启用且命中次数为 0', () => {
+    const result = upsertCategoryLearningRule(
+      [],
+      {
+        token: '永辉超市(大朗店)',
+        type: 'expense',
+        categoryId: 'cat-shopping',
+        excludeTokens: ['停车', '停车', ' 单车 '],
+        priority: 12
+      },
+      '2026-11-26T00:00:00.000Z'
+    );
+    expect(result?.rules).toHaveLength(1);
+    expect(result?.rules[0]).toMatchObject({
+      token: '永辉超市',
+      categoryId: 'cat-shopping',
+      hitCount: 0,
+      priority: 9,
+      excludeTokens: ['停车', '单车'],
+      enabled: true,
+      source: 'manual'
+    });
+  });
+
+  it('拒绝无效关键词与不存在的规则 id', () => {
+    expect(
+      upsertCategoryLearningRule([], { token: '123', type: 'expense', categoryId: 'cat-food' })
+    ).toBeNull();
+    expect(
+      upsertCategoryLearningRule([], { token: '超市', type: 'expense', categoryId: '' })
+    ).toBeNull();
+    expect(
+      upsertCategoryLearningRule([], {
+        id: 'missing',
+        token: '超市',
+        type: 'expense',
+        categoryId: 'cat-shopping'
+      })
+    ).toBeNull();
+  });
+
+  it('同类型同关键词再次添加时更新原规则而不是堆积', () => {
+    const first = upsertCategoryLearningRule(
+      [],
+      { token: '永辉超市', type: 'expense', categoryId: 'cat-food', priority: 1 },
+      '2026-11-26T00:00:00.000Z'
+    )!;
+    const second = upsertCategoryLearningRule(
+      first.rules,
+      { token: '永辉超市', type: 'expense', categoryId: 'cat-shopping', priority: 3 },
+      '2026-11-26T01:00:00.000Z'
+    )!;
+    expect(second.id).toBe(first.id);
+    expect(second.rules).toHaveLength(1);
+    expect(second.rules[0]).toMatchObject({
+      categoryId: 'cat-shopping',
+      priority: 3,
+      hitCount: 0,
+      lastAppliedAt: '2026-11-26T01:00:00.000Z'
+    });
+  });
+
+  it('更改目标分类会重置学习次数;仅改配置保留次数', () => {
+    const learned = baseRule({ id: 'r1', hitCount: 6, categoryId: 'cat-food' });
+    const reconfigured = upsertCategoryLearningRule(
+      [learned],
+      { id: 'r1', token: '稻家乐社区厨房', type: 'expense', categoryId: 'cat-food', priority: 2 },
+      '2026-11-26T00:00:00.000Z'
+    )!;
+    expect(reconfigured.rules[0].hitCount).toBe(6);
+    expect(reconfigured.rules[0].priority).toBe(2);
+
+    const moved = upsertCategoryLearningRule(
+      reconfigured.rules,
+      { id: 'r1', token: '稻家乐社区厨房', type: 'expense', categoryId: 'cat-shopping' },
+      '2026-11-26T02:00:00.000Z'
+    )!;
+    expect(moved.rules[0].hitCount).toBe(1);
+    expect(moved.rules[0].lastAppliedAt).toBe('2026-11-26T02:00:00.000Z');
   });
 });

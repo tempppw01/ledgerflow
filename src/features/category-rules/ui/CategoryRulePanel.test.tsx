@@ -1,0 +1,164 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { CategoryLearningRule } from '../../../shared/lib/categoryLearning';
+import { useFinanceStore } from '../../../shared/store/useFinanceStore';
+import { CategoryRulePanel } from './CategoryRulePanel';
+
+function rule(overrides: Partial<CategoryLearningRule> = {}): CategoryLearningRule {
+  return {
+    id: 'rule-1',
+    token: '永辉超市',
+    type: 'expense',
+    categoryId: 'cat-food',
+    hitCount: 2,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    lastAppliedAt: '2026-11-01T00:00:00.000Z',
+    ...overrides
+  };
+}
+
+function reset(rules: CategoryLearningRule[] = []) {
+  localStorage.clear();
+  useFinanceStore.setState({
+    hasHydrated: true,
+    transactions: [],
+    trashedTransactions: [],
+    accounts: [],
+    trashedAccounts: [],
+    balanceChangeEntries: [],
+    subscriptions: [],
+    trashedSubscriptions: [],
+    categories: [
+      { id: 'cat-food', name: '餐饮', kind: 'expense', sortOrder: 1 },
+      { id: 'cat-shopping', name: '购物', kind: 'expense', sortOrder: 2 },
+      { id: 'cat-salary', name: '工资', kind: 'income', sortOrder: 3 }
+    ],
+    trashedCategories: [],
+    categoryLearningRules: rules,
+    categoryLearningEvents: []
+  });
+}
+
+describe('CategoryRulePanel', () => {
+  beforeEach(() => {
+    reset();
+  });
+
+  it('可以手动添加规则,关键词按同一套规则归一化', () => {
+    render(<CategoryRulePanel />);
+
+    expect(
+      screen.getByText('还没有规则。在交易里修改分类会自动学习，也可以在上方手动添加。')
+    ).toBeTruthy();
+    expect(screen.getByText('0 条规则 · 0 条启用')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('关键词 / 商户名'), {
+      target: { value: '永辉超市(大朗店)' }
+    });
+    fireEvent.change(screen.getByLabelText('目标分类'), {
+      target: { value: 'cat-shopping' }
+    });
+    fireEvent.change(screen.getByLabelText('排除词'), {
+      target: { value: '停车，单车' }
+    });
+    fireEvent.change(screen.getByLabelText('优先级'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: '添加规则' }));
+
+    expect(screen.getByText('已保存规则“永辉超市”')).toBeTruthy();
+    const saved = useFinanceStore.getState().categoryLearningRules;
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      token: '永辉超市',
+      categoryId: 'cat-shopping',
+      excludeTokens: ['停车', '单车'],
+      priority: 4,
+      source: 'manual',
+      enabled: true
+    });
+    expect(screen.getByText('1 条规则 · 1 条启用')).toBeTruthy();
+    expect(screen.getByText('手动')).toBeTruthy();
+  });
+
+  it('试算按具体度优先,并显示被排除规则的原因', () => {
+    reset([
+      rule({
+        id: 'r-generic',
+        token: '美团',
+        categoryId: 'cat-food',
+        priority: 5,
+        excludeTokens: ['单车'],
+        hitCount: 3
+      }),
+      rule({
+        id: 'r-specific',
+        token: '美团单车',
+        categoryId: 'cat-shopping',
+        hitCount: 1
+      })
+    ]);
+    render(<CategoryRulePanel />);
+
+    fireEvent.change(screen.getByLabelText('试算备注'), {
+      target: { value: '美团单车月卡' }
+    });
+
+    const preview = screen
+      .getByText('命中规则“美团单车”')
+      .closest('.category-rules-preview-result');
+    expect(preview?.textContent).toContain('归类到 购物');
+    expect(preview?.textContent).toContain('置信度 55% · 优先级 0 · 关键词具体度 4');
+    expect(screen.getByText('已排除规则“美团”：包含排除词 单车')).toBeTruthy();
+  });
+
+  it('列表支持停用、改分类、改优先级、排除词失焦保存与删除', () => {
+    reset([rule({ hitCount: 2, enabled: true })]);
+    render(<CategoryRulePanel />);
+
+    fireEvent.click(screen.getByLabelText('启用或停用规则 永辉超市'));
+    expect(useFinanceStore.getState().categoryLearningRules[0].enabled).toBe(false);
+    expect(screen.getByText('已停用')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('修改规则 永辉超市 的目标分类'), {
+      target: { value: 'cat-shopping' }
+    });
+    expect(useFinanceStore.getState().categoryLearningRules[0]).toMatchObject({
+      categoryId: 'cat-shopping',
+      hitCount: 1
+    });
+
+    fireEvent.change(screen.getByLabelText('设置规则 永辉超市 的优先级'), {
+      target: { value: '7' }
+    });
+    expect(useFinanceStore.getState().categoryLearningRules[0].priority).toBe(7);
+
+    const excludeInput = screen.getByLabelText('设置规则 永辉超市 的排除词');
+    fireEvent.change(excludeInput, { target: { value: '停车，单车' } });
+    fireEvent.blur(excludeInput);
+    expect(useFinanceStore.getState().categoryLearningRules[0].excludeTokens).toEqual([
+      '停车',
+      '单车'
+    ]);
+
+    fireEvent.click(screen.getByLabelText('删除规则 永辉超市'));
+    expect(useFinanceStore.getState().categoryLearningRules).toHaveLength(0);
+    expect(
+      screen.getByText('还没有规则。在交易里修改分类会自动学习，也可以在上方手动添加。')
+    ).toBeTruthy();
+  });
+
+  it('无效关键词给出提示且不写入,未命中时说明将回退关键词推断', () => {
+    render(<CategoryRulePanel />);
+
+    fireEvent.change(screen.getByLabelText('关键词 / 商户名'), {
+      target: { value: '12345' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: '添加规则' }));
+    expect(screen.getByText(/关键词无效/)).toBeTruthy();
+    expect(useFinanceStore.getState().categoryLearningRules).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText('试算备注'), {
+      target: { value: '某不知名小店' }
+    });
+    expect(screen.getByText('未命中任何规则，导入时将继续使用关键词推断或默认分类。')).toBeTruthy();
+  });
+});

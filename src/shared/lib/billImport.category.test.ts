@@ -68,4 +68,29 @@ describe('账单导入按行推断分类', () => {
 
     expect(new Set(result.rows.map((row) => row.categoryId))).toEqual(new Set(['cat-food']));
   });
+
+  it('学习规则命中排除词时不生效,继续走关键词推断', async () => {
+    const result = await parseBillCsvToTransactionsAsyncDetailed({
+      csvText: csv,
+      source: 'wechat',
+      defaultCategoryId: 'cat-food',
+      defaultAccountId: 'acc-cash',
+      categories,
+      categoryLearningRules: [
+        {
+          id: 'rule-supermarket',
+          token: '永辉超市',
+          type: 'expense',
+          categoryId: 'cat-food',
+          hitCount: 99,
+          createdAt: '2026-11-01T00:00:00.000Z',
+          lastAppliedAt: '2026-11-01T00:00:00.000Z',
+          excludeTokens: ['日用品']
+        }
+      ]
+    } as never);
+
+    const row = result.rows.find((item) => item.note?.startsWith('永辉超市'));
+    expect(row?.categoryId).toBe('cat-shopping');
+  });
 });

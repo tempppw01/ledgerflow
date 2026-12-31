@@ -1,0 +1,582 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { FlaskConical, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import type { Category } from '../../../entities/category/types';
+import type { TransactionType } from '../../../entities/transaction/types';
+import {
+  compareCategoryLearningRules,
+  explainCategoryRules,
+  type CategoryLearningRule
+} from '../../../shared/lib/categoryLearning';
+import { useTFallback, type TfFallback } from '../../../shared/lib/useTFallback';
+import { useFinanceStore } from '../../../shared/store/useFinanceStore';
+
+const TRANSACTION_TYPES: TransactionType[] = ['expense', 'income', 'budget', 'repayment'];
+const TYPE_FALLBACK: Record<TransactionType, string> = {
+  expense: '支出',
+  income: '收入',
+  budget: '预算',
+  repayment: '还款'
+};
+const MAX_PRIORITY = 9;
+
+function typeLabel(tf: TfFallback, type: TransactionType): string {
+  return tf(`dataBackup.categoryRules.types.${type}`, TYPE_FALLBACK[type] ?? type);
+}
+
+function fill(template: string, values: Record<string, string | number>): string {
+  return Object.entries(values).reduce(
+    (text, [key, value]) => text.split(`{${key}}`).join(String(value)),
+    template
+  );
+}
+
+function splitTokens(raw: string): string[] {
+  return raw
+    .split(/[,，、;；\n]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function clampPriority(raw: string): number {
+  if (raw.trim() === '') return 0;
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric)) return 0;
+  return Math.max(0, Math.min(MAX_PRIORITY, Math.trunc(numeric)));
+}
+
+function categoriesForType(categories: Category[], type: TransactionType): Category[] {
+  if (type !== 'expense' && type !== 'income') return categories;
+  const matching = categories.filter((category) => !category.kind || category.kind === type);
+  return matching.length > 0 ? matching : categories;
+}
+
+function categoryName(categories: Category[], categoryId: string): string {
+  return categories.find((category) => category.id === categoryId)?.name || categoryId;
+}
+
+/**
+ * 「数据与备份 → 账单导入」里的确定性分类规则面板。
+ *
+ *   · 列出学习/手动规则,可改目标分类、优先级、排除词、启停或删除;
+ *   · 手动添加关键词规则,与「改分类自动学习」写入同一份 categoryLearningRules;
+ *   · 规则试算直接复用导入器的 explainCategoryRules,输入即显示命中与排除原因。
+ */
+export function CategoryRulePanel() {
+  const tf = useTFallback();
+  const rules = useFinanceStore((s) => s.categoryLearningRules);
+  const categories = useFinanceStore((s) => s.categories);
+  const upsertRule = useFinanceStore((s) => s.upsertCategoryLearningRule);
+  const removeRule = useFinanceStore((s) => s.removeCategoryLearningRule);
+  const setRuleEnabled = useFinanceStore((s) => s.setCategoryLearningRuleEnabled);
+
+  const [token, setToken] = useState('');
+  const [type, setType] = useState<TransactionType>('expense');
+  const [categoryId, setCategoryId] = useState('');
+  const [priority, setPriority] = useState(0);
+  const [excludeText, setExcludeText] = useState('');
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
+
+  const [previewType, setPreviewType] = useState<TransactionType>('expense');
+  const [previewText, setPreviewText] = useState('');
+
+  const addCategories = useMemo(() => categoriesForType(categories, type), [categories, type]);
+  const effectiveCategoryId = addCategories.some((item) => item.id === categoryId)
+    ? categoryId
+    : (addCategories[0]?.id ?? '');
+  const sortedRules = useMemo(() => [...rules].sort(compareCategoryLearningRules), [rules]);
+  const enabledCount = useMemo(
+    () => rules.filter((rule) => rule.enabled !== false).length,
+    [rules]
+  );
+  const evaluation = useMemo(
+    () => explainCategoryRules({ type: previewType, note: previewText }, rules),
+    [previewText, previewType, rules]
+  );
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!effectiveCategoryId) {
+      setNotice({
+        text: tf('dataBackup.categoryRules.noCategories', '请先创建分类后再添加规则。'),
+        tone: 'error'
+      });
+      return;
+    }
+
+    const id = upsertRule({
+      token,
+      type,
+      categoryId: effectiveCategoryId,
+      priority,
+      excludeTokens: splitTokens(excludeText),
+      enabled: true
+    });
+    if (!id) {
+      setNotice({
+        text: tf(
+          'dataBackup.categoryRules.invalid',
+          '关键词无效：至少需要 2 个有效字符，不能只有数字。'
+        ),
+        tone: 'error'
+      });
+      return;
+    }
+
+    const savedToken =
+      useFinanceStore.getState().categoryLearningRules.find((rule) => rule.id === id)?.token ||
+      token.trim();
+    setToken('');
+    setExcludeText('');
+    setNotice({
+      text: fill(tf('dataBackup.categoryRules.added', '已保存规则“{token}”'), {
+        token: savedToken
+      }),
+      tone: 'success'
+    });
+  };
+
+  const updateRuleConfig = (
+    rule: CategoryLearningRule,
+    patch: Partial<
+      Pick<CategoryLearningRule, 'categoryId' | 'priority' | 'excludeTokens' | 'enabled'>
+    >
+  ) => {
+    upsertRule({
+      id: rule.id,
+      token: rule.token,
+      type: rule.type,
+      categoryId: patch.categoryId ?? rule.categoryId,
+      priority: patch.priority ?? rule.priority ?? 0,
+      excludeTokens: patch.excludeTokens ?? rule.excludeTokens ?? [],
+      enabled: patch.enabled ?? rule.enabled !== false
+    });
+  };
+
+  const suggestion = evaluation.suggestion;
+  const matchedOthers = evaluation.decisions.filter(
+    (decision) => decision.status === 'matched' && decision.rank !== 1
+  );
+  const excludedDecisions = evaluation.decisions.filter(
+    (decision) => decision.status === 'excluded'
+  );
+  const disabledDecisions = evaluation.decisions.filter(
+    (decision) => decision.status === 'disabled'
+  );
+
+  return (
+    <section className="category-rules-panel" aria-labelledby="category-rules-title">
+      <div className="category-rules-head">
+        <div className="category-rules-heading">
+          <span className="category-rules-eyebrow">
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            {tf('dataBackup.categoryRules.kicker', '确定性分类规则')}
+          </span>
+          <h3 id="category-rules-title">
+            {tf('dataBackup.categoryRules.title', '分类规则与试算')}
+          </h3>
+          <p>
+            {tf(
+              'dataBackup.categoryRules.description',
+              '改分类会自动学习规则，导入账单时优先按规则归类；更具体的关键词优先。'
+            )}
+          </p>
+        </div>
+      </div>
+
+      <form
+        className="category-rules-form"
+        onSubmit={handleSubmit}
+        aria-label={tf('dataBackup.categoryRules.addTitle', '手动添加规则')}
+      >
+        <h4>{tf('dataBackup.categoryRules.addTitle', '手动添加规则')}</h4>
+        <div className="category-rules-form-grid">
+          <label className="category-rules-token-field">
+            <span>{tf('dataBackup.categoryRules.tokenLabel', '关键词 / 商户名')}</span>
+            <input
+              type="text"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              placeholder={tf('dataBackup.categoryRules.tokenPlaceholder', '例如：永辉超市')}
+              aria-label={tf('dataBackup.categoryRules.tokenLabel', '关键词 / 商户名')}
+              autoComplete="off"
+            />
+          </label>
+          <label>
+            <span>{tf('dataBackup.categoryRules.typeLabel', '交易类型')}</span>
+            <select
+              value={type}
+              onChange={(event) => {
+                setType(event.target.value as TransactionType);
+                setCategoryId('');
+              }}
+              aria-label={tf('dataBackup.categoryRules.typeLabel', '交易类型')}
+            >
+              {TRANSACTION_TYPES.map((item) => (
+                <option key={item} value={item}>
+                  {typeLabel(tf, item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{tf('dataBackup.categoryRules.categoryLabel', '目标分类')}</span>
+            <select
+              value={effectiveCategoryId}
+              onChange={(event) => setCategoryId(event.target.value)}
+              aria-label={tf('dataBackup.categoryRules.categoryLabel', '目标分类')}
+              disabled={addCategories.length === 0}
+            >
+              {addCategories.length > 0 ? (
+                addCategories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))
+              ) : (
+                <option value="">
+                  {tf('dataBackup.categoryRules.noCategoriesShort', '暂无分类')}
+                </option>
+              )}
+            </select>
+          </label>
+          <label className="category-rules-priority-field">
+            <span>{tf('dataBackup.categoryRules.priorityLabel', '优先级')}</span>
+            <input
+              type="number"
+              min={0}
+              max={MAX_PRIORITY}
+              step={1}
+              value={priority}
+              onChange={(event) => setPriority(clampPriority(event.target.value))}
+              aria-label={tf('dataBackup.categoryRules.priorityLabel', '优先级')}
+            />
+            <small>{tf('dataBackup.categoryRules.priorityHint', '0–9，越大越先')}</small>
+          </label>
+          <label className="category-rules-exclude-field">
+            <span>{tf('dataBackup.categoryRules.excludeLabel', '排除词')}</span>
+            <input
+              type="text"
+              value={excludeText}
+              onChange={(event) => setExcludeText(event.target.value)}
+              placeholder={tf(
+                'dataBackup.categoryRules.excludePlaceholder',
+                '逗号分隔，例如：单车、停车'
+              )}
+              aria-label={tf('dataBackup.categoryRules.excludeLabel', '排除词')}
+              autoComplete="off"
+            />
+          </label>
+          <button
+            type="submit"
+            className="primary category-rules-add"
+            disabled={addCategories.length === 0}
+          >
+            <Plus size={15} aria-hidden="true" />
+            {tf('dataBackup.categoryRules.addButton', '添加规则')}
+          </button>
+        </div>
+        <p
+          className={`category-rules-notice${notice ? ` is-${notice.tone}` : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          {notice?.text ?? ''}
+        </p>
+      </form>
+
+      <div className="category-rules-list-section">
+        <div className="category-rules-list-head">
+          <h4>{tf('dataBackup.categoryRules.rulesTitle', '已启用与停用规则')}</h4>
+          <span>
+            {fill(
+              tf('dataBackup.categoryRules.rulesSummary', '{total} 条规则 · {enabled} 条启用'),
+              { total: rules.length, enabled: enabledCount }
+            )}
+          </span>
+        </div>
+        {sortedRules.length > 0 ? (
+          <ul className="category-rules-list">
+            {sortedRules.map((rule) => {
+              const options = categoriesForType(categories, rule.type);
+              const missingCurrent = !options.some((category) => category.id === rule.categoryId);
+              return (
+                <li
+                  key={rule.id}
+                  className={`category-rule-row${rule.enabled === false ? ' is-disabled' : ''}`}
+                >
+                  <label className="category-rule-switch">
+                    <input
+                      type="checkbox"
+                      checked={rule.enabled !== false}
+                      onChange={(event) => setRuleEnabled(rule.id, event.target.checked)}
+                      aria-label={fill(
+                        tf('dataBackup.categoryRules.toggleAria', '启用或停用规则 {token}'),
+                        { token: rule.token }
+                      )}
+                    />
+                  </label>
+                  <div className="category-rule-body">
+                    <div className="category-rule-title">
+                      <strong>{rule.token}</strong>
+                      <span className="category-rule-badge">{typeLabel(tf, rule.type)}</span>
+                      <span
+                        className={`category-rule-badge${
+                          rule.source === 'manual' ? ' is-manual' : ''
+                        }`}
+                      >
+                        {rule.source === 'manual'
+                          ? tf('dataBackup.categoryRules.manual', '手动')
+                          : fill(tf('dataBackup.categoryRules.learned', '学习 ×{count}'), {
+                              count: rule.hitCount ?? 0
+                            })}
+                      </span>
+                      {rule.enabled === false ? (
+                        <span className="category-rule-badge is-off">
+                          {tf('dataBackup.categoryRules.disabled', '已停用')}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="category-rule-fields">
+                      <label>
+                        <span>{tf('dataBackup.categoryRules.categoryLabel', '目标分类')}</span>
+                        <select
+                          value={rule.categoryId}
+                          onChange={(event) =>
+                            updateRuleConfig(rule, { categoryId: event.target.value })
+                          }
+                          aria-label={fill(
+                            tf(
+                              'dataBackup.categoryRules.changeCategoryAria',
+                              '修改规则 {token} 的目标分类'
+                            ),
+                            { token: rule.token }
+                          )}
+                        >
+                          {missingCurrent ? (
+                            <option value={rule.categoryId}>{rule.categoryId}</option>
+                          ) : null}
+                          {options.map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {category.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="category-rule-priority-field">
+                        <span>{tf('dataBackup.categoryRules.priorityLabel', '优先级')}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={MAX_PRIORITY}
+                          step={1}
+                          value={rule.priority ?? 0}
+                          onChange={(event) =>
+                            updateRuleConfig(rule, {
+                              priority: clampPriority(event.target.value)
+                            })
+                          }
+                          aria-label={fill(
+                            tf(
+                              'dataBackup.categoryRules.priorityAria',
+                              '设置规则 {token} 的优先级'
+                            ),
+                            { token: rule.token }
+                          )}
+                        />
+                      </label>
+                      <label className="category-rule-exclude-field">
+                        <span>{tf('dataBackup.categoryRules.excludeLabel', '排除词')}</span>
+                        <input
+                          key={`${rule.id}:${(rule.excludeTokens ?? []).join('|')}`}
+                          type="text"
+                          defaultValue={(rule.excludeTokens ?? []).join(', ')}
+                          placeholder={tf(
+                            'dataBackup.categoryRules.excludePlaceholder',
+                            '逗号分隔，例如：单车、停车'
+                          )}
+                          aria-label={fill(
+                            tf('dataBackup.categoryRules.excludeAria', '设置规则 {token} 的排除词'),
+                            { token: rule.token }
+                          )}
+                          onBlur={(event) => {
+                            const next = splitTokens(event.currentTarget.value);
+                            const current = rule.excludeTokens ?? [];
+                            if (next.join('|') !== current.join('|')) {
+                              updateRuleConfig(rule, { excludeTokens: next });
+                            }
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault();
+                              event.currentTarget.blur();
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="category-rule-delete"
+                    onClick={() => removeRule(rule.id)}
+                    aria-label={fill(
+                      tf('dataBackup.categoryRules.deleteAria', '删除规则 {token}'),
+                      { token: rule.token }
+                    )}
+                    title={tf('dataBackup.categoryRules.deleteAria', '删除规则 {token}').replace(
+                      '{token}',
+                      rule.token
+                    )}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="category-rules-empty">
+            {tf(
+              'dataBackup.categoryRules.empty',
+              '还没有规则。在交易里修改分类会自动学习，也可以在上方手动添加。'
+            )}
+          </p>
+        )}
+      </div>
+
+      <section className="category-rules-preview" aria-labelledby="category-rules-preview-title">
+        <div className="category-rules-preview-head">
+          <FlaskConical size={16} aria-hidden="true" />
+          <div>
+            <h4 id="category-rules-preview-title">
+              {tf('dataBackup.categoryRules.previewTitle', '规则试算')}
+            </h4>
+            <p>
+              {tf(
+                'dataBackup.categoryRules.previewDescription',
+                '输入一条商户备注，查看导入时会命中的规则、分类与原因。'
+              )}
+            </p>
+          </div>
+        </div>
+        <div className="category-rules-preview-form">
+          <label>
+            <span>{tf('dataBackup.categoryRules.typeLabel', '交易类型')}</span>
+            <select
+              value={previewType}
+              onChange={(event) => setPreviewType(event.target.value as TransactionType)}
+              aria-label={tf('dataBackup.categoryRules.previewTypeAria', '试算交易类型')}
+            >
+              {TRANSACTION_TYPES.map((item) => (
+                <option key={item} value={item}>
+                  {typeLabel(tf, item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="category-rules-preview-input">
+            <span>{tf('dataBackup.categoryRules.previewTextLabel', '备注 / 商户名')}</span>
+            <input
+              type="text"
+              value={previewText}
+              onChange={(event) => setPreviewText(event.target.value)}
+              placeholder={tf(
+                'dataBackup.categoryRules.previewTextPlaceholder',
+                '例如：永辉超市日用品'
+              )}
+              aria-label={tf('dataBackup.categoryRules.previewTextAria', '试算备注')}
+              autoComplete="off"
+            />
+          </label>
+        </div>
+        <div className="category-rules-preview-result" role="status" aria-live="polite">
+          {!previewText.trim() ? (
+            <p className="category-rules-muted">
+              {tf(
+                'dataBackup.categoryRules.previewIdle',
+                '输入备注后即时显示匹配结果，不会写入账本。'
+              )}
+            </p>
+          ) : (
+            <>
+              {suggestion ? (
+                <div className="category-rules-preview-hit">
+                  <p>
+                    <strong>
+                      {fill(tf('dataBackup.categoryRules.previewHit', '命中规则“{token}”'), {
+                        token: suggestion.token
+                      })}
+                    </strong>
+                  </p>
+                  <p>
+                    {tf('dataBackup.categoryRules.previewTarget', '归类到')}{' '}
+                    <strong>{categoryName(categories, suggestion.categoryId)}</strong>
+                  </p>
+                  <p className="category-rules-muted">
+                    {fill(
+                      tf(
+                        'dataBackup.categoryRules.previewMeta',
+                        '置信度 {percent}% · 优先级 {priority} · 关键词具体度 {specificity}'
+                      ),
+                      {
+                        percent: Math.round(suggestion.confidence * 100),
+                        priority: suggestion.priority,
+                        specificity: suggestion.specificity
+                      }
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <p>
+                  {evaluation.decisions.length > 0
+                    ? tf(
+                        'dataBackup.categoryRules.previewNoUsable',
+                        '没有可用规则：命中的规则均被排除或停用。'
+                      )
+                    : tf(
+                        'dataBackup.categoryRules.previewMiss',
+                        '未命中任何规则，导入时将继续使用关键词推断或默认分类。'
+                      )}
+                </p>
+              )}
+              {matchedOthers.length > 0 ? (
+                <p className="category-rules-muted">
+                  {fill(tf('dataBackup.categoryRules.previewOtherMatches', '同时命中：{list}'), {
+                    list: matchedOthers
+                      .slice(0, 3)
+                      .map((decision) => decision.rule.token)
+                      .join('、')
+                  })}
+                </p>
+              ) : null}
+              {excludedDecisions.slice(0, 3).map((decision) => (
+                <p
+                  key={`excluded-${decision.ruleId}`}
+                  className="category-rules-reason is-excluded"
+                >
+                  {fill(
+                    tf(
+                      'dataBackup.categoryRules.previewExcluded',
+                      '已排除规则“{token}”：包含排除词 {words}'
+                    ),
+                    {
+                      token: decision.rule.token,
+                      words: (decision.excludedBy ?? []).join('、')
+                    }
+                  )}
+                </p>
+              ))}
+              {disabledDecisions.slice(0, 3).map((decision) => (
+                <p key={`disabled-${decision.ruleId}`} className="category-rules-reason">
+                  {fill(tf('dataBackup.categoryRules.previewDisabled', '已跳过停用规则“{token}”'), {
+                    token: decision.rule.token
+                  })}
+                </p>
+              ))}
+            </>
+          )}
+        </div>
+      </section>
+    </section>
+  );
+}
