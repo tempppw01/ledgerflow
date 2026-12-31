@@ -23404,6 +23404,46 @@ select.debt-form-input {
   background: color-mix(in srgb, var(--color-bg-elevated) 96%, var(--color-primary-bg));
 }
 
+.category-rules-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.category-rules-head > .category-rules-heading {
+  flex: 1 1 280px;
+}
+
+.category-rules-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.category-rules-head-actions button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 8px;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.category-rules-head-actions button:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 36%, var(--color-border-light));
+  color: var(--color-primary);
+}
+
+.category-rules-head-actions button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .category-rules-heading {
   display: grid;
   gap: 4px;

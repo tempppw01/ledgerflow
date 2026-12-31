@@ -1,9 +1,15 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TransactionItem } from '../../../entities/transaction/types';
 import type { CategoryLearningRule } from '../../../shared/lib/categoryLearning';
+import { downloadCategoryRulesFile } from '../../../shared/lib/categoryRulesTransfer';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { CategoryRulePanel } from './CategoryRulePanel';
+
+vi.mock('../../../shared/lib/categoryRulesTransfer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../shared/lib/categoryRulesTransfer')>();
+  return { ...actual, downloadCategoryRulesFile: vi.fn() };
+});
 
 function rule(overrides: Partial<CategoryLearningRule> = {}): CategoryLearningRule {
   return {
@@ -58,6 +64,7 @@ function reset(rules: CategoryLearningRule[] = [], transactions: TransactionItem
 
 describe('CategoryRulePanel', () => {
   beforeEach(() => {
+    vi.mocked(downloadCategoryRulesFile).mockClear();
     reset();
   });
 
@@ -307,5 +314,61 @@ describe('CategoryRulePanel', () => {
 
     fireEvent.change(screen.getByLabelText('搜索规则'), { target: { value: '不存在' } });
     expect(screen.getByText('没有符合筛选条件的规则。')).toBeTruthy();
+  });
+
+  it('支持导出规则 JSON 并按 id 或类型+关键词合并导入', async () => {
+    reset([
+      rule({
+        id: 'rule-1',
+        token: '永辉超市',
+        categoryId: 'cat-food',
+        priority: 3
+      })
+    ]);
+    render(<CategoryRulePanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: '导出规则' }));
+    expect(downloadCategoryRulesFile).toHaveBeenCalledTimes(1);
+    const exported = vi.mocked(downloadCategoryRulesFile).mock.calls[0][0];
+    expect(exported.filename).toMatch(/^ledgerflow-category-rules-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(exported.text).toContain('"schema": "ledgerflow-category-rules@1"');
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = {
+      text: async () =>
+        JSON.stringify({
+          rules: [
+            {
+              id: 'rule-1',
+              token: '永辉超市',
+              type: 'expense',
+              categoryId: 'cat-shopping',
+              priority: 5
+            },
+            {
+              id: 'rule-2',
+              token: '美团',
+              type: 'expense',
+              categoryId: 'cat-food'
+            }
+          ]
+        })
+    } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('已导入规则：新增 1 条，更新 1 条')).toBeTruthy();
+    });
+    const saved = useFinanceStore.getState().categoryLearningRules;
+    expect(saved).toHaveLength(2);
+    expect(saved.find((item) => item.id === 'rule-1')).toMatchObject({
+      token: '永辉超市',
+      categoryId: 'cat-shopping',
+      priority: 5
+    });
+    expect(saved.find((item) => item.id === 'rule-2')).toMatchObject({
+      token: '美团',
+      categoryId: 'cat-food'
+    });
   });
 });

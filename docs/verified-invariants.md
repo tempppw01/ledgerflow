@@ -1593,7 +1593,8 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 | `features/ledger-audit/ui/LedgerHealthPanel.test.tsx`         | 健康检查通过可下载 Beancount;有 error 时禁用标准账本导出并展示问题;只有 warning 仍可导出;问题超过 5 项可展开;有 error 时仍可下载 JSON 审计报告;问题文案按问题码本地化并优先显示交易备注/账户名称;交易问题提供查看交易链接   |
 | `shared/lib/categoryLearning.test.ts`                         | 学习 token 归一化;规则排序固定为优先级 > 关键词具体度 > 命中次数 > 最近应用 > id;排除词、停用、多词关键词与手动 upsert 校验;金额上下限闭区间;回填跳过退款与已删分类且按金额匹配;应用次数提升置信度                          |
 | `store/categoryLearning.wiring.test.ts`                       | 真实 store 的改分类学习、撤销、手动增删改、启停、无效规则拦截、规则应用次数累加与删除后恢复(同 id 不重复)                                                                                                                   |
-| `features/category-rules/ui/CategoryRulePanel.test.tsx`       | 规则面板支持手动添加、改分类、优先级、金额区间、排除词、启停、删除与试算解释;无效输入不落库;历史回填先预览再确认,跳过退款且不新增规则,应用后显示已应用次数;支持搜索/启停筛选与撤销删除                                      |
+| `features/category-rules/ui/CategoryRulePanel.test.tsx`       | 规则面板支持手动添加、改分类、优先级、金额区间、排除词、启停、删除与试算解释;无效输入不落库;历史回填先预览再确认,跳过退款且不新增规则,应用后显示已应用次数;支持搜索/启停筛选、撤销删除与规则导出/合并导入                   |
+| `shared/lib/categoryRulesTransfer.test.ts`                    | 规则集 JSON 导出带 schema 且归一化;解析支持导出对象/数组并拒绝坏文件;合并按 id 或类型+关键词覆盖匹配项、保留本地规则并正确计数                                                                                              |
 | `shared/lib/billImport.category.test.ts`                      | 导入时学习规则优先于关键词;排除词、停用、目标分类已删除或金额不符时回退关键词/默认分类;每行返回规则/关键词/默认来源;跳过原因拆成中性转账/失败状态/非法金额等分别计数                                                        |
 | `pages/transactions/TransactionsPage.importCategory.test.tsx` | 页面级导入流程中,预检展示的分类来源与真正写入的分类一致;学习规则不会被交易页旧关键词表二次覆盖;确认导入后只给实际落库的规则行累计应用次数;中性转账行被跳过时在预检中明确说明;超过 5 条可展开查看前 200 条解析结果与分类来源 |
 | `pages/transactions/TransactionsPage.quickAddRule.test.tsx`   | 快速记账输入备注命中规则时展示建议分类;未点「使用」不自动改分类,点击后才切换;真正保存后才累计规则应用次数                                                                                                                   |
@@ -1611,6 +1612,7 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 - **导入分类只有一条计算链**:解析器按「学习规则 → 关键词 → 默认分类」算出结果后,页面只校验分类仍存在,不再跑第二套关键词表 —— 预检显示什么,写入就是什么。
 - **历史回填先预览后应用**:只改交易的 `categoryId`,跳过退款/冲正与目标分类已不存在的行;不改金额、余额、日期,不写学习事件也不新建规则,确认后才通过批量更新写入账本。
 - **规则/事件入库前先归一化**:本地水合、备份恢复与 SQL 引导载入都走同一套 `normalizeCategoryLearningRules/Events`,坏条目不会进入 store,也不会让规则排序、匹配或回填出现空指针。
+- **规则集可独立迁移**:导出只含经过归一化的规则;导入按 id 或「类型+关键词」覆盖匹配项,本地未出现在文件中的规则保留,不迁移学习事件/撤销历史。
 - **规则应用次数只在确认写入后累计**:导入按真正新增/更新的来源行(`appliedSourceIndices`)记账,历史回填只统计实际改到的行;快速记账/编辑表单点了「使用」并成功保存才计数,改备注/类型/分类会清除待计数的规则;预览/试算不改变计数。`appliedCount` 独立于「学习次数」`hitCount`,并参与置信度计算。
 - **金额条件是规则的可选门槛**:`minAmount`/`maxAmount` 为绝对值闭区间;规则设置金额条件但调用方没有金额(或金额不在区间内)时不命中;试算、导入、历史回填与快捷建议共用同一判定;试算命中时展示金额区间,快捷记账/编辑建议随金额是否落在区间内出现或消失。
 - **跳过不是无原因**:解析器把跳过拆成 `meta / malformed / invalidStatus / neutral / invalidAmount / fullyRefunded / invalidDate`;不计收支/转账行仍按既有语义跳过,但预检与导入报告会明确展示数量,不再静默。

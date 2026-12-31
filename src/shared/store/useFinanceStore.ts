@@ -30,6 +30,7 @@ import {
   type CategoryLearningRuleUpsert,
   type CategoryLearningSuggestion
 } from '../lib/categoryLearning';
+import { mergeCategoryLearningRules } from '../lib/categoryRulesTransfer';
 import { resolveSubscriptionStatus } from '../../features/subscriptions/model/subscriptionStatus';
 
 // 定义只有一份:分类学习的结构放在 shared/lib/categoryLearning.ts,这里直接引用。
@@ -186,6 +187,10 @@ interface FinanceState {
   upsertCategoryLearningRule: (input: CategoryLearningRuleUpsert) => string | null;
   removeCategoryLearningRule: (ruleId: string) => void;
   restoreCategoryLearningRule: (rule: CategoryLearningRule) => void;
+  importCategoryLearningRules: (incoming: CategoryLearningRule[]) => {
+    addedCount: number;
+    updatedCount: number;
+  };
   setCategoryLearningRuleEnabled: (ruleId: string, enabled: boolean) => void;
   recordCategoryRuleApplications: (ruleIds: string[]) => void;
   replaceAllData: (payload: FinanceDataSnapshot) => void;
@@ -1852,6 +1857,11 @@ export const useFinanceStore = create<FinanceState>()(
         const current = get().categoryLearningRules;
         if (current.some((item) => item.id === rule.id)) return;
         set({ categoryLearningRules: normalizeCategoryLearningRules([...current, rule]) });
+      },
+      importCategoryLearningRules: (incoming) => {
+        const result = mergeCategoryLearningRules(get().categoryLearningRules, incoming);
+        set({ categoryLearningRules: result.rules });
+        return { addedCount: result.addedCount, updatedCount: result.updatedCount };
       },
       setCategoryLearningRuleEnabled: (ruleId, enabled) => {
         set((s) => ({

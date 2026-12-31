@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { FlaskConical, Plus, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionType } from '../../../entities/transaction/types';
@@ -8,6 +8,11 @@ import {
   planCategoryRuleBackfill,
   type CategoryLearningRule
 } from '../../../shared/lib/categoryLearning';
+import {
+  buildCategoryRulesExport,
+  downloadCategoryRulesFile,
+  parseCategoryRulesImport
+} from '../../../shared/lib/categoryRulesTransfer';
 import { useTFallback, type TfFallback } from '../../../shared/lib/useTFallback';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
 
@@ -82,6 +87,7 @@ export function CategoryRulePanel() {
   const upsertRule = useFinanceStore((s) => s.upsertCategoryLearningRule);
   const removeRule = useFinanceStore((s) => s.removeCategoryLearningRule);
   const restoreRule = useFinanceStore((s) => s.restoreCategoryLearningRule);
+  const importRules = useFinanceStore((s) => s.importCategoryLearningRules);
   const setRuleEnabled = useFinanceStore((s) => s.setCategoryLearningRuleEnabled);
   const recordRuleApplications = useFinanceStore((s) => s.recordCategoryRuleApplications);
 
@@ -102,6 +108,7 @@ export function CategoryRulePanel() {
   const [ruleQuery, setRuleQuery] = useState('');
   const [ruleStatusFilter, setRuleStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [removedRule, setRemovedRule] = useState<CategoryLearningRule | null>(null);
+  const ruleFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const addCategories = useMemo(() => categoriesForType(categories, type), [categories, type]);
   const effectiveCategoryId = addCategories.some((item) => item.id === categoryId)
@@ -301,6 +308,67 @@ export function CategoryRulePanel() {
     setRemovedRule(null);
   };
 
+  const handleExportRules = () => {
+    try {
+      const result = buildCategoryRulesExport(rules);
+      downloadCategoryRulesFile(result);
+      setNotice({
+        text: fill(
+          tf('dataBackup.categoryRules.rulesExported', '已导出 {count} 条规则到 {filename}'),
+          { count: result.count, filename: result.filename }
+        ),
+        tone: 'success'
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setNotice({
+        text: fill(tf('dataBackup.categoryRules.rulesExportFailed', '导出规则失败：{message}'), {
+          message
+        }),
+        tone: 'error'
+      });
+    }
+  };
+
+  const handleImportRulesFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const imported = parseCategoryRulesImport(text);
+      if (imported.length === 0) {
+        setNotice({
+          text: tf(
+            'dataBackup.categoryRules.importInvalid',
+            '没有识别到有效规则，请检查文件格式。'
+          ),
+          tone: 'error'
+        });
+        return;
+      }
+      const result = importRules(imported);
+      setNotice({
+        text: fill(
+          tf(
+            'dataBackup.categoryRules.rulesImported',
+            '已导入规则：新增 {added} 条，更新 {updated} 条'
+          ),
+          { added: result.addedCount, updated: result.updatedCount }
+        ),
+        tone: 'success'
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setNotice({
+        text: fill(tf('dataBackup.categoryRules.importFailed', '导入规则失败：{message}'), {
+          message
+        }),
+        tone: 'error'
+      });
+    }
+  };
+
   const suggestion = evaluation.suggestion;
   const suggestionAmountRange = suggestion
     ? suggestion.minAmount !== undefined && suggestion.maxAmount !== undefined
@@ -338,6 +406,22 @@ export function CategoryRulePanel() {
               '改分类会自动学习规则，导入账单时优先按规则归类；更具体的关键词优先。'
             )}
           </p>
+        </div>
+        <div className="category-rules-head-actions">
+          <button type="button" onClick={handleExportRules}>
+            {tf('dataBackup.categoryRules.exportRules', '导出规则')}
+          </button>
+          <button type="button" onClick={() => ruleFileInputRef.current?.click()}>
+            {tf('dataBackup.categoryRules.importRules', '导入规则')}
+          </button>
+          <input
+            ref={ruleFileInputRef}
+            type="file"
+            accept="application/json,.json"
+            aria-label={tf('dataBackup.categoryRules.importRulesAria', '选择规则 JSON 文件')}
+            style={{ display: 'none' }}
+            onChange={(event) => void handleImportRulesFile(event)}
+          />
         </div>
       </div>
 
