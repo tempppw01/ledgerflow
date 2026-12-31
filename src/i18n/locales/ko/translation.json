@@ -492,7 +492,9 @@
       "keypadAria": "금액 키패드",
       "save": "기록 저장",
       "keypadTip": "사칙연산 지원, Enter로 계산",
-      "draftHint": "입력한 내용은 자동으로 임시 저장됩니다"
+      "draftHint": "입력한 내용은 자동으로 임시 저장됩니다",
+      "ruleSuggestion": "규칙 제안: {category} (“{token}” 일치)",
+      "ruleApply": "사용"
     },
     "chart": { "uncategorized": "미분류" },
     "common": { "cancel": "취소" },

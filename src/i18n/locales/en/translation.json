@@ -4363,7 +4363,9 @@
       "keypadAria": "Amount keypad",
       "save": "Save entry",
       "keypadTip": "Supports + - * /; press Enter to calculate",
-      "draftHint": "Your input is saved as a draft automatically"
+      "draftHint": "Your input is saved as a draft automatically",
+      "ruleSuggestion": "Rule suggestion: {category} (matched “{token}”)",
+      "ruleApply": "Use"
     },
     "error": {
       "invalidDateRange": "Invalid custom date range: the start date cannot be later than the end date.",

@@ -4348,7 +4348,9 @@
       "keypadAria": "金额键盘",
       "save": "完成记账",
       "keypadTip": "支持加减乘除；按 Enter 计算",
-      "draftHint": "输入内容会自动保存为草稿"
+      "draftHint": "输入内容会自动保存为草稿",
+      "ruleSuggestion": "规则建议：{category}（命中“{token}”）",
+      "ruleApply": "使用"
     },
     "error": {
       "invalidDateRange": "自定义日期范围无效：开始日期不能晚于结束日期。",

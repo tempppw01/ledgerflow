@@ -102,6 +102,7 @@ import {
 import { matchesStatusQuickFilter } from '../../features/transactions/model/statusQuickFilter';
 import { CategoryLabel } from '../../features/transactions/components/CategoryLabel';
 import { buildCategoryLabels, buildCategoryLabelIndex } from '../../shared/lib/categoryLabels';
+import { suggestCategoryFromRules } from '../../shared/lib/categoryLearning';
 import {
   exportTransactionsPdf,
   type BulkPrintTemplate
@@ -1054,6 +1055,29 @@ export function TransactionsPage() {
     () => buildCategoryLabels(quickAddCategoryOptions, tf('txPage.chart.uncategorized', '未分类')),
     [quickAddCategoryOptions, tf]
   );
+  const quickAddRuleSuggestion = useMemo(() => {
+    if (!quickAddOpen || !quickAddNote.trim()) return null;
+    const suggestion = suggestCategoryFromRules(
+      { type: quickAddType, note: quickAddNote },
+      categoryLearningRules
+    );
+    if (!suggestion || suggestion.categoryId === quickAddCategoryId) return null;
+    const category = quickAddCategoryOptions.find((item) => item.id === suggestion.categoryId);
+    if (!category) return null;
+    return {
+      categoryId: suggestion.categoryId,
+      categoryName: quickCategoryLabels.get(suggestion.categoryId) || category.name,
+      token: suggestion.token
+    };
+  }, [
+    categoryLearningRules,
+    quickAddCategoryId,
+    quickAddCategoryOptions,
+    quickAddNote,
+    quickAddOpen,
+    quickAddType,
+    quickCategoryLabels
+  ]);
 
   useEffect(() => {
     if (quickAddCategoryOptions.length === 0) {
@@ -3477,6 +3501,25 @@ export function TransactionsPage() {
                     />
                   </div>
                 </div>
+
+                {quickAddRuleSuggestion ? (
+                  <div className="quick-add-rule-suggestion" role="status" aria-live="polite">
+                    <span>
+                      {tf('txPage.quickAdd.ruleSuggestion', '规则建议：{category}（命中“{token}”）')
+                        .replace('{category}', quickAddRuleSuggestion.categoryName)
+                        .replace('{token}', quickAddRuleSuggestion.token)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickAddCategoryId(quickAddRuleSuggestion.categoryId);
+                        setQuickAddErrorKey('');
+                      }}
+                    >
+                      {tf('txPage.quickAdd.ruleApply', '使用')}
+                    </button>
+                  </div>
+                ) : null}
 
                 {quickAddErrorKey ? (
                   <small className="error" role="alert">

@@ -8359,6 +8359,47 @@ input[type='date']:focus {
   gap: 8px;
 }
 
+.quick-add-rule-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-border-light));
+  border-radius: 8px;
+  background: var(--color-primary-bg);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.quick-add-rule-suggestion > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.quick-add-rule-suggestion button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 36%, var(--color-border-light));
+  border-radius: 6px;
+  background: var(--color-bg-elevated);
+  color: var(--color-primary);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.quick-add-rule-suggestion button:hover {
+  border-color: var(--color-primary);
+}
+
+.quick-add-rule-suggestion button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .quick-add-meta-field {
   display: grid;
   gap: 3px;

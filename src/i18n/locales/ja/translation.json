@@ -487,7 +487,9 @@
       "keypadAria": "金額入力",
       "save": "保存",
       "keypadTip": "四則演算に対応。Enter で計算",
-      "draftHint": "入力内容は下書きに自動保存されます"
+      "draftHint": "入力内容は下書きに自動保存されます",
+      "ruleSuggestion": "ルール提案：{category}（「{token}」に一致）",
+      "ruleApply": "使用"
     },
     "chart": { "uncategorized": "未分類" },
     "common": { "cancel": "キャンセル" },
