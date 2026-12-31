@@ -124,6 +124,19 @@ describe('交易页 · 账单导入分类与来源', () => {
     expect(saved.find((item) => item.note?.includes('智慧停车'))?.categoryId).toBe('cat-transport');
     expect(saved.find((item) => item.note?.includes('某不知名小店'))?.categoryId).toBe('cat-food');
     expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBe(1);
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true
+    });
+    fireEvent.click(screen.getByRole('button', { name: '复制报告' }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const report = String(writeText.mock.calls[0][0]);
+    expect(report).toContain('分类来源：规则 1 条 · 关键词 1 条 · 默认 1 条');
+    expect(report).toContain('不计收支/转账跳过：1 条');
   });
 
   it('超过 5 条时提供可展开的全部解析结果,并保留每行分类来源', async () => {

@@ -1539,6 +1539,18 @@ export function TransactionsPage() {
     const expectedPage = Math.floor(expectedIndex / pageSize) + 1;
     setPage(expectedPage);
 
+    const inferenceCounts = { rule: 0, keyword: 0, default: 0 };
+    for (const inference of pendingImport.categoryInferences) {
+      inferenceCounts[inference.source] += 1;
+    }
+    const categorySummaryLine = tf(
+      'txPage.import.previewCategorySummary',
+      '分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条'
+    )
+      .replace('{rule}', String(inferenceCounts.rule))
+      .replace('{keyword}', String(inferenceCounts.keyword))
+      .replace('{default}', String(inferenceCounts.default));
+
     if (changedCount === 0) {
       const message = `${tf('txPage.import.completedPrefix', `导入完成：`)}${result.skipped}${tf('txPage.import.duplicatesSkipped', ` 条重复记录已跳过（增量模式）。`)}`;
       const neutralSkipped = pendingImport.parseSummary.skippedBreakdown?.neutral ?? 0;
@@ -1552,6 +1564,7 @@ export function TransactionsPage() {
         `${tf('txPage.import.modeLabel', `模式：`)}${mode === 'overwrite' ? tf('txPage.import.modeOverwrite', '覆盖') : mode === 'merge' ? tf('txPage.import.modeMerge', '合并') : tf('txPage.import.modeIncremental', '增量')}`,
         tf('txPage.import.resultNoChange', `结果：无新增或更新`),
         `${tf('txPage.import.skippedLabel', `跳过重复：`)}${result.skipped}${tf('txPage.import.unitInline', ` 条`)}`,
+        categorySummaryLine,
         ...(neutralSkippedLine ? [neutralSkippedLine] : [])
       ].join('\n');
       setImportReportText(report);
@@ -1574,6 +1587,7 @@ export function TransactionsPage() {
       `${tf('txPage.import.sourceLabel', `来源：`)}${pendingImport.source === 'wechat' ? tf('txPage.import.sourceWechat', '微信') : tf('txPage.import.sourceAlipay', '支付宝')}`,
       `${tf('txPage.import.modeLabelStep3', `模式：`)}${mode === 'overwrite' ? tf('txPage.import.modeOverwriteFull', '覆盖（清空后导入）') : mode === 'merge' ? tf('txPage.import.modeMergeFull', '合并（覆盖重复）') : tf('txPage.import.modeIncrementalFull', '增量（跳过重复）')}`,
       `${tf('txPage.import.parsedLabel', `识别：`)}${pendingImport.parseSummary.parsedCount}${tf('txPage.import.rowsMiddleReport', ` 条（数据行 `)}${pendingImport.parseSummary.dataLines}${tf('txPage.import.skippedMiddleReport', `，跳过 `)}${pendingImport.parseSummary.skippedCount}）`,
+      categorySummaryLine,
       ...((pendingImport.parseSummary.skippedBreakdown?.neutral ?? 0) > 0
         ? [
             `${tf('txPage.import.neutralSkippedLabel', `不计收支/转账跳过：`)}${pendingImport.parseSummary.skippedBreakdown.neutral}${tf('txPage.import.unitInline', ` 条`)}`
