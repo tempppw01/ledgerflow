@@ -302,6 +302,7 @@ export function TransactionEditPage() {
     setRuleAppliedId('');
   }, [amount]);
   const amountInputRef = useRef<HTMLInputElement | null>(null);
+  const recognizeRequestRef = useRef(0);
   const [draftStatus, setDraftStatus] = useState(
     initialDraft ? tf('transactions.edit.draftRestored', '已恢复未完成草稿') : ''
   );
@@ -396,6 +397,8 @@ export function TransactionEditPage() {
   const recognizeMerchant = useCallback(async () => {
     const text = note.trim();
     if (!text || !aiBaseUrl || !aiModel) return;
+    const requestId = recognizeRequestRef.current + 1;
+    recognizeRequestRef.current = requestId;
     setRecognizing(true);
     try {
       const prompt = `请识别交易备注中的商户名称与分类，只返回 JSON：{"merchant":"", "category":"", "reason":""}。备注：${text}`;
@@ -406,14 +409,18 @@ export function TransactionEditPage() {
         messages: [{ role: 'user', text: prompt }]
       });
       const raw = extractJsonString(res?.content || '');
-      if (!raw) return;
+      if (!raw || requestId !== recognizeRequestRef.current) return;
       const parsed = JSON.parse(raw) as RecognitionSuggestion;
-      if (!parsed?.merchant && !parsed?.category) return;
+      if (requestId !== recognizeRequestRef.current || (!parsed?.merchant && !parsed?.category)) {
+        return;
+      }
       setSuggestion(parsed);
     } catch {
       // ignore suggestion failures
     } finally {
-      setRecognizing(false);
+      if (requestId === recognizeRequestRef.current) {
+        setRecognizing(false);
+      }
     }
   }, [aiApiKey, aiBaseUrl, aiModel, note]);
 
@@ -877,6 +884,11 @@ export function TransactionEditPage() {
                   onChange={(e) => {
                     setNote(e.target.value);
                     setRuleAppliedId('');
+                    // 备注变了,针对旧备注识别出的商户/分类就不再适用;
+                    // 同时让仍在途的旧请求失效,防止它回来后把旧建议又填上。
+                    recognizeRequestRef.current += 1;
+                    setSuggestion(null);
+                    setRecognizing(false);
                   }}
                 />
                 <div className="row" style={{ marginTop: 8 }}>

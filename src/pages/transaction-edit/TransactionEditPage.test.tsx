@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -326,5 +326,44 @@ describe('TransactionEditPage 的保存接线', () => {
       skipCategoryLearning: true
     });
     expect(storeSpies.recordCategoryRuleApplications).not.toHaveBeenCalled();
+  });
+
+  it('修改备注后清除已显示的旧 AI 建议', async () => {
+    vi.mocked(sendAiChat).mockResolvedValue({
+      content: '{"merchant":"星巴克","category":"购物","reason":"test"}'
+    });
+    renderNew();
+
+    const noteInput = await screen.findByLabelText('交易备注');
+    fireEvent.change(noteInput, { target: { value: '星巴克' } });
+    fireEvent.click(screen.getByRole('button', { name: 'AI 识别商户与分类' }));
+    expect(await screen.findByText(/建议:商户/)).toBeTruthy();
+
+    fireEvent.change(noteInput, { target: { value: '永辉超市日用品' } });
+    expect(screen.queryByText(/建议:商户/)).toBeNull();
+  });
+
+  it('旧 AI 识别请求在修改备注后才返回时不会回填过期建议', async () => {
+    let resolveChat: (value: { content: string }) => void = () => undefined;
+    vi.mocked(sendAiChat).mockReturnValue(
+      new Promise((resolve) => {
+        resolveChat = resolve;
+      })
+    );
+    renderNew();
+
+    const noteInput = await screen.findByLabelText('交易备注');
+    fireEvent.change(noteInput, { target: { value: '星巴克' } });
+    fireEvent.click(screen.getByRole('button', { name: 'AI 识别商户与分类' }));
+    await waitFor(() => {
+      expect(sendAiChat).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.change(noteInput, { target: { value: '永辉超市日用品' } });
+    await act(async () => {
+      resolveChat({ content: '{"merchant":"星巴克","category":"购物","reason":"test"}' });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(/建议:商户/)).toBeNull();
   });
 });
