@@ -4,6 +4,10 @@ import { useAppPreferences } from '../../../shared/store/useAppPreferences';
 import { useTFallback } from '../../../shared/lib/useTFallback';
 import { auditLedger } from '../../../shared/lib/ledgerCore';
 import { buildBeancountExport, downloadBeancountFile } from '../../../shared/lib/beancountExport';
+import {
+  buildLedgerAuditExport,
+  downloadLedgerAuditFile
+} from '../../../shared/lib/ledgerAuditExport';
 
 const MAX_VISIBLE_ISSUES = 5;
 
@@ -26,7 +30,7 @@ export function LedgerHealthPanel() {
     [accounts, categories, transactions]
   );
   const visibleIssues = report.issues.slice(0, MAX_VISIBLE_ISSUES);
-  const hiddenIssueCount = report.issues.length - visibleIssues.length;
+  const remainingIssues = report.issues.slice(MAX_VISIBLE_ISSUES);
 
   const badgeText = report.ok
     ? report.warningCount > 0
@@ -89,6 +93,32 @@ export function LedgerHealthPanel() {
     }
   };
 
+  const handleExportAudit = () => {
+    try {
+      const result = buildLedgerAuditExport({
+        accounts,
+        categories,
+        transactions,
+        currency: baseCurrency
+      });
+      downloadLedgerAuditFile(result);
+      setStatus(
+        tf('dataBackup.ledger.auditExported', '已导出审计报告 {filename}').replace(
+          '{filename}',
+          result.filename
+        )
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setStatus(
+        tf('dataBackup.ledger.auditExportFailed', '审计报告导出失败：{message}').replace(
+          '{message}',
+          message
+        )
+      );
+    }
+  };
+
   return (
     <section className="ledger-health-panel" aria-labelledby="ledger-health-title">
       <div className="ledger-health-head">
@@ -132,13 +162,30 @@ export function LedgerHealthPanel() {
           ))}
         </ul>
       ) : null}
-      {hiddenIssueCount > 0 ? (
-        <p className="ledger-health-more">
-          {tf('dataBackup.ledger.moreIssues', '另有 {count} 项未显示').replace(
-            '{count}',
-            String(hiddenIssueCount)
-          )}
-        </p>
+      {remainingIssues.length > 0 ? (
+        <details className="ledger-health-more-details">
+          <summary>
+            {tf('dataBackup.ledger.moreIssuesExpand', '查看其余 {count} 项问题').replace(
+              '{count}',
+              String(remainingIssues.length)
+            )}
+          </summary>
+          <ul
+            className="ledger-health-issues"
+            aria-label={tf('dataBackup.ledger.title', '账本健康检查')}
+          >
+            {remainingIssues.map((issue, index) => (
+              <li key={`${issue.code}-${issue.transactionId || issue.accountId || index}`}>
+                <span className={`ledger-health-severity is-${issue.severity}`}>
+                  {issue.severity === 'error'
+                    ? tf('dataBackup.ledger.errorLabel', '错误')
+                    : tf('dataBackup.ledger.warningLabel', '提醒')}
+                </span>
+                <span>{issue.message}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : null}
       <div className="ledger-health-actions">
         <button
@@ -152,6 +199,16 @@ export function LedgerHealthPanel() {
           }
         >
           {tf('dataBackup.ledger.export', '导出 Beancount')}
+        </button>
+        <button
+          type="button"
+          onClick={handleExportAudit}
+          title={tf(
+            'dataBackup.ledger.auditExportHint',
+            'JSON 审计报告包含问题列表与账户余额，有错误时也可下载。'
+          )}
+        >
+          {tf('dataBackup.ledger.auditExport', '下载审计报告')}
         </button>
         <p className="ledger-health-hint">
           {tf(

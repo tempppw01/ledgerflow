@@ -2055,12 +2055,16 @@
       "skipped": "Ignored",
       "errorLabel": "Error",
       "warningLabel": "Warning",
-      "moreIssues": "{count} more not shown",
+      "moreIssuesExpand": "View remaining {count} issues",
       "export": "Export Beancount",
       "exported": "Exported {filename}",
       "exportFailed": "Export failed: {message}",
       "exportBlocked": "Fix the audit errors before exporting the standard ledger.",
-      "hint": "Opens in Fava / Beancount. Budget transactions post to Equity, not Expenses."
+      "hint": "Opens in Fava / Beancount. Budget transactions post to Equity, not Expenses.",
+      "auditExport": "Download audit report",
+      "auditExported": "Exported audit report {filename}",
+      "auditExportFailed": "Audit report export failed: {message}",
+      "auditExportHint": "JSON report includes issues and account balances; available even when errors exist."
     },
     "database": {
       "exportTitle": "Export SQL database",

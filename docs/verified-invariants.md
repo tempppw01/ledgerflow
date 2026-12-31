@@ -1589,7 +1589,8 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 | `shared/lib/ledgerCore.test.ts`                               | 账户余额重算与旧语义一致;每笔计入余额的交易投影成借贷平衡的复式分录;审计能发现重复 id、非法金额、未知账户/分类、孤儿/超额退款、余额过期与漂移                                                                               |
 | `store/ledgerCore.integration.test.ts`                        | 真实 store 写入、退款、移入回收站后,复式分录与账户余额审计仍然通过                                                                                                                                                          |
 | `shared/lib/beancountExport.test.ts`                          | 审计有 error 时拒绝导出;期初余额、科目映射、代理/预算/还款方向正确;metadata 转义且输出确定                                                                                                                                  |
-| `features/ledger-audit/ui/LedgerHealthPanel.test.tsx`         | 健康检查通过可下载 Beancount;有 error 时禁用导出并展示问题;只有 warning 仍可导出                                                                                                                                            |
+| `shared/lib/ledgerAuditExport.test.ts`                        | 审计报告 JSON 含 schema/时间/币种/计数/问题/账户余额;有 error 时仍可导出且 ok=false                                                                                                                                         |
+| `features/ledger-audit/ui/LedgerHealthPanel.test.tsx`         | 健康检查通过可下载 Beancount;有 error 时禁用标准账本导出并展示问题;只有 warning 仍可导出;问题超过 5 项可展开;有 error 时仍可下载 JSON 审计报告                                                                              |
 | `shared/lib/categoryLearning.test.ts`                         | 学习 token 归一化;规则排序固定为优先级 > 关键词具体度 > 命中次数 > 最近应用 > id;排除词、停用、多词关键词与手动 upsert 校验;回填跳过退款与已删分类;应用次数提升置信度                                                       |
 | `store/categoryLearning.wiring.test.ts`                       | 真实 store 的改分类学习、撤销、手动增删改、启停、无效规则拦截、规则应用次数累加与删除后恢复(同 id 不重复)                                                                                                                   |
 | `features/category-rules/ui/CategoryRulePanel.test.tsx`       | 规则面板支持手动添加、改分类、优先级、排除词、启停、删除与试算解释;无效输入不落库;历史回填先预览再确认,跳过退款且不新增规则,应用后显示已应用次数;支持搜索/启停筛选与撤销删除                                                |
@@ -1603,6 +1604,7 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 补充说明:
 
 - **Beancount 导出是派生视图**:不包含成本批次、多币种折算与税务语义;只有 `auditLedger` 无 error 时才允许生成,避免把坏账导出成「看起来正确」的账本。
+- **审计报告与标准账本导出分开把关**:JSON 审计报告在存在 error 时也允许下载,用于排查坏账;Beancount 标准账本仍严格要求审计无 error。
 - **分类规则是确定性的**:AI 猜测与关键词兜底走 `skipCategoryLearning`,不会写进规则;规则在导入预检、规则试算、快速记账与编辑表单建议里解释,写入账本前仍由用户确认;建议不自动改分类。
 - **导入分类只有一条计算链**:解析器按「学习规则 → 关键词 → 默认分类」算出结果后,页面只校验分类仍存在,不再跑第二套关键词表 —— 预检显示什么,写入就是什么。
 - **历史回填先预览后应用**:只改交易的 `categoryId`,跳过退款/冲正与目标分类已不存在的行;不改金额、余额、日期,不写学习事件也不新建规则,确认后才通过批量更新写入账本。

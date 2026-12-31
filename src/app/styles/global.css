@@ -23272,6 +23272,38 @@ select.debt-form-input {
   background: var(--color-warning-bg, #fff4db);
 }
 
+.ledger-health-more-details {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+}
+
+.ledger-health-more-details summary {
+  padding: 2px 0;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.ledger-health-more-details summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.ledger-health-more-details[open] summary {
+  margin-bottom: 8px;
+}
+
+.ledger-health-more-details .ledger-health-issues {
+  max-height: 320px;
+  padding-right: 4px;
+  overflow: auto;
+}
+
 .ledger-health-more,
 .ledger-health-hint {
   margin: 0;

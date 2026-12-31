@@ -5,11 +5,17 @@ import { computeAccountBalances } from '../../../shared/lib/ledgerCore';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { useAppPreferences } from '../../../shared/store/useAppPreferences';
 import { downloadBeancountFile } from '../../../shared/lib/beancountExport';
+import { downloadLedgerAuditFile } from '../../../shared/lib/ledgerAuditExport';
 import { LedgerHealthPanel } from './LedgerHealthPanel';
 
 vi.mock('../../../shared/lib/beancountExport', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../shared/lib/beancountExport')>();
   return { ...actual, downloadBeancountFile: vi.fn() };
+});
+
+vi.mock('../../../shared/lib/ledgerAuditExport', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../shared/lib/ledgerAuditExport')>();
+  return { ...actual, downloadLedgerAuditFile: vi.fn() };
 });
 
 function tx(overrides: Partial<TransactionItem> = {}): TransactionItem {
@@ -45,6 +51,7 @@ function setup(transactions: TransactionItem[]) {
 describe('LedgerHealthPanel', () => {
   beforeEach(() => {
     vi.mocked(downloadBeancountFile).mockClear();
+    vi.mocked(downloadLedgerAuditFile).mockClear();
     localStorage.clear();
   });
 
@@ -83,6 +90,19 @@ describe('LedgerHealthPanel', () => {
     }) as HTMLButtonElement;
     expect(exportButton.disabled).toBe(true);
     expect(exportButton.title).toContain('请先修正审计错误');
+
+    const auditButton = screen.getByRole('button', {
+      name: '下载审计报告'
+    }) as HTMLButtonElement;
+    expect(auditButton.disabled).toBe(false);
+    fireEvent.click(auditButton);
+    expect(downloadLedgerAuditFile).toHaveBeenCalledTimes(1);
+    const auditResult = vi.mocked(downloadLedgerAuditFile).mock.calls[0][0];
+    expect(auditResult.filename).toMatch(/^ledgerflow-audit-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(auditResult.text).toContain('"ok": false');
+    expect(
+      screen.getAllByRole('status').some((node) => /已导出审计报告/.test(node.textContent || ''))
+    ).toBe(true);
   });
 
   it('只有提醒时仍算通过并允许导出', () => {
@@ -96,5 +116,18 @@ describe('LedgerHealthPanel', () => {
       name: '导出 Beancount'
     }) as HTMLButtonElement;
     expect(exportButton.disabled).toBe(false);
+  });
+
+  it('问题超过 5 项时可展开查看其余全部问题', () => {
+    setup(
+      Array.from({ length: 7 }, (_, index) => tx({ id: `tx-${index}`, categoryId: 'cat-missing' }))
+    );
+    render(<LedgerHealthPanel />);
+
+    expect(screen.getByText('通过（7 条提醒）')).toBeTruthy();
+    expect(screen.getByText('查看其余 2 项问题')).toBeTruthy();
+    expect(
+      document.querySelectorAll('.ledger-health-more-details .ledger-health-issues li')
+    ).toHaveLength(2);
   });
 });

@@ -2040,12 +2040,16 @@
       "skipped": "已忽略",
       "errorLabel": "错误",
       "warningLabel": "提醒",
-      "moreIssues": "另有 {count} 项未显示",
+      "moreIssuesExpand": "查看其余 {count} 项问题",
       "export": "导出 Beancount",
       "exported": "已导出 {filename}",
       "exportFailed": "导出失败：{message}",
       "exportBlocked": "请先修正审计错误，再导出标准账本。",
-      "hint": "可在 Fava / Beancount 中打开；预算型交易记入权益科目，不计作支出。"
+      "hint": "可在 Fava / Beancount 中打开；预算型交易记入权益科目，不计作支出。",
+      "auditExport": "下载审计报告",
+      "auditExported": "已导出审计报告 {filename}",
+      "auditExportFailed": "审计报告导出失败：{message}",
+      "auditExportHint": "JSON 审计报告包含问题列表与账户余额，有错误时也可下载。"
     },
     "database": {
       "exportTitle": "导出 SQL 数据库",
