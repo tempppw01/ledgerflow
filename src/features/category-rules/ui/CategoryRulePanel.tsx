@@ -1,10 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { FlaskConical, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { FlaskConical, Plus, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { Category } from '../../../entities/category/types';
 import type { TransactionType } from '../../../entities/transaction/types';
 import {
   compareCategoryLearningRules,
   explainCategoryRules,
+  planCategoryRuleBackfill,
   type CategoryLearningRule
 } from '../../../shared/lib/categoryLearning';
 import { useTFallback, type TfFallback } from '../../../shared/lib/useTFallback';
@@ -65,6 +66,8 @@ export function CategoryRulePanel() {
   const tf = useTFallback();
   const rules = useFinanceStore((s) => s.categoryLearningRules);
   const categories = useFinanceStore((s) => s.categories);
+  const transactions = useFinanceStore((s) => s.transactions);
+  const addTransaction = useFinanceStore((s) => s.addTransaction);
   const upsertRule = useFinanceStore((s) => s.upsertCategoryLearningRule);
   const removeRule = useFinanceStore((s) => s.removeCategoryLearningRule);
   const setRuleEnabled = useFinanceStore((s) => s.setCategoryLearningRuleEnabled);
@@ -78,6 +81,8 @@ export function CategoryRulePanel() {
 
   const [previewType, setPreviewType] = useState<TransactionType>('expense');
   const [previewText, setPreviewText] = useState('');
+  const [backfillOpen, setBackfillOpen] = useState(false);
+  const [backfillNotice, setBackfillNotice] = useState('');
 
   const addCategories = useMemo(() => categoriesForType(categories, type), [categories, type]);
   const effectiveCategoryId = addCategories.some((item) => item.id === categoryId)
@@ -91,6 +96,14 @@ export function CategoryRulePanel() {
   const evaluation = useMemo(
     () => explainCategoryRules({ type: previewType, note: previewText }, rules),
     [previewText, previewType, rules]
+  );
+  const validCategoryIds = useMemo(
+    () => new Set(categories.map((category) => category.id)),
+    [categories]
+  );
+  const backfillPlan = useMemo(
+    () => planCategoryRuleBackfill(transactions, rules, validCategoryIds),
+    [transactions, rules, validCategoryIds]
   );
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -150,6 +163,35 @@ export function CategoryRulePanel() {
       excludeTokens: patch.excludeTokens ?? rule.excludeTokens ?? [],
       enabled: patch.enabled ?? rule.enabled !== false
     });
+  };
+
+  const handleApplyBackfill = () => {
+    if (backfillPlan.changes.length === 0) {
+      setBackfillOpen(false);
+      return;
+    }
+    const currentTransactions = useFinanceStore.getState().transactions;
+    const operations = backfillPlan.changes.flatMap((change) => {
+      const tx = currentTransactions.find((item) => item.id === change.transactionId);
+      if (!tx) return [];
+      const { id, ...rest } = tx;
+      return [
+        {
+          operation: 'update' as const,
+          id,
+          payload: { ...rest, categoryId: change.toCategoryId }
+        }
+      ];
+    });
+    if (operations.length > 0) {
+      addTransaction(operations);
+    }
+    setBackfillOpen(false);
+    setBackfillNotice(
+      fill(tf('dataBackup.categoryRules.backfillApplied', '已按规则更新 {count} 笔交易的分类。'), {
+        count: operations.length
+      })
+    );
   };
 
   const suggestion = evaluation.suggestion;
@@ -443,6 +485,112 @@ export function CategoryRulePanel() {
           </p>
         )}
       </div>
+
+      {rules.length > 0 ? (
+        <section
+          className="category-rules-backfill"
+          aria-labelledby="category-rules-backfill-title"
+        >
+          <div className="category-rules-backfill-head">
+            <div>
+              <h4 id="category-rules-backfill-title">
+                {tf('dataBackup.categoryRules.backfillTitle', '应用到现有交易')}
+              </h4>
+              <p>
+                {tf(
+                  'dataBackup.categoryRules.backfillDescription',
+                  '按当前规则检查现有交易，预览确认后批量更正分类；不会修改金额、余额或新建规则。'
+                )}
+              </p>
+            </div>
+            {backfillPlan.changes.length > 0 && !backfillOpen ? (
+              <button
+                type="button"
+                className="category-rules-backfill-trigger"
+                onClick={() => {
+                  setBackfillNotice('');
+                  setBackfillOpen(true);
+                }}
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                {fill(tf('dataBackup.categoryRules.backfillPreview', '预览重分类（{count} 笔）'), {
+                  count: backfillPlan.changes.length
+                })}
+              </button>
+            ) : null}
+          </div>
+          {backfillPlan.changes.length === 0 ? (
+            <p className="category-rules-muted">
+              {tf('dataBackup.categoryRules.backfillNoChanges', '当前没有需要按规则更正的交易。')}
+            </p>
+          ) : backfillOpen ? (
+            <div className="category-rules-backfill-preview">
+              <p>
+                {fill(
+                  tf(
+                    'dataBackup.categoryRules.backfillSummary',
+                    '将更正 {count} 笔交易；已跳过 {skipped} 笔（退款/冲正或目标分类不可用）。'
+                  ),
+                  {
+                    count: backfillPlan.changes.length,
+                    skipped:
+                      backfillPlan.skippedRefundCount + backfillPlan.skippedMissingCategoryCount
+                  }
+                )}
+              </p>
+              <ul className="category-rules-backfill-list">
+                {backfillPlan.changes.slice(0, 5).map((change) => {
+                  const from =
+                    categoryName(categories, change.fromCategoryId) ||
+                    tf('dataBackup.categoryRules.uncategorized', '未分类');
+                  const to =
+                    categoryName(categories, change.toCategoryId) ||
+                    tf('dataBackup.categoryRules.uncategorized', '未分类');
+                  return (
+                    <li key={change.transactionId} className="category-rules-backfill-row">
+                      <div>
+                        <strong>
+                          {change.note || tf('dataBackup.categoryRules.backfillNoNote', '无备注')}
+                        </strong>
+                        <span>
+                          {from} → {to}
+                        </span>
+                      </div>
+                      <small>
+                        {fill(tf('dataBackup.categoryRules.backfillRule', '规则“{token}”'), {
+                          token: change.ruleToken
+                        })}
+                      </small>
+                    </li>
+                  );
+                })}
+              </ul>
+              {backfillPlan.changes.length > 5 ? (
+                <p className="category-rules-muted">
+                  {fill(tf('dataBackup.categoryRules.backfillMore', '另有 {count} 笔未显示'), {
+                    count: backfillPlan.changes.length - 5
+                  })}
+                </p>
+              ) : null}
+              <div className="category-rules-backfill-actions">
+                <button type="button" className="primary" onClick={handleApplyBackfill}>
+                  {fill(tf('dataBackup.categoryRules.backfillApply', '确认应用 {count} 笔'), {
+                    count: backfillPlan.changes.length
+                  })}
+                </button>
+                <button type="button" onClick={() => setBackfillOpen(false)}>
+                  {tf('dataBackup.categoryRules.backfillCancel', '取消')}
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {backfillNotice ? (
+            <p className="category-rules-notice is-success" role="status" aria-live="polite">
+              {backfillNotice}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="category-rules-preview" aria-labelledby="category-rules-preview-title">
         <div className="category-rules-preview-head">

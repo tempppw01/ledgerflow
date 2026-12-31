@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { TransactionItem } from '../../entities/transaction/types';
 import {
   applyCategoryCorrection,
   buildLearningTokens,
   compareCategoryLearningRules,
   explainCategoryRules,
+  planCategoryRuleBackfill,
   suggestCategoryFromRules,
   upsertCategoryLearningRule,
   type CategoryLearningRule
@@ -334,5 +336,73 @@ describe('upsertCategoryLearningRule', () => {
     )!;
     expect(moved.rules[0].hitCount).toBe(1);
     expect(moved.rules[0].lastAppliedAt).toBe('2026-11-26T02:00:00.000Z');
+  });
+});
+
+function backfillTx(overrides: Partial<TransactionItem> = {}): TransactionItem {
+  return {
+    id: 'tx-1',
+    type: 'expense',
+    categoryId: 'cat-food',
+    accountId: 'acc-cash',
+    amount: 100,
+    date: '2026-12-01T12:00:00.000Z',
+    note: '永辉超市日用品',
+    tags: [],
+    status: 'completed',
+    adjustmentKind: 'normal',
+    ...overrides
+  };
+}
+
+describe('planCategoryRuleBackfill', () => {
+  it('只列出需要改分类的普通交易,跳过退款、已一致与未命中行', () => {
+    const plan = planCategoryRuleBackfill(
+      [
+        backfillTx({ id: 'tx-change' }),
+        backfillTx({ id: 'tx-same', categoryId: 'cat-shopping' }),
+        backfillTx({
+          id: 'tx-refund',
+          adjustmentKind: 'refund',
+          refundOfTransactionId: 'tx-change',
+          note: '退款：永辉超市'
+        }),
+        backfillTx({ id: 'tx-unknown', note: '某不知名小店' })
+      ],
+      [baseRule({ token: '永辉超市', categoryId: 'cat-shopping' })],
+      new Set(['cat-food', 'cat-shopping'])
+    );
+
+    expect(plan.scannedCount).toBe(4);
+    expect(plan.skippedRefundCount).toBe(1);
+    expect(plan.skippedMissingCategoryCount).toBe(0);
+    expect(plan.changes).toEqual([
+      expect.objectContaining({
+        transactionId: 'tx-change',
+        fromCategoryId: 'cat-food',
+        toCategoryId: 'cat-shopping',
+        ruleToken: '永辉超市'
+      })
+    ]);
+  });
+
+  it('目标分类已不存在时跳过并计数', () => {
+    const plan = planCategoryRuleBackfill(
+      [backfillTx()],
+      [baseRule({ token: '永辉超市', categoryId: 'cat-deleted' })],
+      new Set(['cat-food'])
+    );
+    expect(plan.changes).toEqual([]);
+    expect(plan.skippedMissingCategoryCount).toBe(1);
+  });
+
+  it('退款行即使未标记 adjustmentKind、只带原交易关联也会被跳过', () => {
+    const plan = planCategoryRuleBackfill(
+      [backfillTx({ id: 'tx-refund', adjustmentKind: undefined, refundOfTransactionId: 'tx-1' })],
+      [baseRule({ token: '永辉超市', categoryId: 'cat-shopping' })],
+      new Set(['cat-food', 'cat-shopping'])
+    );
+    expect(plan.changes).toEqual([]);
+    expect(plan.skippedRefundCount).toBe(1);
   });
 });

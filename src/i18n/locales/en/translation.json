@@ -2133,7 +2133,19 @@
       "previewExcluded": "Excluded rule “{token}”: matched exclude keyword {words}",
       "previewDisabled": "Skipped disabled rule “{token}”",
       "previewNoUsable": "No usable rule: every matching rule was excluded or disabled.",
-      "previewMiss": "No rule matched. Imports fall back to keyword inference or the default category."
+      "previewMiss": "No rule matched. Imports fall back to keyword inference or the default category.",
+      "backfillTitle": "Apply to existing transactions",
+      "backfillDescription": "Check existing transactions against current rules and preview before bulk recategorizing. Amounts, balances and rules are not changed.",
+      "backfillPreview": "Preview recategorize ({count})",
+      "backfillNoChanges": "No existing transactions need a rule-based category change.",
+      "backfillSummary": "Recategorize {count} transactions; skipped {skipped} (refunds/reversals or unavailable target category).",
+      "backfillRule": "Rule “{token}”",
+      "backfillApply": "Apply to {count}",
+      "backfillCancel": "Cancel",
+      "backfillApplied": "Recategorized {count} transactions by rule.",
+      "backfillMore": "{count} more not shown",
+      "backfillNoNote": "No note",
+      "uncategorized": "Uncategorized"
     },
     "webdav": {
       "section": "WebDAV backup",

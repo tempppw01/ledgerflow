@@ -2118,7 +2118,19 @@
       "previewExcluded": "已排除规则“{token}”：包含排除词 {words}",
       "previewDisabled": "已跳过停用规则“{token}”",
       "previewNoUsable": "没有可用规则：命中的规则均被排除或停用。",
-      "previewMiss": "未命中任何规则，导入时将继续使用关键词推断或默认分类。"
+      "previewMiss": "未命中任何规则，导入时将继续使用关键词推断或默认分类。",
+      "backfillTitle": "应用到现有交易",
+      "backfillDescription": "按当前规则检查现有交易，预览确认后批量更正分类；不会修改金额、余额或新建规则。",
+      "backfillPreview": "预览重分类（{count} 笔）",
+      "backfillNoChanges": "当前没有需要按规则更正的交易。",
+      "backfillSummary": "将更正 {count} 笔交易；已跳过 {skipped} 笔（退款/冲正或目标分类不可用）。",
+      "backfillRule": "规则“{token}”",
+      "backfillApply": "确认应用 {count} 笔",
+      "backfillCancel": "取消",
+      "backfillApplied": "已按规则更新 {count} 笔交易的分类。",
+      "backfillMore": "另有 {count} 笔未显示",
+      "backfillNoNote": "无备注",
+      "uncategorized": "未分类"
     },
     "webdav": {
       "section": "WebDAV 备份",

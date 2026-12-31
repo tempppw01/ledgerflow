@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { TransactionItem } from '../../../entities/transaction/types';
 import type { CategoryLearningRule } from '../../../shared/lib/categoryLearning';
 import { useFinanceStore } from '../../../shared/store/useFinanceStore';
 import { CategoryRulePanel } from './CategoryRulePanel';
@@ -17,11 +18,27 @@ function rule(overrides: Partial<CategoryLearningRule> = {}): CategoryLearningRu
   };
 }
 
-function reset(rules: CategoryLearningRule[] = []) {
+function backfillTx(overrides: Partial<TransactionItem> = {}): TransactionItem {
+  return {
+    id: 'tx-1',
+    type: 'expense',
+    categoryId: 'cat-food',
+    accountId: 'acc-cash',
+    amount: 50,
+    date: '2026-11-01',
+    note: '永辉超市日用品',
+    tags: [],
+    status: 'completed',
+    adjustmentKind: 'normal',
+    ...overrides
+  };
+}
+
+function reset(rules: CategoryLearningRule[] = [], transactions: TransactionItem[] = []) {
   localStorage.clear();
   useFinanceStore.setState({
     hasHydrated: true,
-    transactions: [],
+    transactions,
     trashedTransactions: [],
     accounts: [],
     trashedAccounts: [],
@@ -160,5 +177,41 @@ describe('CategoryRulePanel', () => {
       target: { value: '某不知名小店' }
     });
     expect(screen.getByText('未命中任何规则，导入时将继续使用关键词推断或默认分类。')).toBeTruthy();
+  });
+
+  it('预览并确认按规则回填现有交易分类,不改退款行也不新增规则', () => {
+    reset(
+      [rule({ id: 'rule-1', token: '永辉超市', categoryId: 'cat-shopping' })],
+      [
+        backfillTx({ id: 'tx-change' }),
+        backfillTx({ id: 'tx-same', categoryId: 'cat-shopping', note: '永辉超市已归类' }),
+        backfillTx({
+          id: 'tx-refund',
+          refundOfTransactionId: 'tx-change',
+          adjustmentKind: 'refund',
+          note: '退款：永辉超市'
+        })
+      ]
+    );
+    render(<CategoryRulePanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: '预览重分类（1 笔）' }));
+    expect(
+      screen.getByText('将更正 1 笔交易；已跳过 1 笔（退款/冲正或目标分类不可用）。')
+    ).toBeTruthy();
+    expect(screen.getByText('餐饮 → 购物')).toBeTruthy();
+    expect(screen.getByText('规则“永辉超市”')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '确认应用 1 笔' }));
+
+    const state = useFinanceStore.getState();
+    expect(state.transactions.find((item) => item.id === 'tx-change')?.categoryId).toBe(
+      'cat-shopping'
+    );
+    expect(state.transactions.find((item) => item.id === 'tx-refund')?.categoryId).toBe('cat-food');
+    expect(state.categoryLearningRules).toHaveLength(1);
+    expect(state.categoryLearningEvents).toHaveLength(0);
+    expect(screen.getByText('已按规则更新 1 笔交易的分类。')).toBeTruthy();
+    expect(screen.getByText('当前没有需要按规则更正的交易。')).toBeTruthy();
   });
 });

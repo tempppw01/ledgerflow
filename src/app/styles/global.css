@@ -23436,6 +23436,136 @@ select.debt-form-input {
   line-height: 1.5;
 }
 
+.category-rules-backfill {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 12px;
+  background: var(--color-bg-elevated);
+}
+
+.category-rules-backfill-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.category-rules-backfill-head > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.category-rules-backfill-head h4 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.category-rules-backfill-head p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.category-rules-backfill-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.category-rules-backfill-trigger:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 36%, var(--color-border-light));
+  color: var(--color-primary);
+}
+
+.category-rules-backfill-trigger:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.category-rules-backfill-preview {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--color-border-light);
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.category-rules-backfill-preview > p {
+  margin: 0;
+}
+
+.category-rules-backfill-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category-rules-backfill-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border: 1px solid var(--color-border-light);
+  border-radius: 8px;
+  background: var(--color-bg-elevated);
+}
+
+.category-rules-backfill-row > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.category-rules-backfill-row strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.category-rules-backfill-row span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.category-rules-backfill-row small {
+  font-size: 11px;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.category-rules-backfill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .category-rules-preview-head {
   display: flex;
   align-items: flex-start;

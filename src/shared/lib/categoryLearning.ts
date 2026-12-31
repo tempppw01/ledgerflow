@@ -11,7 +11,8 @@
  * 这个模块不读写数据库、不依赖浏览器 API,导入器、设置页试算与测试共用同一套实现。
  */
 
-import type { TransactionType } from '../../entities/transaction/types';
+import type { TransactionItem, TransactionType } from '../../entities/transaction/types';
+import { isTransactionRefundLike } from './transactionMetrics';
 
 export interface CategoryLearningRule {
   id: string;
@@ -80,6 +81,24 @@ interface CategoryRuleDecision {
 interface CategoryRuleEvaluation {
   suggestion: CategoryLearningSuggestion | null;
   decisions: CategoryRuleDecision[];
+}
+
+interface CategoryRuleBackfillChange {
+  transactionId: string;
+  note: string;
+  date: string;
+  type: TransactionType;
+  fromCategoryId: string;
+  toCategoryId: string;
+  ruleId: string;
+  ruleToken: string;
+}
+
+interface CategoryRuleBackfillPlan {
+  changes: CategoryRuleBackfillChange[];
+  scannedCount: number;
+  skippedRefundCount: number;
+  skippedMissingCategoryCount: number;
 }
 
 interface LearningContext {
@@ -315,6 +334,64 @@ export function suggestCategoryFromRules(
   rules: CategoryLearningRule[]
 ): CategoryLearningSuggestion | null {
   return explainCategoryRules(input, rules).suggestion;
+}
+
+/**
+ * 按当前规则检查现有交易,生成「预览后再应用」的批量重分类计划。
+ *
+ *   · 不改金额/余额/日期,只建议 categoryId;
+ *   · 跳过退款/冲正行(它们跟随原交易的分类,拆开改会让一笔退款与原交易不同分类);
+ *   · 目标分类已不存在时跳过并计数,避免把交易指向已删除分类;
+ *   · 纯函数,不读写 store;调用方确认后再用批量更新写入。
+ */
+export function planCategoryRuleBackfill(
+  transactions: TransactionItem[],
+  rules: CategoryLearningRule[],
+  validCategoryIds?: ReadonlySet<string>
+): CategoryRuleBackfillPlan {
+  const rows = Array.isArray(transactions) ? transactions : [];
+  const changes: CategoryRuleBackfillChange[] = [];
+  let skippedRefundCount = 0;
+  let skippedMissingCategoryCount = 0;
+
+  for (const tx of rows) {
+    if (!tx || !tx.id) continue;
+    if (isTransactionRefundLike(tx) || Boolean(tx.refundOfTransactionId)) {
+      skippedRefundCount += 1;
+      continue;
+    }
+    const suggestion = suggestCategoryFromRules(
+      {
+        type: tx.type,
+        note: tx.note || '',
+        merchantOrderNo: tx.merchantOrderNo,
+        orderNo: tx.orderNo
+      },
+      rules
+    );
+    if (!suggestion || suggestion.categoryId === tx.categoryId) continue;
+    if (validCategoryIds && !validCategoryIds.has(suggestion.categoryId)) {
+      skippedMissingCategoryCount += 1;
+      continue;
+    }
+    changes.push({
+      transactionId: tx.id,
+      note: tx.note || '',
+      date: tx.date,
+      type: tx.type,
+      fromCategoryId: tx.categoryId || '',
+      toCategoryId: suggestion.categoryId,
+      ruleId: suggestion.ruleId,
+      ruleToken: suggestion.token
+    });
+  }
+
+  return {
+    changes,
+    scannedCount: rows.length,
+    skippedRefundCount,
+    skippedMissingCategoryCount
+  };
 }
 
 let ruleIdSeed = 0;
