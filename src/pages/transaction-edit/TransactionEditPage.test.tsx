@@ -23,6 +23,7 @@ const storeSpies = vi.hoisted(() => ({
   clearCategoryLearning: vi.fn(),
   recordCategoryRuleApplications: vi.fn()
 }));
+const storeState = vi.hoisted(() => ({ transactions: [] as unknown[] }));
 
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
@@ -37,7 +38,7 @@ vi.mock('../../shared/store/useFinanceStore', () => ({
         { id: 'cat-shopping', name: '购物', kind: 'expense' }
       ],
       accounts: [{ id: 'acc-cash', name: '现金', type: 'cash' }],
-      transactions: [],
+      transactions: storeState.transactions,
       categoryLearningRules: [
         {
           id: 'rule-supermarket',
@@ -96,6 +97,7 @@ describe('TransactionEditPage 的保存接线', () => {
     storeSpies.updateTransaction.mockReset();
     storeSpies.recordCategoryRuleApplications.mockReset();
     vi.mocked(sendAiChat).mockReset();
+    storeState.transactions = [];
     storeSpies.addTransaction.mockReturnValue('tx-new');
     localStorage.clear();
   });
@@ -218,5 +220,46 @@ describe('TransactionEditPage 的保存接线', () => {
       expect(storeSpies.addTransaction).toHaveBeenCalledTimes(1);
     });
     expect(storeSpies.recordCategoryRuleApplications).not.toHaveBeenCalled();
+  });
+
+  it('编辑已有流水并采用规则建议时跳过重复学习记录', async () => {
+    storeState.transactions = [
+      {
+        id: 'tx-existing',
+        type: 'expense',
+        categoryId: 'cat-food',
+        accountId: 'acc-cash',
+        amount: 88,
+        date: '2026-11-20T10:00:00.000Z',
+        note: '永辉超市日用品',
+        tags: [],
+        source: 'manual',
+        status: 'completed',
+        adjustmentKind: 'normal',
+        updatedAt: '2026-11-20T10:00:00.000Z'
+      }
+    ];
+    render(
+      <MemoryRouter initialEntries={['/transactions/tx-existing']}>
+        <Routes>
+          <Route path="/transactions/:id" element={<TransactionEditPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const categorySelect = (await screen.findByLabelText('交易分类')) as HTMLSelectElement;
+    expect(categorySelect.value).toBe('cat-food');
+    expect(await screen.findByText('规则建议：购物（命中“永辉超市”）')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '使用' }));
+    expect(categorySelect.value).toBe('cat-shopping');
+
+    fireEvent.submit(categorySelect.closest('form') as HTMLFormElement);
+    await waitFor(() => {
+      expect(storeSpies.updateTransaction).toHaveBeenCalledTimes(1);
+    });
+    expect(storeSpies.updateTransaction.mock.calls[0][2]).toEqual({
+      skipCategoryLearning: true
+    });
+    expect(storeSpies.recordCategoryRuleApplications).toHaveBeenCalledWith(['rule-supermarket']);
   });
 });

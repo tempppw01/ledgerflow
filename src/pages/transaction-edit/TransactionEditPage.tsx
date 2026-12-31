@@ -563,7 +563,9 @@ export function TransactionEditPage() {
     if (id) {
       // updateTransaction 会在「金额低于已退总额」等情况下抛错(守退款不变量),把原因显示在表单里。
       try {
-        updateTransaction(id, payload);
+        // 采用规则建议后保存,规则已经存在;不能再让「改分类」路径重复写一条
+        // 学习记录/累加 hitCount,否则同一笔操作会同时增加 hitCount 与 appliedCount。
+        updateTransaction(id, payload, ruleAppliedId ? { skipCategoryLearning: true } : undefined);
       } catch (error) {
         setFormError(
           error instanceof Error
