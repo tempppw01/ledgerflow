@@ -171,7 +171,15 @@ export function LedgerHealthPanel() {
                   ? tf('dataBackup.ledger.errorLabel', '错误')
                   : tf('dataBackup.ledger.warningLabel', '提醒')}
               </span>
-              <span>{formatIssueMessage(tf, issue)}</span>
+              <span className="ledger-health-issue-message">{formatIssueMessage(tf, issue)}</span>
+              {issue.transactionId ? (
+                <a
+                  className="ledger-health-issue-link"
+                  href={`/transactions?highlight=${encodeURIComponent(issue.transactionId)}`}
+                >
+                  {tf('dataBackup.ledger.viewTransaction', '查看交易')}
+                </a>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -195,7 +203,15 @@ export function LedgerHealthPanel() {
                     ? tf('dataBackup.ledger.errorLabel', '错误')
                     : tf('dataBackup.ledger.warningLabel', '提醒')}
                 </span>
-                <span>{formatIssueMessage(tf, issue)}</span>
+                <span className="ledger-health-issue-message">{formatIssueMessage(tf, issue)}</span>
+                {issue.transactionId ? (
+                  <a
+                    className="ledger-health-issue-link"
+                    href={`/transactions?highlight=${encodeURIComponent(issue.transactionId)}`}
+                  >
+                    {tf('dataBackup.ledger.viewTransaction', '查看交易')}
+                  </a>
+                ) : null}
               </li>
             ))}
           </ul>

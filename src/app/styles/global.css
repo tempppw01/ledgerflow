@@ -23253,6 +23253,30 @@ select.debt-form-input {
   overflow-wrap: anywhere;
 }
 
+.ledger-health-issue-message {
+  flex: 1;
+  min-width: 0;
+}
+
+.ledger-health-issue-link {
+  flex: none;
+  color: var(--color-primary);
+  font-size: 12px;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ledger-health-issue-link:hover {
+  text-decoration: underline;
+}
+
+.ledger-health-issue-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .ledger-health-severity {
   flex: none;
   padding: 0 6px;

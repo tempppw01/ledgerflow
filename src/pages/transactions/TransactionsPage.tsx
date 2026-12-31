@@ -695,31 +695,6 @@ export function TransactionsPage() {
   }, [categories, searchParams, setPage]);
 
   useEffect(() => {
-    const highlight = searchParams.get('highlight') ?? '';
-    if (!highlight) {
-      return;
-    }
-
-    setHighlightId(highlight);
-    const rowTimer = window.setTimeout(() => {
-      const row = document.getElementById(`transaction-row-${highlight}`);
-      row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 180);
-
-    const clearTimer = window.setTimeout(() => {
-      setHighlightId('');
-      const next = new URLSearchParams(searchParams);
-      next.delete('highlight');
-      setSearchParams(next, { replace: true });
-    }, 1200);
-
-    return () => {
-      window.clearTimeout(rowTimer);
-      window.clearTimeout(clearTimer);
-    };
-  }, [searchParams, setSearchParams]);
-
-  useEffect(() => {
     if (quickAddOpen) {
       return;
     }
@@ -874,6 +849,41 @@ export function TransactionsPage() {
   }, [filters.page, pages, setPage]);
 
   const viewRows = sortedRows.slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => {
+    const highlight = searchParams.get('highlight') ?? '';
+    if (!highlight) {
+      return;
+    }
+
+    const targetIndex = sortedRows.findIndex((row) => row.item.id === highlight);
+    if (targetIndex >= 0) {
+      const targetPage = Math.floor(targetIndex / pageSize) + 1;
+      if (targetPage !== page && targetPage <= pages) {
+        setPage(targetPage);
+      }
+    }
+    setHighlightId(highlight);
+    const rowTimer = window.setTimeout(
+      () => {
+        const row = document.getElementById(`transaction-row-${highlight}`);
+        row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
+      targetIndex >= 0 ? 240 : 180
+    );
+
+    const clearTimer = window.setTimeout(() => {
+      setHighlightId('');
+      const next = new URLSearchParams(searchParams);
+      next.delete('highlight');
+      setSearchParams(next, { replace: true });
+    }, 1200);
+
+    return () => {
+      window.clearTimeout(rowTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [page, pageSize, pages, searchParams, setPage, setSearchParams, sortedRows]);
 
   const currentBillSummary = useMemo<{
     income: number;

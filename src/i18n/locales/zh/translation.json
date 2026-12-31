@@ -2041,6 +2041,7 @@
       "errorLabel": "错误",
       "warningLabel": "提醒",
       "moreIssuesExpand": "查看其余 {count} 项问题",
+      "viewTransaction": "查看交易",
       "export": "导出 Beancount",
       "exported": "已导出 {filename}",
       "exportFailed": "导出失败：{message}",
