@@ -86,6 +86,9 @@ describe('交易页 · highlight 跨页定位', () => {
     await waitFor(() => {
       expect(document.getElementById('transaction-row-tx-9')).toBeTruthy();
     });
+    await waitFor(() => {
+      expect(scrollIntoViewMock).toHaveBeenCalled();
+    });
     expect(document.getElementById('transaction-row-tx-9')?.textContent).toContain('记录9');
   });
 });

@@ -126,6 +126,7 @@ import {
   type BillShareTemplate
 } from '../../features/transactions/model/shareUtils';
 import {
+  buildTransactionFilterParams,
   resolveDateRange,
   useTransactionFilters
 } from '../../features/transactions/hooks/useTransactionFilters';
@@ -860,7 +861,9 @@ export function TransactionsPage() {
     if (targetIndex >= 0) {
       const targetPage = Math.floor(targetIndex / pageSize) + 1;
       if (targetPage !== page && targetPage <= pages) {
-        setPage(targetPage);
+        const next = buildTransactionFilterParams({ ...filters, page: targetPage });
+        next.set('highlight', highlight);
+        setSearchParams(next, { replace: true });
       }
     }
     setHighlightId(highlight);
@@ -883,7 +886,7 @@ export function TransactionsPage() {
       window.clearTimeout(rowTimer);
       window.clearTimeout(clearTimer);
     };
-  }, [page, pageSize, pages, searchParams, setPage, setSearchParams, sortedRows]);
+  }, [filters, page, pageSize, pages, searchParams, setSearchParams, sortedRows]);
 
   const currentBillSummary = useMemo<{
     income: number;
