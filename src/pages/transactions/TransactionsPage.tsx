@@ -2034,11 +2034,16 @@ export function TransactionsPage() {
       if (!nextCategoryId || nextCategoryId === tx.categoryId) {
         return false;
       }
+      const appliedRuleId = ruleCategoryId ? ruleSuggestion?.ruleId || '' : '';
       updateTransaction(
         tx.id,
         { ...tx, categoryId: nextCategoryId },
         { skipCategoryLearning: true }
       );
+      if (appliedRuleId) {
+        // AI 回退真正采用用户规则改了分类:这是一次实际应用,但不要写学习事件。
+        recordCategoryRuleApplications([appliedRuleId]);
+      }
       return true;
     };
 

@@ -106,6 +106,7 @@ describe('交易页 · AI 重分类规则回退', () => {
     await waitFor(() => {
       expect(useFinanceStore.getState().transactions[0].categoryId).toBe('cat-shopping');
     });
+    expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBe(1);
     expect(screen.getByText(/已按账单信息完成 1 条交易重分类/)).toBeTruthy();
   });
 
@@ -132,5 +133,6 @@ describe('交易页 · AI 重分类规则回退', () => {
       expect(screen.getByText('AI 分类建议未变化，无需替换。')).toBeTruthy();
     });
     expect(useFinanceStore.getState().transactions[0].categoryId).toBe('cat-food');
+    expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBeUndefined();
   });
 });
