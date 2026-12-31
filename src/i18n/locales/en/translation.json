@@ -2190,6 +2190,7 @@
       "previewMiss": "No rule matched. Imports fall back to keyword inference or the default category.",
       "backfillTitle": "Apply to existing transactions",
       "backfillDescription": "Check existing transactions against current rules and preview before bulk recategorizing. Amounts, balances and rules are not changed.",
+      "backfillOnlyUncategorized": "Only uncategorized transactions",
       "backfillPreview": "Preview recategorize ({count})",
       "backfillNoChanges": "No existing transactions need a rule-based category change.",
       "backfillSummary": "Recategorize {count} transactions; skipped {skipped} (refunds/reversals or unavailable target category).",

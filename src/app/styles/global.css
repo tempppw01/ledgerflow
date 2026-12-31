@@ -23851,6 +23851,25 @@ select.debt-form-input {
   outline-offset: 2px;
 }
 
+.category-rules-backfill-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: start;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.category-rules-backfill-filter input {
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
 .category-rules-backfill-preview {
   display: grid;
   gap: 10px;

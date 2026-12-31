@@ -393,4 +393,28 @@ describe('CategoryRulePanel', () => {
       document.querySelectorAll('.category-rules-backfill-more .category-rules-backfill-row')
     ).toHaveLength(2);
   });
+
+  it('回填可选择仅处理未分类交易,不覆盖已分类流水', () => {
+    reset(
+      [rule({ id: 'rule-1', token: '永辉超市', categoryId: 'cat-shopping' })],
+      [
+        backfillTx({ id: 'tx-empty', categoryId: '', note: '永辉超市日用品' }),
+        backfillTx({ id: 'tx-categorized', categoryId: 'cat-food', note: '永辉超市日用品' })
+      ]
+    );
+    render(<CategoryRulePanel />);
+
+    expect(screen.getByRole('button', { name: '预览重分类（2 笔）' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: '仅处理未分类交易' }));
+    fireEvent.click(screen.getByRole('button', { name: '预览重分类（1 笔）' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认应用 1 笔' }));
+
+    const state = useFinanceStore.getState();
+    expect(state.transactions.find((item) => item.id === 'tx-empty')?.categoryId).toBe(
+      'cat-shopping'
+    );
+    expect(state.transactions.find((item) => item.id === 'tx-categorized')?.categoryId).toBe(
+      'cat-food'
+    );
+  });
 });

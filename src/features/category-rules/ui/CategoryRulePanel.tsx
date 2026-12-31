@@ -107,6 +107,7 @@ export function CategoryRulePanel() {
   const [previewAmount, setPreviewAmount] = useState('');
   const [backfillOpen, setBackfillOpen] = useState(false);
   const [backfillNotice, setBackfillNotice] = useState('');
+  const [backfillOnlyUncategorized, setBackfillOnlyUncategorized] = useState(false);
   const [ruleQuery, setRuleQuery] = useState('');
   const [ruleStatusFilter, setRuleStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [removedRule, setRemovedRule] = useState<CategoryLearningRule | null>(null);
@@ -154,8 +155,13 @@ export function CategoryRulePanel() {
     [categories]
   );
   const backfillPlan = useMemo(
-    () => planCategoryRuleBackfill(transactions, rules, validCategoryIds),
-    [transactions, rules, validCategoryIds]
+    () =>
+      planCategoryRuleBackfill(
+        backfillOnlyUncategorized ? transactions.filter((item) => !item.categoryId) : transactions,
+        rules,
+        validCategoryIds
+      ),
+    [backfillOnlyUncategorized, transactions, rules, validCategoryIds]
   );
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -906,6 +912,20 @@ export function CategoryRulePanel() {
               </button>
             ) : null}
           </div>
+          <label className="category-rules-backfill-filter">
+            <input
+              type="checkbox"
+              checked={backfillOnlyUncategorized}
+              onChange={(event) => {
+                setBackfillOnlyUncategorized(event.target.checked);
+                setBackfillOpen(false);
+                setBackfillNotice('');
+              }}
+            />
+            <span>
+              {tf('dataBackup.categoryRules.backfillOnlyUncategorized', '仅处理未分类交易')}
+            </span>
+          </label>
           {backfillPlan.changes.length === 0 ? (
             <p className="category-rules-muted">
               {tf('dataBackup.categoryRules.backfillNoChanges', '当前没有需要按规则更正的交易。')}
