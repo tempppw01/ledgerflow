@@ -4508,6 +4508,7 @@
       "categoryOriginKeyword": "Keyword inference → {category}",
       "categoryOriginDefault": "Default category → {category}",
       "previewCategorySummary": "Category sources: {rule} rules · {keyword} keyword · {default} default",
+      "previewPreservedCategory": "{count} updated rows will keep their existing category instead of the source category.",
       "reportCategorySummary": "Written category sources: {rule} rules · {keyword} keyword · {default} default",
       "reportPreservedCategory": "Existing categories kept: {count}",
       "previewSkippedNeutral": "Skipped {count} neutral rows (not income or expense).",

@@ -225,6 +225,7 @@ describe('交易页 · 账单导入分类与来源', () => {
     fireEvent.change(fileInput, { target: { files: [file] } });
 
     const dialog = await screen.findByRole('dialog', { name: '第 2 步：导入预检确认' });
+    expect(within(dialog).getByText('其中 1 条更新会保留原分类，不采用来源分类。')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: '确认进入第 3 步（写入账本）' }));
 
     await waitFor(() => {

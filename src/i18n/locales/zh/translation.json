@@ -4493,6 +4493,7 @@
       "categoryOriginKeyword": "关键词推断 → {category}",
       "categoryOriginDefault": "默认分类 → {category}",
       "previewCategorySummary": "分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条",
+      "previewPreservedCategory": "其中 {count} 条更新会保留原分类，不采用来源分类。",
       "reportCategorySummary": "写入分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条",
       "reportPreservedCategory": "保留原分类：{count} 条",
       "previewSkippedNeutral": "其中 {count} 条为不计收支/转账行，已跳过。",

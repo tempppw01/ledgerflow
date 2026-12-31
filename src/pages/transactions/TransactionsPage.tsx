@@ -2705,6 +2705,16 @@ export function TransactionsPage() {
       .replace('{keyword}', String(inferenceCounts.keyword))
       .replace('{default}', String(inferenceCounts.default));
     const neutralSkipped = pendingImport.parseSummary.skippedBreakdown?.neutral ?? 0;
+    const preservedCategoryCount =
+      pendingImport.result.appliedSourceIndices.length -
+      pendingImport.result.categoryAppliedSourceIndices.length;
+    const preservedCategoryNote =
+      preservedCategoryCount > 0
+        ? tf(
+            'txPage.import.previewPreservedCategory',
+            '其中 {count} 条更新会保留原分类，不采用来源分类。'
+          ).replace('{count}', String(preservedCategoryCount))
+        : '';
     const skippedNeutralText =
       neutralSkipped > 0
         ? tf(
@@ -2730,6 +2740,8 @@ export function TransactionsPage() {
       updateCount: pendingImport.result.update.length,
       skippedDuplicateCount: pendingImport.result.skipped,
       categorySummary,
+      preservedCategoryCount,
+      preservedCategoryNote,
       neutralSkipped,
       skippedNeutralText,
       previewLines,
@@ -2785,6 +2797,7 @@ export function TransactionsPage() {
       `${tf('txPage.import.previewParsedLabel', `识别结果：`)}${pendingImportPreview.parsedCount}${tf('txPage.import.previewRowsMiddle', ` 条（数据行 `)}${pendingImportPreview.dataLines}${tf('txPage.import.previewSkippedMiddle', `，跳过 `)}${pendingImportPreview.skippedCount}）`,
       `${tf('txPage.import.previewImpactHead', `执行影响：新增 `)}${pendingImportPreview.appendCount}${tf('txPage.import.previewUpdatedMiddle', ` 条，更新 `)}${pendingImportPreview.updateCount}${tf('txPage.import.previewSkippedRepeatsMiddle', ` 条，跳过重复 `)}${pendingImportPreview.skippedDuplicateCount}${tf('txPage.import.previewUnitTail', ` 条`)}`,
       pendingImportPreview.categorySummary,
+      pendingImportPreview.preservedCategoryNote,
       pendingImportPreview.skippedNeutralText,
       '',
       pendingImportPreview.previewLines.length
@@ -2856,6 +2869,11 @@ export function TransactionsPage() {
       </section>
 
       <p className="import-confirm-category-summary">{pendingImportPreview.categorySummary}</p>
+      {pendingImportPreview.preservedCategoryCount > 0 ? (
+        <p className="import-confirm-skip-note" role="note">
+          {pendingImportPreview.preservedCategoryNote}
+        </p>
+      ) : null}
       {pendingImportPreview.neutralSkipped > 0 ? (
         <p className="import-confirm-skip-note" role="note">
           {pendingImportPreview.skippedNeutralText}
