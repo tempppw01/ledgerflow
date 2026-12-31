@@ -2041,6 +2041,25 @@
       "export": "Export backup file",
       "import": "Import backup file"
     },
+    "ledger": {
+      "kicker": "Double-entry checks & standard export",
+      "title": "Ledger health check",
+      "passed": "Passed",
+      "passedWithWarnings": "Passed ({count} warnings)",
+      "failed": "{count} errors found",
+      "summary": "Audited {journals} double-entry journals and {accounts} account balances.",
+      "posted": "Posted transactions",
+      "journals": "Journals",
+      "skipped": "Ignored",
+      "errorLabel": "Error",
+      "warningLabel": "Warning",
+      "moreIssues": "{count} more not shown",
+      "export": "Export Beancount",
+      "exported": "Exported {filename}",
+      "exportFailed": "Export failed: {message}",
+      "exportBlocked": "Fix the audit errors before exporting the standard ledger.",
+      "hint": "Opens in Fava / Beancount. Budget transactions post to Equity, not Expenses."
+    },
     "database": {
       "exportTitle": "Export SQL database",
       "exportFormat": "SQLite exports .sqlite · MySQL exports .sql",

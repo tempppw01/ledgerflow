@@ -6,17 +6,14 @@ import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
 import { MysqlSnapshotPanel } from '../../features/mysql-snapshot/ui/MysqlSnapshotPanel';
 import { DatabaseProviderSetupPanel } from '../../features/database-provider/ui/DatabaseProviderSetupPanel';
 import { BackupScopeSelector } from '../../features/backup/ui/BackupScopeSelector';
+import { LedgerHealthPanel } from '../../features/ledger-audit/ui/LedgerHealthPanel';
 import {
   applyBillImportMode,
   BillImportMode,
   parseBillFileToTransactions
 } from '../../shared/lib/billImport';
 import { resolveImportDefaultAccountId } from '../../shared/lib/importAccount';
-import {
-  isValidBackupTime,
-  validateBackupFile,
-  validateBillFile
-} from './backupFileGuards';
+import { isValidBackupTime, validateBackupFile, validateBillFile } from './backupFileGuards';
 import {
   applyFinanceBackupPayload,
   type BackupObjectStorageConfig,
@@ -131,9 +128,7 @@ function getLatestWebdavBackupAt(versions: WebdavBackupVersionItem[]): string {
 
 function getObjectStorageLabel(provider: BackupObjectStorageProvider, tf: TfFallback): string {
   const option = OBJECT_STORAGE_OPTIONS.find((item) => item.value === provider);
-  return option
-    ? option.label(tf)
-    : tf('dataBackup.tabs.objectStorage', '对象存储');
+  return option ? option.label(tf) : tf('dataBackup.tabs.objectStorage', '对象存储');
 }
 
 function getObjectStorageBackupSignature(config: BackupObjectStorageConfig): string {
@@ -521,9 +516,18 @@ export function DatabaseSettingsPage() {
       setSqlExporting(true);
       setSqlExportStatus(tf('dataBackup.status.generatingSqlExport', '正在生成数据库文件...'));
       const result = await downloadSqlDatabaseExport();
-      setSqlExportStatus(tf('dataBackup.status.sqlExported', "已下载 {filename}").replace("{filename}", String(result.filename)));
+      setSqlExportStatus(
+        tf('dataBackup.status.sqlExported', '已下载 {filename}').replace(
+          '{filename}',
+          String(result.filename)
+        )
+      );
     } catch (error) {
-      setSqlExportStatus(error instanceof Error ? error.message : tf('dataBackup.status.sqlExportFailed', 'SQL 数据库导出失败'));
+      setSqlExportStatus(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.status.sqlExportFailed', 'SQL 数据库导出失败')
+      );
     } finally {
       setSqlExporting(false);
     }
@@ -788,7 +792,8 @@ export function DatabaseSettingsPage() {
   };
 
   const ensureDefaultRefs = (source?: BillSource) => {
-    const fallbackAccountId = accounts[0]?.id || addAccount(tf('dataBackup.defaultAccountName', '默认账户'), undefined, 0);
+    const fallbackAccountId =
+      accounts[0]?.id || addAccount(tf('dataBackup.defaultAccountName', '默认账户'), undefined, 0);
     const accountId = source
       ? resolveImportDefaultAccountId(accounts, source, fallbackAccountId)
       : fallbackAccountId;
@@ -803,7 +808,13 @@ export function DatabaseSettingsPage() {
 
     const payload = createScopedBackupPayload();
     downloadBackupJson(payload);
-    showToast(tf('dataBackup.toast.exported', "备份导出成功：{scope}").replace("{scope}", String(backupScopeSummary)), 'success');
+    showToast(
+      tf('dataBackup.toast.exported', '备份导出成功：{scope}').replace(
+        '{scope}',
+        String(backupScopeSummary)
+      ),
+      'success'
+    );
   };
 
   const handleBackupFileImport = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -830,7 +841,12 @@ export function DatabaseSettingsPage() {
         completed: current?.completed || 0,
         total: current?.total || total
       }));
-      showToast(error instanceof Error ? error.message : tf('dataBackup.toast.importFailed', '备份导入失败'), 'error');
+      showToast(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.toast.importFailed', '备份导入失败'),
+        'error'
+      );
     } finally {
       setBusy(false);
       scheduleStatusClear('backupImportProgress', () => setBackupImportProgress(null), 4000);
@@ -888,7 +904,11 @@ export function DatabaseSettingsPage() {
       );
       if (pendingUpdates.length > 0) {
         addTransaction(
-          pendingUpdates.map((row) => ({ operation: 'update' as const, id: row.id, payload: row.payload }))
+          pendingUpdates.map((row) => ({
+            operation: 'update' as const,
+            id: row.id,
+            payload: row.payload
+          }))
         );
       }
       // 同交易页:批量写一次,避免逐条触发全量余额重算(1 万条存量下每条约 80ms)。
@@ -898,16 +918,35 @@ export function DatabaseSettingsPage() {
 
       const changedCount = result.append.length + result.update.length;
       if (changedCount === 0) {
-        showToast(tf('dataBackup.bill.noChange', '导入完成：增量模式下未发现可新增或更新的账单'), 'warning');
+        showToast(
+          tf('dataBackup.bill.noChange', '导入完成：增量模式下未发现可新增或更新的账单'),
+          'warning'
+        );
         return;
       }
 
       showToast(
-        tf('dataBackup.bill.imported', "{source}账单导入成功：新增 {added} 条，更新 {updated} 条{skipped}")
-          .replace('{source}', source === 'wechat' ? tf('dataBackup.bill.wechat', '微信') : tf('dataBackup.bill.alipay', '支付宝'))
+        tf(
+          'dataBackup.bill.imported',
+          '{source}账单导入成功：新增 {added} 条，更新 {updated} 条{skipped}'
+        )
+          .replace(
+            '{source}',
+            source === 'wechat'
+              ? tf('dataBackup.bill.wechat', '微信')
+              : tf('dataBackup.bill.alipay', '支付宝')
+          )
           .replace('{added}', String(result.append.length))
           .replace('{updated}', String(result.update.length))
-          .replace('{skipped}', result.skipped ? tf('dataBackup.bill.importedSkipped', "，跳过 {skipped} 条").replace('{skipped}', String(result.skipped)) : ''),
+          .replace(
+            '{skipped}',
+            result.skipped
+              ? tf('dataBackup.bill.importedSkipped', '，跳过 {skipped} 条').replace(
+                  '{skipped}',
+                  String(result.skipped)
+                )
+              : ''
+          ),
         'success'
       );
     } catch {
@@ -924,7 +963,9 @@ export function DatabaseSettingsPage() {
   const validateWebdav = () => {
     if (!webdav.endpoint.trim()) {
       throw new Error(
-        webdav.proxyEnabled ? tf('dataBackup.webdav.error.realUrlRequired', '请填写真实 WebDAV 地址（用于代理转发）') : tf('dataBackup.webdav.error.urlRequired', '请填写 WebDAV 地址')
+        webdav.proxyEnabled
+          ? tf('dataBackup.webdav.error.realUrlRequired', '请填写真实 WebDAV 地址（用于代理转发）')
+          : tf('dataBackup.webdav.error.urlRequired', '请填写 WebDAV 地址')
       );
     }
     if (!webdav.username.trim()) {
@@ -940,7 +981,11 @@ export function DatabaseSettingsPage() {
     try {
       sanitizeWebdavConfig(webdav);
     } catch (error) {
-      throw new Error(error instanceof Error ? error.message : tf('dataBackup.webdav.error.invalidConfig', 'WebDAV 配置不合法'));
+      throw new Error(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.webdav.error.invalidConfig', 'WebDAV 配置不合法')
+      );
     }
   };
 
@@ -951,10 +996,21 @@ export function DatabaseSettingsPage() {
         ...prev,
         [objectStorageProvider]: readStoredLastObjectStorageBackupAt(objectStorage)
       }));
-      showToast(tf('dataBackup.objectStorage.configSaved', "{provider} 配置已保存").replace("{provider}", String(objectStorageLabel)), 'success');
+      showToast(
+        tf('dataBackup.objectStorage.configSaved', '{provider} 配置已保存').replace(
+          '{provider}',
+          String(objectStorageLabel)
+        ),
+        'success'
+      );
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : tf('dataBackup.objectStorage.invalidConfig', "{provider} 配置不合法").replace("{provider}", String(objectStorageLabel)),
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.objectStorage.invalidConfig', '{provider} 配置不合法').replace(
+              '{provider}',
+              String(objectStorageLabel)
+            ),
         'error'
       );
     }
@@ -963,17 +1019,23 @@ export function DatabaseSettingsPage() {
   const validateObjectStorage = () => {
     if (!objectStorage.endpoint.trim()) {
       throw new Error(
-        objectStorageProvider === 'aliyun-oss' ? tf('dataBackup.objectStorage.error.ossEndpointRequired', '请填写 OSS Endpoint') : tf('dataBackup.objectStorage.error.s3EndpointRequired', '请填写 S3 Endpoint')
+        objectStorageProvider === 'aliyun-oss'
+          ? tf('dataBackup.objectStorage.error.ossEndpointRequired', '请填写 OSS Endpoint')
+          : tf('dataBackup.objectStorage.error.s3EndpointRequired', '请填写 S3 Endpoint')
       );
     }
     if (!objectStorage.bucket.trim()) {
       throw new Error(tf('dataBackup.objectStorage.error.bucketRequired', '请填写 Bucket 名称'));
     }
     if (!objectStorage.accessKeyId.trim()) {
-      throw new Error(tf('dataBackup.objectStorage.error.accessKeyIdRequired', '请填写 AccessKey ID'));
+      throw new Error(
+        tf('dataBackup.objectStorage.error.accessKeyIdRequired', '请填写 AccessKey ID')
+      );
     }
     if (!objectStorage.accessKeySecret.trim()) {
-      throw new Error(tf('dataBackup.objectStorage.error.accessKeySecretRequired', '请填写 AccessKey Secret'));
+      throw new Error(
+        tf('dataBackup.objectStorage.error.accessKeySecretRequired', '请填写 AccessKey Secret')
+      );
     }
     if (!objectStorage.remoteFilePath.trim()) {
       throw new Error(tf('dataBackup.webdav.error.remotePathRequired', '请填写远程文件路径'));
@@ -982,7 +1044,14 @@ export function DatabaseSettingsPage() {
     try {
       sanitizeObjectStorageConfig(objectStorage);
     } catch (error) {
-      throw new Error(error instanceof Error ? error.message : tf('dataBackup.objectStorage.invalidConfig', "{provider} 配置不合法").replace("{provider}", String(objectStorageLabel)));
+      throw new Error(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.objectStorage.invalidConfig', '{provider} 配置不合法').replace(
+              '{provider}',
+              String(objectStorageLabel)
+            )
+      );
     }
   };
 
@@ -1009,10 +1078,21 @@ export function DatabaseSettingsPage() {
       setLastWebdavBackupAt(payload.exportedAt);
       writeStoredLastWebdavBackupAt(webdav, payload.exportedAt);
       showWebdavStatus(tf('dataBackup.status.backupDone', '备份完成'));
-      showToast(tf('dataBackup.webdav.backupSucceeded', "WebDAV 备份成功：{scope}").replace("{scope}", String(backupScopeSummary)), 'success');
+      showToast(
+        tf('dataBackup.webdav.backupSucceeded', 'WebDAV 备份成功：{scope}').replace(
+          '{scope}',
+          String(backupScopeSummary)
+        ),
+        'success'
+      );
     } catch (error) {
       showWebdavStatus(tf('dataBackup.status.backupFailed', '备份失败'));
-      showToast(error instanceof Error ? error.message : tf('dataBackup.webdav.backupFailed', 'WebDAV 备份失败'), 'error');
+      showToast(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.webdav.backupFailed', 'WebDAV 备份失败'),
+        'error'
+      );
     } finally {
       setBusy(false);
       scheduleStatusClear('webdavStatus', () => setWebdavStatus(''), 2400);
@@ -1037,7 +1117,12 @@ export function DatabaseSettingsPage() {
       showWebdavStatus(tf('dataBackup.status.versionsLoaded', '已获取备份列表'));
     } catch (error) {
       showWebdavStatus(tf('dataBackup.status.fetchFailed', '获取失败'));
-      showToast(error instanceof Error ? error.message : tf('dataBackup.webdav.downloadFailed', 'WebDAV 下载失败'), 'error');
+      showToast(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.webdav.downloadFailed', 'WebDAV 下载失败'),
+        'error'
+      );
     } finally {
       setBusy(false);
       scheduleStatusClear('webdavStatus', () => setWebdavStatus(''), 2400);
@@ -1060,7 +1145,12 @@ export function DatabaseSettingsPage() {
       showWebdavStatus(tf('dataBackup.status.restoreDone', '恢复完成'));
     } catch (error) {
       showWebdavStatus(tf('dataBackup.status.restoreFailed', '恢复失败'));
-      showToast(error instanceof Error ? error.message : tf('dataBackup.webdav.downloadFailed', 'WebDAV 下载失败'), 'error');
+      showToast(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.webdav.downloadFailed', 'WebDAV 下载失败'),
+        'error'
+      );
     } finally {
       setBusy(false);
       scheduleStatusClear('webdavStatus', () => setWebdavStatus(''), 2400);
@@ -1087,10 +1177,23 @@ export function DatabaseSettingsPage() {
       }));
       writeStoredLastObjectStorageBackupAt(objectStorage, payload.exportedAt);
       showObjectStorageStatus(tf('dataBackup.status.backupDone', '备份完成'));
-      showToast(tf('dataBackup.objectStorage.backupSucceeded', "{provider} 备份成功：{scope}").replace("{provider}", String(objectStorageLabel)).replace("{scope}", String(backupScopeSummary)), 'success');
+      showToast(
+        tf('dataBackup.objectStorage.backupSucceeded', '{provider} 备份成功：{scope}')
+          .replace('{provider}', String(objectStorageLabel))
+          .replace('{scope}', String(backupScopeSummary)),
+        'success'
+      );
     } catch (error) {
       showObjectStorageStatus(tf('dataBackup.status.backupFailed', '备份失败'));
-      showToast(error instanceof Error ? error.message : tf('dataBackup.objectStorage.backupFailed', "{provider} 备份失败").replace("{provider}", String(objectStorageLabel)), 'error');
+      showToast(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.objectStorage.backupFailed', '{provider} 备份失败').replace(
+              '{provider}',
+              String(objectStorageLabel)
+            ),
+        'error'
+      );
     } finally {
       setBusy(false);
       scheduleStatusClear('objectStorageStatus', () => setObjectStorageStatus(''), 2400);
@@ -1118,7 +1221,15 @@ export function DatabaseSettingsPage() {
       showObjectStorageStatus(tf('dataBackup.status.versionsLoaded', '已获取备份列表'));
     } catch (error) {
       showObjectStorageStatus(tf('dataBackup.status.fetchFailed', '获取失败'));
-      showToast(error instanceof Error ? error.message : tf('dataBackup.objectStorage.downloadFailed', "{provider} 下载失败").replace("{provider}", String(objectStorageLabel)), 'error');
+      showToast(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.objectStorage.downloadFailed', '{provider} 下载失败').replace(
+              '{provider}',
+              String(objectStorageLabel)
+            ),
+        'error'
+      );
     } finally {
       setBusy(false);
       scheduleStatusClear('objectStorageStatus', () => setObjectStorageStatus(''), 2400);
@@ -1144,7 +1255,15 @@ export function DatabaseSettingsPage() {
       showObjectStorageStatus(tf('dataBackup.status.restoreDone', '恢复完成'));
     } catch (error) {
       showObjectStorageStatus(tf('dataBackup.status.restoreFailed', '恢复失败'));
-      showToast(error instanceof Error ? error.message : tf('dataBackup.objectStorage.downloadFailed', "{provider} 下载失败").replace("{provider}", String(objectStorageLabel)), 'error');
+      showToast(
+        error instanceof Error
+          ? error.message
+          : tf('dataBackup.objectStorage.downloadFailed', '{provider} 下载失败').replace(
+              '{provider}',
+              String(objectStorageLabel)
+            ),
+        'error'
+      );
     } finally {
       setBusy(false);
       scheduleStatusClear('objectStorageStatus', () => setObjectStorageStatus(''), 2400);
@@ -1166,9 +1285,7 @@ export function DatabaseSettingsPage() {
     <div className="database-settings-page vi-page">
       <header className="database-console-header">
         <div>
-          <p className="database-console-eyebrow">
-            {tf('dataBackup.eyebrow', '数据管理')}
-          </p>
+          <p className="database-console-eyebrow">{tf('dataBackup.eyebrow', '数据管理')}</p>
           <h2>{tf('dataBackup.title', '数据与备份')}</h2>
         </div>
         <div
@@ -1251,8 +1368,15 @@ export function DatabaseSettingsPage() {
                         : tf('dataBackup.status.writing', '正在写入数据库')}
                   </strong>
                   <span>
-                    {backupImportProgress.completed} / {backupImportProgress.total}{tf('dataBackup.progress.rowsSuffix', " 条 ")}{backupImportProgress.phase === 'importing'
-                      ? tf('dataBackup.progress.remaining', " · 剩余 {remaining} 条").replace("{remaining}", String(Math.max(backupImportProgress.total - backupImportProgress.completed, 0)))
+                    {backupImportProgress.completed} / {backupImportProgress.total}
+                    {tf('dataBackup.progress.rowsSuffix', ' 条 ')}
+                    {backupImportProgress.phase === 'importing'
+                      ? tf('dataBackup.progress.remaining', ' · 剩余 {remaining} 条').replace(
+                          '{remaining}',
+                          String(
+                            Math.max(backupImportProgress.total - backupImportProgress.completed, 0)
+                          )
+                        )
                       : ''}
                   </span>
                 </div>
@@ -1288,6 +1412,7 @@ export function DatabaseSettingsPage() {
               onChange={handleBackupFileImport}
             />
           </div>
+          <LedgerHealthPanel />
         </section>
       ) : null}
 
@@ -1485,8 +1610,8 @@ export function DatabaseSettingsPage() {
                     placeholder={tf('dataBackup.placeholder.password', '请输入密码')}
                     value={webdav.password}
                     onChange={(e) => setWebdav((prev) => ({ ...prev, password: e.target.value }))}
-                    showLabel={tf('dataBackup.password.show', "显示密码")}
-                    hideLabel={tf('dataBackup.password.hide', "隐藏密码")}
+                    showLabel={tf('dataBackup.password.show', '显示密码')}
+                    hideLabel={tf('dataBackup.password.hide', '隐藏密码')}
                   />
                 </div>
               </div>
@@ -1552,8 +1677,8 @@ export function DatabaseSettingsPage() {
                         )}
                         value={serverApiToken}
                         onChange={(e) => handleServerApiTokenChange(e.target.value)}
-                        showLabel={tf('dataBackup.secret.show', "显示")}
-                        hideLabel={tf('dataBackup.secret.hide', "隐藏")}
+                        showLabel={tf('dataBackup.secret.show', '显示')}
+                        hideLabel={tf('dataBackup.secret.hide', '隐藏')}
                       />
                     </div>
                   ) : null}
@@ -1700,8 +1825,8 @@ export function DatabaseSettingsPage() {
                     )}
                     value={objectStorage.accessKeySecret}
                     onChange={(e) => updateObjectStorage({ accessKeySecret: e.target.value })}
-                    showLabel={tf('dataBackup.secret.showValue', "显示密钥")}
-                    hideLabel={tf('dataBackup.secret.hideValue', "隐藏密钥")}
+                    showLabel={tf('dataBackup.secret.showValue', '显示密钥')}
+                    hideLabel={tf('dataBackup.secret.hideValue', '隐藏密钥')}
                   />
                 </div>
               </div>
@@ -1876,10 +2001,17 @@ export function DatabaseSettingsPage() {
             className="dialog"
             role="dialog"
             aria-modal="true"
-            aria-label={tf('dataBackup.restore.objectStorageAria', "选择 {provider} 恢复版本").replace("{provider}", String(objectStorageLabel))}
+            aria-label={tf(
+              'dataBackup.restore.objectStorageAria',
+              '选择 {provider} 恢复版本'
+            ).replace('{provider}', String(objectStorageLabel))}
             onClick={(event) => event.stopPropagation()}
           >
-            <header className="dialog-header">{tf('dataBackup.restore.objectStorageTitlePrefix', "选择要恢复的 ")}{objectStorageLabel}{tf('dataBackup.restore.objectStorageTitleSuffix', " 备份版本")}</header>
+            <header className="dialog-header">
+              {tf('dataBackup.restore.objectStorageTitlePrefix', '选择要恢复的 ')}
+              {objectStorageLabel}
+              {tf('dataBackup.restore.objectStorageTitleSuffix', ' 备份版本')}
+            </header>
             <div className="dialog-body">
               <div className="webdav-restore-list">
                 {objectStorageRestoreVersions.map((item) => (
@@ -1930,9 +2062,16 @@ export function DatabaseSettingsPage() {
         title={tf('dataBackup.aria.confirmClear', '确认清空账单')}
         description={
           <div className="danger-confirm-copy">
-            <p>{tf('dataBackup.reset.confirmBody', "将清空全部 " + '{count}' + " 条交易，账户余额会按初始值重算。此操作不可恢复。").replace('{count}', String(transactions.length))}</p>
+            <p>
+              {tf(
+                'dataBackup.reset.confirmBody',
+                '将清空全部 ' + '{count}' + ' 条交易，账户余额会按初始值重算。此操作不可恢复。'
+              ).replace('{count}', String(transactions.length))}
+            </p>
             <label className="danger-confirm-field">
-              <span>{tf('dataBackup.reset.confirmInputPrefix', " 输入 ")}<strong>{clearBillsConfirmWord}</strong>{' '}
+              <span>
+                {tf('dataBackup.reset.confirmInputPrefix', ' 输入 ')}
+                <strong>{clearBillsConfirmWord}</strong>{' '}
                 {tf('dataBackup.confirmSuffix', '后才能确认')}
               </span>
               <input
@@ -1944,8 +2083,8 @@ export function DatabaseSettingsPage() {
             </label>
           </div>
         }
-        confirmText={tf('dataBackup.reset.confirmOk', "确认清空")}
-        cancelText={tf('dataBackup.common.cancel', "取消")}
+        confirmText={tf('dataBackup.reset.confirmOk', '确认清空')}
+        cancelText={tf('dataBackup.common.cancel', '取消')}
         danger
         confirmDisabled={!isClearBillsConfirmMatched(clearBillsConfirmText)}
         onCancel={() => {

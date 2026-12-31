@@ -2026,6 +2026,25 @@
       "export": "导出备份文件",
       "import": "导入备份文件"
     },
+    "ledger": {
+      "kicker": "复式校验与标准导出",
+      "title": "账本健康检查",
+      "passed": "通过",
+      "passedWithWarnings": "通过（{count} 条提醒）",
+      "failed": "发现 {count} 个错误",
+      "summary": "已核对 {journals} 张复式分录与 {accounts} 个账户余额。",
+      "posted": "计入余额交易",
+      "journals": "复式分录",
+      "skipped": "已忽略",
+      "errorLabel": "错误",
+      "warningLabel": "提醒",
+      "moreIssues": "另有 {count} 项未显示",
+      "export": "导出 Beancount",
+      "exported": "已导出 {filename}",
+      "exportFailed": "导出失败：{message}",
+      "exportBlocked": "请先修正审计错误，再导出标准账本。",
+      "hint": "可在 Fava / Beancount 中打开；预算型交易记入权益科目，不计作支出。"
+    },
     "database": {
       "exportTitle": "导出 SQL 数据库",
       "exportFormat": "SQLite 导出 .sqlite · MySQL 导出 .sql",
