@@ -19,6 +19,10 @@ const aiMocks = vi.hoisted(() => ({
   fetchAiModels: vi.fn(),
   sendAiChat: vi.fn()
 }));
+const embeddingMocks = vi.hoisted(() => ({
+  fetchEmbeddings: vi.fn(),
+  fetchRerank: vi.fn()
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -71,6 +75,11 @@ vi.mock('../../shared/api/relationalDataClient', () => ({
 vi.mock('../../features/assistant/api/openaiCompatibleClient', () => ({
   fetchAiModels: aiMocks.fetchAiModels,
   sendAiChat: aiMocks.sendAiChat
+}));
+
+vi.mock('../../features/assistant/api/openaiEmbeddingClient', () => ({
+  fetchEmbeddings: embeddingMocks.fetchEmbeddings,
+  fetchRerank: embeddingMocks.fetchRerank
 }));
 
 describe('SettingsPage data reset', () => {
@@ -324,5 +333,43 @@ describe('SettingsPage AI 模型设置', () => {
     });
     expect(screen.queryByText('old-provider-model')).not.toBeInTheDocument();
     expect(screen.queryByText('settings.openai.fetchModels.success')).not.toBeInTheDocument();
+  });
+
+  it('修改嵌入配置后忽略在途的旧连接测试结果', async () => {
+    useAiSettings.setState({
+      embedding: {
+        enabled: true,
+        baseUrl: 'https://api.jina.ai/v1',
+        apiKey: 'jina-key',
+        model: 'jina-embeddings-v3'
+      },
+      enableEmbeddingModel: true,
+      enableRerankModel: false
+    });
+    embeddingMocks.fetchEmbeddings.mockReset();
+    let releaseFirst: ((value: number[][]) => void) | null = null;
+    embeddingMocks.fetchEmbeddings.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        })
+    );
+    openAiSettings();
+    fireEvent.click(screen.getByRole('tab', { name: 'settings.workspaces.embedding' }));
+    fireEvent.click(screen.getByRole('button', { name: 'settings.embeddingChannel.testButton' }));
+    expect(screen.getByRole('button', { name: 'settings.model.refreshing' })).toBeDisabled();
+
+    // 测试在途时修改嵌入服务地址:旧配置的结果晚到后不能显示成新配置已连通。
+    fireEvent.change(screen.getByPlaceholderText('https://api.example.com/v1'), {
+      target: { value: 'https://api.example.com/v1' }
+    });
+    expect(
+      screen.getByRole('button', { name: 'settings.embeddingChannel.testButton' })
+    ).toBeEnabled();
+    await act(async () => {
+      releaseFirst?.([[0.1, 0.2, 0.3]]);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('settings.embeddingChannel.test.success')).not.toBeInTheDocument();
   });
 });

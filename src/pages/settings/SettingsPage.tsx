@@ -401,6 +401,7 @@ export function SettingsPage({
   }>({ loading: false, ok: false, message: null });
   const modelFetchRequestRef = useRef(0);
   const modelTestRequestRef = useRef(0);
+  const embeddingTestRequestRef = useRef(0);
   const embeddingModelCandidates = useMemo(() => buildEmbeddingModelCandidates([]), []);
   const embeddingChannelModelValidation = useMemo(
     () => getEmbeddingModelValidationMessage(embeddingChannel.model, embeddingModelCandidates),
@@ -471,6 +472,30 @@ export function SettingsPage({
   const embeddingPanelToggleText = embeddingPanelExpanded
     ? t('settings.embeddingChannel.collapse')
     : t('settings.embeddingChannel.expand');
+  const embeddingTestSnapshotKey = useMemo(
+    () =>
+      JSON.stringify({
+        enabled: embeddingChannel.enabled,
+        baseUrl: embeddingEffectiveBaseUrl.trim(),
+        model: embeddingEffectiveModel.trim(),
+        apiKey: embeddingEffectiveKey,
+        enableRerankModel,
+        rerankModel
+      }),
+    [
+      embeddingChannel.enabled,
+      embeddingEffectiveBaseUrl,
+      embeddingEffectiveModel,
+      embeddingEffectiveKey,
+      enableRerankModel,
+      rerankModel
+    ]
+  );
+  useEffect(() => {
+    // 嵌入配置变化后,旧配置发起的连接测试结果不再对应当前设置。
+    embeddingTestRequestRef.current += 1;
+    setEmbeddingTestStatus({ loading: false, ok: false, message: null });
+  }, [embeddingTestSnapshotKey]);
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -714,6 +739,8 @@ export function SettingsPage({
       ok: false,
       message: { key: 'settings.embeddingChannel.test.testing' }
     });
+    const requestId = embeddingTestRequestRef.current + 1;
+    embeddingTestRequestRef.current = requestId;
     try {
       const vectors = await fetchEmbeddings({
         baseUrl: effectiveBaseUrl,
@@ -721,6 +748,7 @@ export function SettingsPage({
         model: effectiveModel,
         inputs: ['ledgerflow embedding test']
       });
+      if (embeddingTestRequestRef.current !== requestId) return;
       const testRank = enableRerankModel && rerankModel.startsWith('jina-reranker-');
       if (testRank)
         await fetchRerank({
@@ -731,6 +759,7 @@ export function SettingsPage({
           documents: ['coffee', 'train'],
           topN: 1
         });
+      if (embeddingTestRequestRef.current !== requestId) return;
       const latencyMs = Math.round(performance.now() - startedAt);
       const dim = Array.isArray(vectors?.[0]) ? vectors[0].length : 0;
       if (dim <= 0) {
@@ -758,6 +787,7 @@ export function SettingsPage({
         }
       });
     } catch (error) {
+      if (embeddingTestRequestRef.current !== requestId) return;
       const detail = error instanceof Error ? error.message : '';
       setEmbeddingTestStatus({
         loading: false,
