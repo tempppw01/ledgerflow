@@ -63,7 +63,8 @@ import type { DebtItem } from '../../features/debt/model/debtMetrics';
 import {
   creditDraftToDebt,
   getCreditDraftPendingFields,
-  isCreditDraftReady
+  isCreditDraftReady,
+  type CreditDraft
 } from '../../features/debt/model/creditDrafts';
 import {
   calculateDebtDerivedMetrics,
@@ -1011,6 +1012,9 @@ export function AssistantPage() {
     balanceAfter: number;
     debtName: string;
   } | null>(null);
+  const [pendingDeleteCreditDraftId, setPendingDeleteCreditDraftId] = useState<string | null>(null);
+  const pendingDeleteCreditDraft: CreditDraft | null =
+    creditDrafts.find((item) => item.id === pendingDeleteCreditDraftId) ?? null;
   const quickRepayLockRef = useRef(false);
   const [modelPickerSource, setModelPickerSource] = useState<'command' | 'toolbar' | null>(null);
   const modelTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -1787,7 +1791,7 @@ export function AssistantPage() {
       const draft = creditDrafts.find((item) => item.id === draftId);
       if (!draft) return;
       removeCreditDraft(draftId);
-      wb.setToastState(`已删除草稿“${draft.name || '待确认项目'}”`, 'warning');
+      wb.setToastState(`已删除草稿“${draft.name || '待确认项目'}”`, 'warning', true);
     },
     [creditDrafts, removeCreditDraft, wb]
   );
@@ -2847,7 +2851,7 @@ export function AssistantPage() {
                               <button
                                 type="button"
                                 className="chat-secondary-action-btn is-danger"
-                                onClick={() => handleDeleteCreditDraft(draft.id)}
+                                onClick={() => setPendingDeleteCreditDraftId(draft.id)}
                               >
                                 {tf('assistant.actions.remove', '移除')}
                               </button>
@@ -4421,10 +4425,34 @@ export function AssistantPage() {
             onCancel={() => setPendingQuickRepay(null)}
           />
 
+          <ConfirmDialog
+            open={pendingDeleteCreditDraft !== null}
+            title={tf('assistant.confirmDeleteCreditDraft', '移除这笔信贷草稿？')}
+            description={
+              pendingDeleteCreditDraft
+                ? tf(
+                    'assistant.confirmDeleteCreditDraftDescription',
+                    '将移除信贷草稿“{name}”，移除后无法恢复。'
+                  ).replace('{name}', pendingDeleteCreditDraft.name || '待确认项目')
+                : ''
+            }
+            confirmText={tf('assistant.confirmDeleteCreditDraftConfirm', '确认移除')}
+            cancelText={tf('assistant.confirmDeleteCreditDraftCancel', '取消')}
+            danger
+            onConfirm={() => {
+              if (pendingDeleteCreditDraftId) {
+                handleDeleteCreditDraft(pendingDeleteCreditDraftId);
+              }
+              setPendingDeleteCreditDraftId(null);
+            }}
+            onCancel={() => setPendingDeleteCreditDraftId(null)}
+          />
+
           <Toast
             message={wb.toast.message}
             variant={wb.toast.variant}
             visible={wb.toast.visible}
+            focusOnShow={wb.toast.focus}
             onClose={() => wb.setToastVisible(false)}
           />
         </>

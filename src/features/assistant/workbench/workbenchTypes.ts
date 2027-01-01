@@ -70,6 +70,8 @@ export interface AssistantToastState {
   message: string;
   variant: 'success' | 'error' | 'warning';
   visible: boolean;
+  /** 仅当触发操作让原按钮/卡片消失时（例如移除信贷草稿），才把焦点交给提示。 */
+  focus?: boolean;
 }
 
 export const SMART_TRANSACTION_COMMANDS = [

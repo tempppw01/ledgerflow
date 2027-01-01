@@ -1651,7 +1651,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
       window.requestAnimationFrame(() => textareaRef.current?.focus());
     },
     setToastVisible: (visible: boolean) => setToast((prev) => ({ ...prev, visible })),
-    setToastState: (message: string, variant: AssistantToastState['variant']) =>
-      setToast({ visible: true, message, variant })
+    setToastState: (message: string, variant: AssistantToastState['variant'], focus = false) =>
+      setToast({ visible: true, message, variant, focus })
   };
 }

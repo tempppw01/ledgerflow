@@ -677,6 +677,10 @@
     "duplicateCompare": "Confirm duplicate bill",
     "confirmDeleteDebt": "Delete this debt?",
     "confirmMarkPaid": "Mark this repayment as paid?",
+    "confirmDeleteCreditDraft": "Remove this credit draft?",
+    "confirmDeleteCreditDraftDescription": "Remove the credit draft “{name}”? This cannot be undone.",
+    "confirmDeleteCreditDraftConfirm": "Remove",
+    "confirmDeleteCreditDraftCancel": "Cancel",
     "ledger": {
       "recognizing": "Recognizing",
       "totalOutstanding": "Total outstanding",

@@ -677,6 +677,10 @@
     "duplicateCompare": "重复账单对比确认",
     "confirmDeleteDebt": "删除这笔负债？",
     "confirmMarkPaid": "登记这笔已还？",
+    "confirmDeleteCreditDraft": "移除这笔信贷草稿？",
+    "confirmDeleteCreditDraftDescription": "将移除信贷草稿“{name}”，移除后无法恢复。",
+    "confirmDeleteCreditDraftConfirm": "确认移除",
+    "confirmDeleteCreditDraftCancel": "取消",
     "ledger": {
       "recognizing": "识别中",
       "totalOutstanding": "总待还",

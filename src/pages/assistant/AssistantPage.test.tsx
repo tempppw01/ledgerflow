@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
@@ -84,6 +84,7 @@ beforeEach(() => {
     ])
   });
   appPreferencesMocks.state.investmentAiMessages = [];
+  appPreferencesMocks.state.creditDrafts = [];
 });
 
 const aiSettingsMocks = vi.hoisted(() => {
@@ -779,6 +780,74 @@ describe('AssistantPage', () => {
     });
 
     sessionStorageGetItemSpy.mockRestore();
+  });
+
+  it('移除信贷草稿前先确认，确认后移除并由提示条接管焦点', async () => {
+    appPreferencesMocks.state.creditDrafts = [
+      {
+        id: 'draft-remove',
+        identityKey: 'credit-remove',
+        name: '招联消费贷',
+        balance: 4200,
+        dueAmount: 998,
+        remainingMonths: 5,
+        monthlyAmount: 998,
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-01T00:00:00.000Z',
+        sourceTurns: 1
+      }
+    ];
+    const workbench = {
+      ...createWorkbenchMock(),
+      rawContent: '已识别完成',
+      status: 'ready'
+    };
+    useAssistantWorkbenchMock.mockReturnValue(workbench);
+
+    const view = render(
+      <MemoryRouter>
+        <AssistantPage />
+      </MemoryRouter>
+    );
+
+    await selectAssistantMode('AI 信贷管家');
+    fireEvent.click(screen.getByRole('button', { name: '移除' }));
+
+    const dialog = screen.getByRole('dialog', { name: '移除这笔信贷草稿？' });
+    expect(dialog).toHaveTextContent('招联消费贷');
+    expect(appPreferencesMocks.removeCreditDraftMock).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog', { name: '移除这笔信贷草稿？' })).not.toBeInTheDocument();
+    expect(appPreferencesMocks.removeCreditDraftMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '移除' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: '移除这笔信贷草稿？' })).getByRole('button', {
+        name: '确认移除'
+      })
+    );
+
+    expect(appPreferencesMocks.removeCreditDraftMock).toHaveBeenCalledWith('draft-remove');
+    expect(workbench.setToastState).toHaveBeenCalledWith('已删除草稿“招联消费贷”', 'warning', true);
+
+    useAssistantWorkbenchMock.mockReturnValue({
+      ...workbench,
+      toast: {
+        visible: true,
+        message: '已删除草稿“招联消费贷”',
+        variant: 'warning',
+        focus: true
+      }
+    });
+    view.rerender(
+      <MemoryRouter>
+        <AssistantPage />
+      </MemoryRouter>
+    );
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveTextContent('已删除草稿“招联消费贷”');
+    expect(toast).toHaveFocus();
   });
 
   it('只有当前应还时不应把应还金额当作总负债直接保存', async () => {
