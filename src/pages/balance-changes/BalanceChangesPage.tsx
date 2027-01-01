@@ -622,7 +622,7 @@ export function BalanceChangesPage() {
                 ))}
               </select>
             </label>
-            <span className="balance-change-page-info">
+            <span className="balance-change-page-info" role="status" aria-live="polite">
               {fill(
                 tf(
                   'balanceChanges.pagination.summary',

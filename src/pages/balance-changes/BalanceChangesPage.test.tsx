@@ -306,5 +306,8 @@ describe('BalanceChangesPage', () => {
     // 值受 URL 参数驱动:若没写进 URL,受控输入会立刻被重置为空
     expect(searchInput.value).toBe('支出');
     expect(screen.getByText('支出记录')).toBeInTheDocument();
+    const pageInfo = document.querySelector('.balance-change-page-info') as HTMLElement;
+    expect(pageInfo).toHaveAttribute('role', 'status');
+    expect(pageInfo).toHaveAttribute('aria-live', 'polite');
   });
 });
