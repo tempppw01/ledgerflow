@@ -3899,6 +3899,7 @@
     "action": {
       "adjusted": "Set the “{category}” budget to {amount}",
       "adjustedFeedback": "The “{category}” budget is now {amount}; other categories were rebalanced proportionally.",
+      "planConfirmed": "Budget plan saved. Adjust it by month and category below.",
       "reminder": "Reminder set for “{category}” overspending this month — aim to cut at least {amount}"
     },
     "ai": {

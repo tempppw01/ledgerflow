@@ -3884,6 +3884,7 @@
     "action": {
       "adjusted": "已将「{category}」预算调整为 {amount}",
       "adjustedFeedback": "「{category}」预算已调整为 {amount}，其它分类已按比例回填。",
+      "planConfirmed": "预算计划已保存，可在下方按月份与分类调整。",
       "reminder": "已为「{category}」设置本月超支提醒，建议至少压降 {amount}"
     },
     "ai": {
