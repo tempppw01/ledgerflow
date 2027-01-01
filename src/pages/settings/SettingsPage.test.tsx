@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppPreferences } from '../../shared/store/useAppPreferences';
@@ -270,5 +270,59 @@ describe('SettingsPage AI 模型设置', () => {
     fireEvent.click(screen.getByRole('button', { name: 'settings.openai.fetchModels.button' }));
 
     expect(await screen.findByText('settings.openai.fetchModels.failed')).toBeInTheDocument();
+  });
+
+  it('修改配置后忽略在途的旧模型连通性测试结果', async () => {
+    let releaseFirst: ((value: { content: string }) => void) | null = null;
+    aiMocks.sendAiChat.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        })
+    );
+    openAiSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'settings.openai.testModel.button' }));
+    expect(
+      screen.getByRole('button', { name: 'settings.openai.testModel.testing' })
+    ).toBeDisabled();
+
+    // 测试还在途时修改地址:旧配置的测试结果晚到后不能显示成新配置已连通。
+    fireEvent.change(screen.getByLabelText('settings.baseUrl'), {
+      target: { value: 'https://api.deepseek.com/v1' }
+    });
+    expect(screen.getByRole('button', { name: 'settings.openai.testModel.button' })).toBeEnabled();
+    await act(async () => {
+      releaseFirst?.({ content: 'OK' });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('settings.openai.testModel.success')).not.toBeInTheDocument();
+  });
+
+  it('修改配置后忽略在途的旧模型列表结果', async () => {
+    let releaseFirst: ((value: string[]) => void) | null = null;
+    aiMocks.fetchAiModels.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        })
+    );
+    openAiSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'settings.openai.fetchModels.button' }));
+    expect(
+      screen.getByRole('button', { name: 'settings.openai.fetchModels.loading' })
+    ).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('settings.baseUrl'), {
+      target: { value: 'https://api.deepseek.com/v1' }
+    });
+    expect(
+      screen.getByRole('button', { name: 'settings.openai.fetchModels.button' })
+    ).toBeEnabled();
+    await act(async () => {
+      releaseFirst?.(['old-provider-model']);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('old-provider-model')).not.toBeInTheDocument();
+    expect(screen.queryByText('settings.openai.fetchModels.success')).not.toBeInTheDocument();
   });
 });

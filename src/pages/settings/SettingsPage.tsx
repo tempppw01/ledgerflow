@@ -399,6 +399,8 @@ export function SettingsPage({
     ok: boolean;
     message: StatusMessage;
   }>({ loading: false, ok: false, message: null });
+  const modelFetchRequestRef = useRef(0);
+  const modelTestRequestRef = useRef(0);
   const embeddingModelCandidates = useMemo(() => buildEmbeddingModelCandidates([]), []);
   const embeddingChannelModelValidation = useMemo(
     () => getEmbeddingModelValidationMessage(embeddingChannel.model, embeddingModelCandidates),
@@ -789,8 +791,11 @@ export function SettingsPage({
       message: { key: 'settings.openai.fetchModels.loading' },
       models: []
     });
+    const requestId = modelFetchRequestRef.current + 1;
+    modelFetchRequestRef.current = requestId;
     try {
       const models = await fetchAiModels(baseUrl.trim(), apiKey.trim() || undefined);
+      if (requestId !== modelFetchRequestRef.current) return;
       setModelFetchStatus({
         loading: false,
         ok: true,
@@ -804,6 +809,7 @@ export function SettingsPage({
         models
       });
     } catch (error) {
+      if (requestId !== modelFetchRequestRef.current) return;
       const detail = error instanceof Error ? error.message : '';
       setModelFetchStatus({
         loading: false,
@@ -837,6 +843,8 @@ export function SettingsPage({
       ok: false,
       message: { key: 'settings.openai.testModel.testing' }
     });
+    const requestId = modelTestRequestRef.current + 1;
+    modelTestRequestRef.current = requestId;
     try {
       const result = await sendAiChat({
         baseUrl: baseUrl.trim(),
@@ -844,6 +852,7 @@ export function SettingsPage({
         model: model.trim(),
         messages: [{ role: 'user', text: 'Hi' }]
       });
+      if (requestId !== modelTestRequestRef.current) return;
       setModelTestStatus({
         loading: false,
         ok: true,
@@ -853,6 +862,7 @@ export function SettingsPage({
         }
       });
     } catch (error) {
+      if (requestId !== modelTestRequestRef.current) return;
       const detail = error instanceof Error ? error.message : '';
       setModelTestStatus({
         loading: false,
@@ -868,6 +878,9 @@ export function SettingsPage({
     showSaveToast();
   };
   const resetModelDiagnostics = () => {
+    // 地址/密钥/模型变了,旧配置发起的拉取与连通性测试结果都作废。
+    modelFetchRequestRef.current += 1;
+    modelTestRequestRef.current += 1;
     setModelFetchStatus({ loading: false, ok: false, message: null, models: [] });
     setModelTestStatus({ loading: false, ok: false, message: null });
   };
