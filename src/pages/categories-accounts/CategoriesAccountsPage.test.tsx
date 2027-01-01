@@ -578,6 +578,95 @@ describe('CategoriesAccountsPage', () => {
       'tx-coffee',
       expect.objectContaining({ tags: ['下午茶', '下午'] })
     );
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveTextContent('已将标签“咖啡”重命名为“下午茶”。');
+    expect(toast).toHaveFocus();
+  });
+
+  it('合并标签前未选目标会提示，合并后说明影响了多少条交易', async () => {
+    const originalCategories = financeStoreMock.state.categories;
+    const originalTransactions = financeStoreMock.state.transactions;
+    const user = userEvent.setup();
+    financeStoreMock.state.updateTransaction.mockClear();
+    try {
+      financeStoreMock.state.categories = [] as never;
+      financeStoreMock.state.transactions = [
+        {
+          id: 'tx-a',
+          type: 'expense',
+          categoryId: '',
+          accountId: 'acc-alipay',
+          amount: 28,
+          date: '2026-11-10',
+          note: '咖啡',
+          tags: ['咖啡', '下午'],
+          source: 'manual',
+          status: 'completed'
+        },
+        {
+          id: 'tx-b',
+          type: 'expense',
+          categoryId: '',
+          accountId: 'acc-alipay',
+          amount: 18,
+          date: '2026-11-10',
+          note: '奶茶',
+          tags: ['咖啡'],
+          source: 'manual',
+          status: 'completed'
+        },
+        {
+          id: 'tx-c',
+          type: 'expense',
+          categoryId: '',
+          accountId: 'acc-alipay',
+          amount: 12,
+          date: '2026-11-10',
+          note: '点心',
+          tags: ['下午'],
+          source: 'manual',
+          status: 'completed'
+        }
+      ] as never;
+
+      render(
+        <MemoryRouter>
+          <CategoriesAccountsPage />
+        </MemoryRouter>
+      );
+
+      await user.click(screen.getByRole('button', { name: /标签库/ }));
+      const coffeeRow = (await screen.findByText('#咖啡')).closest('li') as HTMLElement;
+      const mergeButton = within(coffeeRow).getByRole('button', { name: '合并' });
+
+      await user.click(mergeButton);
+      expect(document.querySelector('.toast')).toHaveTextContent('请先选择要合并到的标签。');
+      expect(document.querySelector('.toast')).not.toHaveFocus();
+      expect(financeStoreMock.state.updateTransaction).not.toHaveBeenCalled();
+
+      await user.selectOptions(screen.getByLabelText('选择 咖啡 的合并目标'), '下午');
+      await user.click(mergeButton);
+
+      expect(financeStoreMock.state.updateTransaction).toHaveBeenCalledWith(
+        'tx-a',
+        expect.objectContaining({ tags: ['下午'] })
+      );
+      expect(financeStoreMock.state.updateTransaction).toHaveBeenCalledWith(
+        'tx-b',
+        expect.objectContaining({ tags: ['下午'] })
+      );
+      expect(financeStoreMock.state.updateTransaction).not.toHaveBeenCalledWith(
+        'tx-c',
+        expect.anything()
+      );
+      const toast = document.querySelector('.toast') as HTMLElement;
+      expect(toast).toHaveTextContent('已将标签“咖啡”合并到“下午”，影响 2 条交易。');
+      expect(toast).toHaveFocus();
+      expect(screen.getByLabelText('选择 咖啡 的合并目标')).toHaveValue('');
+    } finally {
+      financeStoreMock.state.categories = originalCategories;
+      financeStoreMock.state.transactions = originalTransactions;
+    }
   });
 
   it('移除标签后提示影响了多少条交易,并把焦点收到提示上', async () => {

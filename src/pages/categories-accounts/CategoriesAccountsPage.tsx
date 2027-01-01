@@ -858,14 +858,35 @@ export function CategoriesAccountsPage() {
     });
     setEditingTagKey(null);
     setEditTagName('');
+    setActionToast({
+      visible: true,
+      message: tf('categoriesAccounts.tagRenamedToast', '已将标签“{from}”重命名为“{to}”。')
+        .replace('{from}', fromLabel.trim())
+        .replace('{to}', target),
+      undo: null,
+      focus: true
+    });
   };
 
   const mergeTagIntoAnother = (fromLabel: string, toLabel: string) => {
     const from = fromLabel.trim().toLowerCase();
     const to = toLabel.trim();
-    if (!from || !to || from === to.toLowerCase()) {
+    if (!from) {
       return;
     }
+    if (!to) {
+      setActionToast({
+        visible: true,
+        message: tf('categoriesAccounts.mergeTargetRequired', '请先选择要合并到的标签。'),
+        undo: null,
+        focus: false
+      });
+      return;
+    }
+    if (from === to.toLowerCase()) {
+      return;
+    }
+    let affectedCount = 0;
     transactions.forEach((tx) => {
       let touched = false;
       const normalizedSet = new Set<string>();
@@ -891,9 +912,25 @@ export function CategoriesAccountsPage() {
           return true;
         });
       if (touched) {
+        affectedCount += 1;
         updateTransaction(tx.id, { ...tx, tags: nextTags });
       }
     });
+    setMergeTargetByTag((prev) => ({ ...prev, [from]: '' }));
+    if (affectedCount > 0) {
+      setActionToast({
+        visible: true,
+        message: tf(
+          'categoriesAccounts.tagMergedToast',
+          '已将标签“{from}”合并到“{to}”，影响 {count} 条交易。'
+        )
+          .replace('{from}', fromLabel.trim())
+          .replace('{to}', to)
+          .replace('{count}', String(affectedCount)),
+        undo: null,
+        focus: true
+      });
+    }
   };
 
   const totalBalance = useMemo(
