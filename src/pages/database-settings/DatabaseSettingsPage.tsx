@@ -1774,7 +1774,11 @@ export function DatabaseSettingsPage() {
                   <img src={RESTORE_ICON_URL} alt="" aria-hidden="true" />
                   {tf('dataBackup.webdav.restore', '恢复备份')}
                 </button>
-                {webdavStatus ? <span className="sync-tip">{webdavStatus}</span> : null}
+                {webdavStatus ? (
+                  <span className="sync-tip" role="status">
+                    {webdavStatus}
+                  </span>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -1966,7 +1970,9 @@ export function DatabaseSettingsPage() {
                   {tf('dataBackup.webdav.restore', '恢复备份')}
                 </button>
                 {objectStorageStatus ? (
-                  <span className="sync-tip">{objectStorageStatus}</span>
+                  <span className="sync-tip" role="status">
+                    {objectStorageStatus}
+                  </span>
                 ) : null}
               </div>
             </div>

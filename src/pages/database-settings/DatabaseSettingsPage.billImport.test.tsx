@@ -199,4 +199,14 @@ describe('数据与备份页 · 账单导入', () => {
     expect(screen.getByRole('button', { name: '导入支付宝账单' })).toBeEnabled();
     expect(screen.getByLabelText('账单导入模式')).toBeEnabled();
   });
+
+  it('WebDAV 备份失败时把状态提示放入状态区', async () => {
+    render(<DatabaseSettingsPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'WebDAV' }));
+    fireEvent.click(screen.getByRole('button', { name: '展开配置' }));
+    fireEvent.click(screen.getByRole('button', { name: '立即备份' }));
+
+    const status = await screen.findByText('备份失败');
+    expect(status).toHaveAttribute('role', 'status');
+  });
 });
