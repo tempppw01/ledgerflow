@@ -1941,6 +1941,7 @@ export function SettingsPage({
                     </button>
                     {embeddingTestStatus.message ? (
                       <small
+                        role="status"
                         style={{
                           color: embeddingTestStatus.ok
                             ? 'var(--color-success)'

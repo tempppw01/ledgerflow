@@ -448,4 +448,24 @@ describe('SettingsPage AI 模型设置', () => {
     });
     expect(screen.queryByText('settings.embeddingChannel.test.success')).not.toBeInTheDocument();
   });
+
+  it('嵌入连接测试完成后以状态区播报结果', async () => {
+    useAiSettings.setState({
+      embedding: {
+        enabled: true,
+        baseUrl: 'https://api.jina.ai/v1',
+        apiKey: 'jina-key',
+        model: 'jina-embeddings-v3'
+      },
+      enableEmbeddingModel: true,
+      enableRerankModel: false
+    });
+    embeddingMocks.fetchEmbeddings.mockReset().mockResolvedValue([[0.1, 0.2, 0.3]]);
+    openAiSettings();
+    fireEvent.click(screen.getByRole('tab', { name: 'settings.workspaces.embedding' }));
+    fireEvent.click(screen.getByRole('button', { name: 'settings.embeddingChannel.testButton' }));
+
+    const status = await screen.findByText('settings.embeddingChannel.test.success');
+    expect(status).toHaveAttribute('role', 'status');
+  });
 });
