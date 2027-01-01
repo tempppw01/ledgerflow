@@ -611,6 +611,7 @@ export function TransactionsPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const splitLayoutRef = useRef<HTMLDivElement | null>(null);
   const importSourceRef = useRef<BillSource | null>(null);
+  const importFileRequestRef = useRef(0);
   const bulkAiRecategorizingRef = useRef(false);
   const bulkAiCancelRequestedRef = useRef(false);
   const bulkAiAbortControllersRef = useRef<Set<AbortController>>(new Set());
@@ -1406,6 +1407,8 @@ export function TransactionsPage() {
     if (!file || !activeSource) {
       return;
     }
+    const requestId = importFileRequestRef.current + 1;
+    importFileRequestRef.current = requestId;
     // 上一次导入完成报告只属于那一次导入;新一次文件一旦开始处理就清掉,
     // 否则新的预检/失败提示条上仍会出现「复制报告」,复制到的却是旧报告。
     setImportReportText('');
@@ -1441,6 +1444,9 @@ export function TransactionsPage() {
         // 用户改分类学出来的规则,优先级高于关键词
         categoryLearningRules
       });
+      // 用户可能在慢文件解析期间又选了另一个文件;旧请求晚到时直接丢弃,
+      // 既不能覆盖新文件的预检,也不能用旧结果弹提示。
+      if (requestId !== importFileRequestRef.current) return;
       const parsed = parsedResult.rows;
 
       if (parsed.length === 0) {
@@ -1484,6 +1490,7 @@ export function TransactionsPage() {
       showToast(previewMessage, 'success');
       showImportNotice(previewMessage, 'success');
     } catch (error) {
+      if (requestId !== importFileRequestRef.current) return;
       const detail =
         error instanceof Error ? error.message : tf('txPage.error.unknown', '未知异常');
       const message = `${tf('txPage.import.failedPrefix', `导入失败：`)}${detail}`;
@@ -1491,8 +1498,10 @@ export function TransactionsPage() {
       showImportNotice(message, 'error');
     } finally {
       event.target.value = '';
-      setImportSource(null);
-      importSourceRef.current = null;
+      if (requestId === importFileRequestRef.current) {
+        setImportSource(null);
+        importSourceRef.current = null;
+      }
     }
   };
 
