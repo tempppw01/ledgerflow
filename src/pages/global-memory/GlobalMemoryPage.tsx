@@ -345,8 +345,18 @@ export function GlobalMemoryPage() {
         }
         description={
           pendingBulkAction === 'clear'
-            ? t('globalMemory.bulkConfirm.clearDescription', { count: memories.length })
-            : t('globalMemory.bulkConfirm.deleteDescription', { count: selectedIds.length })
+            ? t(
+                memories.length === 1
+                  ? 'globalMemory.bulkConfirm.clearDescriptionOne'
+                  : 'globalMemory.bulkConfirm.clearDescription',
+                { count: memories.length }
+              )
+            : t(
+                selectedIds.length === 1
+                  ? 'globalMemory.bulkConfirm.deleteDescriptionOne'
+                  : 'globalMemory.bulkConfirm.deleteDescription',
+                { count: selectedIds.length }
+              )
         }
         confirmText={
           pendingBulkAction === 'clear'

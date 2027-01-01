@@ -1805,9 +1805,11 @@
     "bulkConfirm": {
       "deleteTitle": "Delete selected memories?",
       "deleteDescription": "This permanently deletes the {{count}} selected memories and cannot be undone.",
+      "deleteDescriptionOne": "This permanently deletes the {{count}} selected memory and cannot be undone.",
       "deleteConfirm": "Delete",
       "clearTitle": "Clear all memories?",
       "clearDescription": "This permanently clears all {{count}} memories and cannot be undone.",
+      "clearDescriptionOne": "This permanently clears the {{count}} memory and cannot be undone.",
       "clearConfirm": "Clear all",
       "cancel": "Cancel"
     },

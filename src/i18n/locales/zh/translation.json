@@ -1790,9 +1790,11 @@
     "bulkConfirm": {
       "deleteTitle": "删除选中的记忆？",
       "deleteDescription": "将永久删除选中的 {{count}} 条记忆，删除后无法恢复。",
+      "deleteDescriptionOne": "将永久删除选中的 {{count}} 条记忆，删除后无法恢复。",
       "deleteConfirm": "确认删除",
       "clearTitle": "清空全部记忆？",
       "clearDescription": "将永久清空全部 {{count}} 条记忆，删除后无法恢复。",
+      "clearDescriptionOne": "将永久清空全部 {{count}} 条记忆，删除后无法恢复。",
       "clearConfirm": "确认清空",
       "cancel": "取消"
     },
