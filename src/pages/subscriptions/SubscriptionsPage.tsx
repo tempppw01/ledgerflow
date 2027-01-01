@@ -14,6 +14,7 @@ import {
   type SubscriptionCandidate
 } from '../../features/subscriptions/model/subscriptionCandidates';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
+import { Toast } from '../../shared/ui/Toast';
 import { DatePicker } from '../../shared/ui/DatePicker';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
 import { useMenuKeyboard } from '../../shared/lib/useMenuKeyboard';
@@ -256,11 +257,30 @@ export function SubscriptionsPage() {
   const addSubscription = useFinanceStore((s) => s.addSubscription);
   const updateSubscription = useFinanceStore((s) => s.updateSubscription);
   const removeSubscription = useFinanceStore((s) => s.removeSubscription);
+  const restoreSubscription = useFinanceStore((s) => s.restoreSubscription);
   const generateSubscriptionTransaction = useFinanceStore((s) => s.generateSubscriptionTransaction);
 
   const [form, setForm] = useState(DEFAULT_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  /** 移入回收站后的反馈提示;提示消失前点「撤销」可把这条订阅恢复回来。 */
+  const [deleteToast, setDeleteToast] = useState<{
+    visible: boolean;
+    message: string;
+    undo: { id: string; name: string } | null;
+  }>({ visible: false, message: '', undo: null });
+  const handleUndoDelete = () => {
+    const undo = deleteToast.undo;
+    if (!undo) return;
+    restoreSubscription(undo.id);
+    setDeleteToast({
+      visible: true,
+      message: fill(tf('subscriptions.card.restoredToast', '已恢复“{{name}}”。'), {
+        name: undo.name
+      }),
+      undo: null
+    });
+  };
   /** 状态筛选:概览药丸点一下就过滤清单(原来药丸是死的,点了没反应)。 */
   const [statusFilter, setStatusFilter] = useState<
     'all' | 'active' | 'due-soon' | 'expired' | 'attention'
@@ -1263,10 +1283,31 @@ export function SubscriptionsPage() {
         cancelText={tf('subscriptions.confirm.cancel', '取消')}
         onCancel={() => setPendingDeleteId(null)}
         onConfirm={() => {
+          const target = pendingDeleteId
+            ? subscriptions.find((item) => item.id === pendingDeleteId)
+            : undefined;
           if (pendingDeleteId) removeSubscription(pendingDeleteId);
           setPendingDeleteId(null);
           if (editingId === pendingDeleteId) resetForm();
+          if (target) {
+            setDeleteToast({
+              visible: true,
+              message: fill(
+                tf('subscriptions.card.movedToTrashToast', '“{{name}}”已移入回收站。'),
+                { name: target.name }
+              ),
+              undo: { id: target.id, name: target.name }
+            });
+          }
         }}
+      />
+      <Toast
+        visible={deleteToast.visible}
+        message={deleteToast.message}
+        duration={deleteToast.undo ? 6000 : 2400}
+        actionLabel={deleteToast.undo ? tf('subscriptions.card.undo', '撤销') : undefined}
+        onAction={deleteToast.undo ? handleUndoDelete : undefined}
+        onClose={() => setDeleteToast((prev) => ({ ...prev, visible: false, undo: null }))}
       />
     </div>
   );

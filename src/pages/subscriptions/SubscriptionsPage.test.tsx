@@ -27,6 +27,7 @@ const financeStoreMock = vi.hoisted(() => ({
     addSubscription: vi.fn(),
     updateSubscription: vi.fn(),
     removeSubscription: vi.fn(),
+    restoreSubscription: vi.fn(),
     generateSubscriptionTransaction: vi.fn()
   }
 }));
@@ -79,6 +80,7 @@ describe('SubscriptionsPage', () => {
       addSubscription: vi.fn(),
       updateSubscription: vi.fn(),
       removeSubscription: vi.fn(),
+      restoreSubscription: vi.fn(),
       generateSubscriptionTransaction: vi.fn()
     };
   });
@@ -165,6 +167,26 @@ describe('SubscriptionsPage', () => {
     expect(screen.getByRole('menu')).toBeTruthy();
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('删除订阅后提示已移入回收站,并可在提示消失前撤销恢复', () => {
+    renderPage();
+
+    const card = screen.getByText('Spotify Premium').closest('.subscriptions-card') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: '更多操作:Spotify Premium' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '删除' }));
+
+    const dialog = screen.getByRole('dialog', { name: '移入回收站' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '移入回收站' }));
+
+    expect(financeStoreMock.state.removeSubscription).toHaveBeenCalledWith('sub-expired');
+    expect(screen.getByRole('status')).toHaveTextContent('“Spotify Premium”已移入回收站。');
+
+    fireEvent.click(screen.getByRole('button', { name: '撤销' }));
+
+    expect(financeStoreMock.state.restoreSubscription).toHaveBeenCalledWith('sub-expired');
+    expect(screen.getByRole('status')).toHaveTextContent('已恢复“Spotify Premium”。');
+    expect(screen.queryByRole('button', { name: '撤销' })).toBeNull();
   });
 
   it('新增表单默认收起,点开后才出现模板与字段', () => {
@@ -257,6 +279,7 @@ describe('订阅表单的日期提醒', () => {
       addSubscription: vi.fn(),
       updateSubscription: vi.fn(),
       removeSubscription: vi.fn(),
+      restoreSubscription: vi.fn(),
       generateSubscriptionTransaction: vi.fn()
     };
   });

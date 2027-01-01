@@ -1980,7 +1980,10 @@
       "renewTag": "Renews",
       "remindTag": "Reminder",
       "moreAria": "More actions for {name}",
-      "moreMenuAria": "More actions"
+      "moreMenuAria": "More actions",
+      "movedToTrashToast": "“{{name}}” moved to Trash.",
+      "restoredToast": "Restored “{{name}}”.",
+      "undo": "Undo"
     },
     "form": {
       "editTitle": "Edit subscription",

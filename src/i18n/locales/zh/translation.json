@@ -1965,7 +1965,10 @@
       "renewTag": "续费",
       "remindTag": "提醒",
       "moreAria": "更多操作:{name}",
-      "moreMenuAria": "更多操作"
+      "moreMenuAria": "更多操作",
+      "movedToTrashToast": "“{{name}}”已移入回收站。",
+      "restoredToast": "已恢复“{{name}}”。",
+      "undo": "撤销"
     },
     "form": {
       "editTitle": "编辑订阅",
