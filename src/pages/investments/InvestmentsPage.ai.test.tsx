@@ -1036,12 +1036,17 @@ describe('Investment assistant chat', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /当前模型/ }));
+    const trigger = await screen.findByRole('button', { name: /当前模型/ });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+    fireEvent.click(trigger);
 
     // 模型列表现在是 role="menu"(下拉列表不该冒充 dialog),选项是 menuitem。
-    expect(
-      await screen.findByRole('menuitem', { name: 'remote-investment-model' })
-    ).toBeInTheDocument();
+    const option = await screen.findByRole('menuitem', { name: 'remote-investment-model' });
+    const menu = screen.getByRole('menu');
+    expect(menu).toContainElement(option);
+    expect(menu).toHaveAttribute('id');
+    expect(trigger).toHaveAttribute('aria-controls', menu.id);
     expect(fetchAiModelsMock).toHaveBeenCalledWith('https://api.example.com/v1', 'sk-test');
   });
 

@@ -6,6 +6,7 @@ import {
   WheelEvent as ReactWheelEvent,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -249,6 +250,7 @@ export function InvestmentChatComposer({
   const [webEnabled, setWebEnabled] = useState(defaultWebEnabled);
   const [suggestionsCollapsed, setSuggestionsCollapsed] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
+  const modelMenuId = useId();
   const [models, setModels] = useState<string[]>(() => [...chatPresets(baseUrl)]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [error, setError] = useState('');
@@ -1118,7 +1120,8 @@ export function InvestmentChatComposer({
                       }
                       openModelPicker();
                     }}
-                    aria-haspopup="listbox"
+                    aria-haspopup="menu"
+                    aria-controls={modelOpen ? modelMenuId : undefined}
                     aria-expanded={modelOpen}
                     aria-label={tf('investmentAi.currentModelAria', '当前模型：{name}').replace(
                       '{name}',
@@ -1144,6 +1147,7 @@ export function InvestmentChatComposer({
                     ? createPortal(
                         <div
                           ref={dropdownRef}
+                          id={modelMenuId}
                           className="chat-model-dropdown investments-ai-model-dropdown"
                           role="menu"
                           aria-label={tf('investmentAi.modelListAria', '模型列表')}
