@@ -90,17 +90,19 @@ describe('回收站页面 · 清空', () => {
     const notice = screen.getByRole('status');
     expect(notice).toHaveTextContent('1 个账户');
     expect(notice).toHaveTextContent('1 笔交易');
+    expect(notice).toHaveFocus();
     // 账户仍在页面上(没被清掉)
     expect(screen.getByText(/账户 acc-blocked/)).toBeTruthy();
   });
 
-  it('没有账户被挡住时不出说明,列表清空', () => {
+  it('清空成功时给出提示、焦点交给提示,列表清空', () => {
     resetStore({ trashedAccounts: [account('acc-free')] });
 
     render(<RecycleBinPage />);
     confirmClear();
 
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('回收站已清空。');
+    expect(screen.getByRole('status')).toHaveFocus();
     expect(useFinanceStore.getState().trashedAccounts).toEqual([]);
   });
 });
@@ -250,5 +252,7 @@ describe('回收站页面 · 恢复交易', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '彻底删除' }));
 
     expect(useFinanceStore.getState().trashedCategories).toEqual([]);
+    expect(screen.getByRole('status')).toHaveTextContent('已彻底删除“猫零食”。');
+    expect(screen.getByRole('status')).toHaveFocus();
   });
 });

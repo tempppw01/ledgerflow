@@ -62,6 +62,8 @@ export function RecycleBinPage() {
   const listRef = useRef<HTMLDivElement | null>(null);
   const noticeRef = useRef<HTMLParagraphElement | null>(null);
   const restoreFocusIndexRef = useRef<number | null>(null);
+  /** 彻底删除/清空/被拦截后,提示更新时把焦点交给提示。 */
+  const focusNoticeRef = useRef(false);
 
   const totalCount =
     trashedTransactions.length +
@@ -153,6 +155,12 @@ export function RecycleBinPage() {
     }
   }, [pagedItems]);
 
+  useEffect(() => {
+    if (!focusNoticeRef.current || !notice) return;
+    focusNoticeRef.current = false;
+    noticeRef.current?.focus();
+  }, [notice, pagedItems]);
+
   const handleRestore = (item: RecycleBinEntry) => {
     const index = pagedItems.findIndex((entry) => entry.kind === item.kind && entry.id === item.id);
     restoreFocusIndexRef.current = index >= 0 ? index : null;
@@ -201,6 +209,7 @@ export function RecycleBinPage() {
         ? transactions.filter((transaction) => transaction.accountId === item.id).length
         : 0;
     if (affectedTransactions > 0) {
+      focusNoticeRef.current = true;
       setNotice(t('recycleBin.accountDeleteBlocked', { count: affectedTransactions }));
       return;
     }
@@ -219,24 +228,28 @@ export function RecycleBinPage() {
     switch (item.kind) {
       case 'transaction':
         permanentlyDeleteTransaction(item.id);
-        return;
+        break;
       case 'category':
         permanentlyDeleteCategory(item.id);
-        return;
+        break;
       case 'account': {
         const result = permanentlyDeleteAccount(item.id);
         // 兜底:上面的预检查已经挡过,但store 也可能因为别的原因拒绝
         if (!result.ok) {
+          focusNoticeRef.current = true;
           setNotice(t('recycleBin.accountDeleteBlocked', { count: result.count }));
+          return;
         }
-        return;
+        break;
       }
       case 'subscription':
         permanentlyDeleteSubscription(item.id);
-        return;
+        break;
       default:
         return;
     }
+    focusNoticeRef.current = true;
+    setNotice(t('recycleBin.permanentDeleteSuccess', { name: item.title }));
   };
 
   const handleClearRecycleBin = () => {
@@ -256,6 +269,7 @@ export function RecycleBinPage() {
      */
     const result = clearRecycleBin();
     setPage(1);
+    focusNoticeRef.current = true;
     if (result.blockedAccountCount > 0) {
       setNotice(
         t('recycleBin.clearBlocked', {
@@ -263,6 +277,8 @@ export function RecycleBinPage() {
           transactions: result.blockedTransactionCount
         })
       );
+    } else {
+      setNotice(t('recycleBin.clearSuccess'));
     }
   };
 

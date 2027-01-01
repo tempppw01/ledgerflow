@@ -1708,6 +1708,8 @@
     "clearBlocked": "Recycle bin emptied, but {{accounts}} account(s) with {{transactions}} transaction(s) were skipped - move those transactions to another account or delete them first.",
     "restoreUncategorized": "Restored {{count}} transaction(s), but their category is no longer active - it may be in the recycle bin or permanently deleted - so they came back as Uncategorized. To keep the category, restore it first and pick it again on the transactions page.",
     "restoreSuccess": "Restored “{{name}}”.",
+    "permanentDeleteSuccess": "Permanently deleted “{{name}}”.",
+    "clearSuccess": "Recycle bin emptied.",
     "dismissNotice": "Dismiss notice"
   },
   "skills": {
