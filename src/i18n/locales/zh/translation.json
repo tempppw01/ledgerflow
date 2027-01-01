@@ -4921,6 +4921,8 @@
     "catalog": "文档目录",
     "search": "搜索主题或章节",
     "empty": "没有匹配的条目",
+    "resultCount": "找到 {{count}} 条结果",
+    "resultCountOne": "找到 {{count}} 条结果",
     "return": "返回账本",
     "open": "打开对应功能",
     "basics": "日常记账",

@@ -140,6 +140,11 @@ export function DocsPage() {
   const prefix =
     current?.guide === 'investments' || current?.guide === 'assistant' ? 'wiki' : 'help.sections';
   const intro = (slug: string) => t(`wiki.intro.${slug}`);
+  const resultSummary = results.length
+    ? t(results.length === 1 ? 'wiki.resultCountOne' : 'wiki.resultCount', {
+        count: results.length
+      })
+    : t('wiki.empty');
   return (
     <div className="wiki">
       <header className="wiki-header">
@@ -188,22 +193,26 @@ export function DocsPage() {
             </label>
             {term ? (
               <div className="wiki-results">
-                {results.length ? (
-                  results.map((result) => (
-                    <Link
-                      key={result.path}
-                      to={result.path}
-                      onClick={() => {
-                        setQuery('');
-                        setExpanded(false);
-                      }}
-                    >
-                      {result.label}
-                    </Link>
-                  ))
-                ) : (
-                  <p role="status">{t('wiki.empty')}</p>
-                )}
+                {/*
+                 * 状态区始终挂在同一个位置上:有结果时报数量,没结果时报空状态。
+                 * 如果只在「有结果 / 没结果」之间切换挂载不同的节点,读屏对刚插入的
+                 * live region 往往不播报首条内容;保持同一个节点才能稳定读出结果变化。
+                 */}
+                <p role="status" aria-live="polite">
+                  {resultSummary}
+                </p>
+                {results.map((result) => (
+                  <Link
+                    key={result.path}
+                    to={result.path}
+                    onClick={() => {
+                      setQuery('');
+                      setExpanded(false);
+                    }}
+                  >
+                    {result.label}
+                  </Link>
+                ))}
               </div>
             ) : (
               <>

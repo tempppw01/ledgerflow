@@ -123,6 +123,7 @@
 .wiki-results p {
   color: var(--color-text-secondary);
   font-size: 13px;
+  margin: 2px 10px 8px;
 }
 .wiki-group strong {
   display: block;

@@ -4936,6 +4936,8 @@
     "catalog": "Browse topics",
     "search": "Search topics or sections",
     "empty": "No matching topics",
+    "resultCount": "Found {{count}} results",
+    "resultCountOne": "Found {{count}} result",
     "return": "Back to ledger",
     "open": "Open in LedgerFlow",
     "basics": "Everyday bookkeeping",
