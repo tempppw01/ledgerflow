@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode
@@ -92,6 +93,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState('');
   /* 只有字段级错误才给值;表单级错误保持 ''。 */
   const [errorField, setErrorField] = useState<'' | 'passwordConfirmation'>('');
+  const passwordConfirmationRef = useRef<HTMLInputElement | null>(null);
   const [notice, setNotice] = useState('');
 
   const loadStatus = useCallback(async () => {
@@ -176,6 +178,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (mode === 'reset' && password !== passwordConfirmation) {
       setError(tf('auth.passwordMismatch', '两次输入的新密码不一致。'));
       setErrorField('passwordConfirmation');
+      passwordConfirmationRef.current?.focus();
       return;
     }
 
@@ -440,6 +443,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                   {tf('auth.passwordConfirmation', '确认新密码')}
                 </label>
                 <PasswordInput
+                  ref={passwordConfirmationRef}
                   id="auth-password-confirmation"
                   {...(errorField === 'passwordConfirmation'
                     ? { 'aria-invalid': true as const, 'aria-describedby': AUTH_ERROR_ID }

@@ -238,6 +238,7 @@ describe('AuthGate', () => {
     expect(screen.getByText('两次输入的新密码不一致。')).toBeInTheDocument();
     expect(confirmation).toHaveAttribute('aria-invalid', 'true');
     expect(confirmation).toHaveAttribute('aria-describedby', 'auth-error');
+    expect(confirmation).toHaveFocus();
     // 本地就拦下了,不该发请求
     expect(mocks.resetAccountPassword).not.toHaveBeenCalled();
   });
