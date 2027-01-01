@@ -7052,7 +7052,10 @@ small.mono {
   position: fixed;
   bottom: var(--space-5);
   right: var(--space-5);
-  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border);
@@ -7060,11 +7063,18 @@ small.mono {
   font-size: var(--font-sm);
   z-index: 420;
   animation: toast-in 0.25s ease both;
-  max-width: 360px;
+  max-width: min(420px, calc(100vw - 2 * var(--space-5)));
   transition:
     transform var(--transition-fast),
     opacity var(--transition-fast),
     box-shadow var(--transition-fast);
+}
+
+.toast-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .toast-success {
@@ -7078,13 +7088,16 @@ small.mono {
 }
 
 .toast-action {
-  margin-left: var(--space-3);
+  flex: 0 0 auto;
+  min-height: 24px;
+  margin-left: var(--space-1);
   padding: 2px 4px;
   border: 0;
   background: transparent;
   color: var(--color-primary-text);
   font: inherit;
   font-weight: 700;
+  line-height: 1.6;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -7092,6 +7105,31 @@ small.mono {
 @media (hover: hover) {
   .toast-action:hover {
     text-decoration: underline;
+  }
+}
+
+.toast-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .toast-close:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
   }
 }
 
