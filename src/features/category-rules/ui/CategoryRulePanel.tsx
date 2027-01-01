@@ -117,6 +117,7 @@ export function CategoryRulePanel() {
     updatedCount: number;
   } | null>(null);
   const ruleFileInputRef = useRef<HTMLInputElement | null>(null);
+  const ruleImportRequestRef = useRef(0);
 
   const addCategories = useMemo(() => categoriesForType(categories, type), [categories, type]);
   const effectiveCategoryId = addCategories.some((item) => item.id === categoryId)
@@ -358,8 +359,12 @@ export function CategoryRulePanel() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const requestId = ruleImportRequestRef.current + 1;
+    ruleImportRequestRef.current = requestId;
     try {
       const text = await file.text();
+      // 连选多个规则文件时,较早文件的读取若晚到,不能再覆盖新文件的导入预览。
+      if (requestId !== ruleImportRequestRef.current) return;
       const imported = parseCategoryRulesImport(text);
       if (imported.length === 0) {
         setNotice({
@@ -381,6 +386,7 @@ export function CategoryRulePanel() {
         updatedCount: plan.updatedCount
       });
     } catch (error) {
+      if (requestId !== ruleImportRequestRef.current) return;
       const message = error instanceof Error ? error.message : String(error);
       setNotice({
         text: fill(tf('dataBackup.categoryRules.importFailed', '导入规则失败：{message}'), {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TransactionItem } from '../../../entities/transaction/types';
 import type { CategoryLearningRule } from '../../../shared/lib/categoryLearning';
@@ -435,6 +435,41 @@ describe('CategoryRulePanel', () => {
     const dialog = await screen.findByRole('dialog', { name: '确认导入分类规则' });
     expect(dialog.textContent).toContain('将新增 0 条、更新 2 条规则');
     expect(within(dialog).getByText('更新 2 条本地')).toBeTruthy();
+  });
+
+  it('旧规则文件读取晚到时不覆盖新文件的导入预览', async () => {
+    reset([rule({ id: 'rule-1', token: '永辉超市' })]);
+    render(<CategoryRulePanel />);
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    let releaseFirst: (value: string) => void = () => undefined;
+    const firstFile = {
+      text: () =>
+        new Promise<string>((resolve) => {
+          releaseFirst = resolve;
+        })
+    } as unknown as File;
+    const secondFile = {
+      text: async () =>
+        JSON.stringify({
+          rules: [{ id: 'rule-new', token: '美团', type: 'expense', categoryId: 'cat-food' }]
+        })
+    } as unknown as File;
+
+    fireEvent.change(fileInput, { target: { files: [firstFile] } });
+    fireEvent.change(fileInput, { target: { files: [secondFile] } });
+    const dialog = await screen.findByRole('dialog', { name: '确认导入分类规则' });
+    expect(within(dialog).getByText('美团')).toBeTruthy();
+
+    await act(async () => {
+      releaseFirst(
+        JSON.stringify({
+          rules: [{ id: 'rule-stale', token: '星巴克', type: 'expense', categoryId: 'cat-food' }]
+        })
+      );
+      await Promise.resolve();
+    });
+    expect(within(dialog).getByText('美团')).toBeTruthy();
+    expect(within(dialog).queryByText('星巴克')).toBeNull();
   });
 
   it('回填变更超过 5 笔时可展开查看其余变更', () => {
