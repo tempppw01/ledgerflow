@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
@@ -249,6 +249,63 @@ describe('交易页 · 账单导入分类与来源', () => {
     const report = String(writeText.mock.calls[0][0]);
     expect(report).toContain('写入分类来源：规则 0 条 · 关键词 1 条 · 默认 1 条');
     expect(report).toContain('保留原分类：1 条');
+  });
+
+  it('确认时待更新流水已消失则不计更新与规则应用', async () => {
+    useFinanceStore.setState({
+      transactions: [
+        {
+          id: 'tx-vanished',
+          type: 'expense',
+          categoryId: '',
+          accountId: 'acc-cash',
+          amount: 120,
+          date: '2026-11-24',
+          note: '旧备注',
+          source: 'wechat',
+          orderNo: 'A1',
+          merchantOrderNo: 'B1',
+          tags: ['微信导入'],
+          status: 'completed',
+          adjustmentKind: 'normal'
+        }
+      ]
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+    fireEvent.click(screen.getByRole('button', { name: '导入微信' }));
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = {
+      name: 'wechat-bill.csv',
+      arrayBuffer: async () => new TextEncoder().encode(csv).buffer
+    } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const dialog = await screen.findByRole('dialog', { name: '第 2 步：导入预检确认' });
+    // 模拟预览期间目标流水被删除/被同步移除
+    await act(async () => {
+      useFinanceStore.setState({ transactions: [] });
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: '确认进入第 3 步（写入账本）' }));
+
+    await waitFor(() => {
+      expect(useFinanceStore.getState().transactions).toHaveLength(2);
+    });
+    expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBeUndefined();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true
+    });
+    fireEvent.click(screen.getByRole('button', { name: '复制报告' }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const report = String(writeText.mock.calls[0][0]);
+    expect(report).toContain('结果：新增 2 条，更新 0 条');
+    expect(report).toContain('写入分类来源：规则 0 条 · 关键词 1 条 · 默认 1 条');
   });
 
   it('超过 5 条时提供可展开的全部解析结果,并保留每行分类来源', async () => {

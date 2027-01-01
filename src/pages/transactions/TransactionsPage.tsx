@@ -504,7 +504,6 @@ export function TransactionsPage() {
     mode: BillImportMode;
     normalizedParsed: Omit<TransactionItem, 'id'>[];
     categoryInferences: BillCategoryInference[];
-    appliedRuleIds: string[];
     result: ApplyBillImportModeResult;
     parseSummary: BillImportParseSummary;
   } | null>(null);
@@ -1467,20 +1466,12 @@ export function TransactionsPage() {
         existing: transactions,
         incoming: normalizedParsed
       });
-      // 更新已有交易时会保留原有非空分类;这类行并未采用来源规则分类,
-      // 不能把来源规则的 appliedCount 记到一次没有真正生效的导入上。
-      const appliedRuleIds = result.categoryAppliedSourceIndices.flatMap((index) => {
-        const inference = categoryInferences[index];
-        return inference?.source === 'rule' && inference.ruleId ? [inference.ruleId] : [];
-      });
-
       setPendingImport({
         fileName: file.name,
         source: activeSource,
         mode: importMode,
         normalizedParsed,
         categoryInferences,
-        appliedRuleIds,
         result,
         parseSummary: parsedResult.summary
       });
@@ -1506,7 +1497,7 @@ export function TransactionsPage() {
       return;
     }
 
-    const { result, mode } = pendingImport;
+    const { result, mode, categoryInferences } = pendingImport;
 
     if (result.shouldClearBeforeImport) {
       clearAllAccountBills();
@@ -1516,12 +1507,12 @@ export function TransactionsPage() {
     // 否则一份含该状态的文件会整批导入失败(用户无法自愈)。
     // 同样批量写(批量形态直接 merge,不经过退款校验);只提交仍然存在的行,
     // 避免批量路径对「目标不存在」直接抛错而中断整次导入。
-    const pendingUpdates = result.update.filter((row) =>
-      transactions.some((item) => item.id === row.id)
-    );
+    const pendingUpdates = result.update
+      .map((row, index) => ({ row, sourceIndex: result.updateSourceIndices[index] }))
+      .filter(({ row }) => transactions.some((item) => item.id === row.id));
     if (pendingUpdates.length > 0) {
       addTransaction(
-        pendingUpdates.map((row) => ({
+        pendingUpdates.map(({ row }) => ({
           operation: 'update' as const,
           id: row.id,
           payload: row.payload
@@ -1536,9 +1527,27 @@ export function TransactionsPage() {
             .addedIds
         : [];
     const newestId = insertedIds[insertedIds.length - 1];
-    const changedCount = result.append.length + result.update.length;
-    if (changedCount > 0 && pendingImport.appliedRuleIds.length > 0) {
-      recordCategoryRuleApplications(pendingImport.appliedRuleIds);
+    // 确认时目标流水可能已被删除/被同步移除:没写成的更新不能计入结果,
+    // 也不能把它的来源规则算成已应用。新增行与最终存在的更新行才在集合中。
+    const writtenUpdateSourceIndices = new Set(
+      pendingUpdates.map(({ sourceIndex }) => sourceIndex)
+    );
+    const updateSourceIndexSet = new Set(result.updateSourceIndices);
+    const writtenSourceIndexSet = new Set(
+      result.appliedSourceIndices.filter(
+        (index) => !updateSourceIndexSet.has(index) || writtenUpdateSourceIndices.has(index)
+      )
+    );
+    const writtenCategoryAppliedIndices = result.categoryAppliedSourceIndices.filter((index) =>
+      writtenSourceIndexSet.has(index)
+    );
+    const appliedRuleIds = writtenCategoryAppliedIndices.flatMap((index) => {
+      const inference = categoryInferences[index];
+      return inference?.source === 'rule' && inference.ruleId ? [inference.ruleId] : [];
+    });
+    const changedCount = result.append.length + pendingUpdates.length;
+    if (changedCount > 0 && appliedRuleIds.length > 0) {
+      recordCategoryRuleApplications(appliedRuleIds);
     }
     const expectedIndex = Math.max(0, filteredRows.length + result.append.length - 1);
     const expectedPage = Math.floor(expectedIndex / pageSize) + 1;
@@ -1547,16 +1556,15 @@ export function TransactionsPage() {
     const inferenceCounts = { rule: 0, keyword: 0, default: 0 };
     // 报告描述的是「这次真正写入账本的行」。增量模式下被跳过的重复行
     // 虽然在预检里展示过分类来源,但它们没有写入,不能算进完成报告。
-    for (const sourceIndex of pendingImport.result.categoryAppliedSourceIndices) {
+    for (const sourceIndex of writtenCategoryAppliedIndices) {
       const inference = pendingImport.categoryInferences[sourceIndex];
       if (!inference) continue;
       inferenceCounts[inference.source] += 1;
     }
     const preservedCategoryCount =
-      pendingImport.result.appliedSourceIndices.length -
-      pendingImport.result.categoryAppliedSourceIndices.length;
+      writtenSourceIndexSet.size - writtenCategoryAppliedIndices.length;
     const categorySummaryLine =
-      pendingImport.result.categoryAppliedSourceIndices.length > 0
+      writtenCategoryAppliedIndices.length > 0
         ? tf(
             'txPage.import.reportCategorySummary',
             '写入分类来源：规则 {rule} 条 · 关键词 {keyword} 条 · 默认 {default} 条'
@@ -1574,7 +1582,10 @@ export function TransactionsPage() {
         : '';
 
     if (changedCount === 0) {
-      const message = `${tf('txPage.import.completedPrefix', `导入完成：`)}${result.skipped}${tf('txPage.import.duplicatesSkipped', ` 条重复记录已跳过（增量模式）。`)}`;
+      const message =
+        result.skipped > 0
+          ? `${tf('txPage.import.completedPrefix', `导入完成：`)}${result.skipped}${tf('txPage.import.duplicatesSkipped', ` 条重复记录已跳过（增量模式）。`)}`
+          : tf('txPage.import.resultNoChange', `结果：无新增或更新`);
       const neutralSkipped = pendingImport.parseSummary.skippedBreakdown?.neutral ?? 0;
       const neutralSkippedLine =
         neutralSkipped > 0
@@ -1603,7 +1614,7 @@ export function TransactionsPage() {
         : mode === 'merge'
           ? tf('txPage.import.actionMerge', '合并')
           : tf('txPage.import.actionIncrementalImport', '增量导入');
-    const message = `${tf('txPage.import.step3Head', `第 3 步（导入完成）：新增 `)}${result.append.length}${tf('txPage.import.updatedMiddle', ` 条，更新 `)}${result.update.length}${tf('txPage.import.unitMiddleStep3', ` 条`)}${result.skipped ? `${tf('txPage.import.skippedMiddleStep3', `，跳过 `)}${result.skipped}${tf('txPage.import.unitTailStep3', ` 条`)}` : ''}}${tf('txPage.import.step3OpenParen', '（')}${actionLabel}${tf('txPage.import.step3Tail', `）。`)}`;
+    const message = `${tf('txPage.import.step3Head', `第 3 步（导入完成）：新增 `)}${result.append.length}${tf('txPage.import.updatedMiddle', ` 条，更新 `)}${pendingUpdates.length}${tf('txPage.import.unitMiddleStep3', ` 条`)}${result.skipped ? `${tf('txPage.import.skippedMiddleStep3', `，跳过 `)}${result.skipped}${tf('txPage.import.unitTailStep3', ` 条`)}` : ''}}${tf('txPage.import.step3OpenParen', '（')}${actionLabel}${tf('txPage.import.step3Tail', `）。`)}`;
     const report = [
       tf('txPage.import.reportTitleStep3', `导入报告`),
       `${tf('txPage.import.fileLabelStep3', `文件：`)}${pendingImport.fileName}`,
@@ -1617,7 +1628,7 @@ export function TransactionsPage() {
             `${tf('txPage.import.neutralSkippedLabel', `不计收支/转账跳过：`)}${pendingImport.parseSummary.skippedBreakdown.neutral}${tf('txPage.import.unitInline', ` 条`)}`
           ]
         : []),
-      `${tf('txPage.import.resultAdded', `结果：新增 `)}${result.append.length}${tf('txPage.import.updatedMiddleReport', ` 条，更新 `)}${result.update.length}${tf('txPage.import.skippedRepeatsMiddle', ` 条，跳过重复 `)}${result.skipped}${tf('txPage.import.unitTailReport', ` 条`)}`,
+      `${tf('txPage.import.resultAdded', `结果：新增 `)}${result.append.length}${tf('txPage.import.updatedMiddleReport', ` 条，更新 `)}${pendingUpdates.length}${tf('txPage.import.skippedRepeatsMiddle', ` 条，跳过重复 `)}${result.skipped}${tf('txPage.import.unitTailReport', ` 条`)}`,
       `${tf('txPage.import.timeLabel', `时间：`)}${new Date().toLocaleString()}`
     ].join('\n');
     setImportReportText(report);

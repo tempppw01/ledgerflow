@@ -110,6 +110,8 @@ export interface ApplyBillImportModeResult {
    * 来源规则并没有真正决定它的分类,不能计入规则应用次数或来源统计。
    */
   categoryAppliedSourceIndices: number[];
+  /** 与 update 数组一一对应的来源行下标(确认时目标流水可能已不在账本中)。 */
+  updateSourceIndices: number[];
 }
 
 type ImportedTransactionDraft = Omit<TransactionItem, 'id'>;
@@ -437,7 +439,8 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
       skipped: 0,
       shouldClearBeforeImport: true,
       appliedSourceIndices: input.incoming.map((_, index) => index),
-      categoryAppliedSourceIndices: input.incoming.map((_, index) => index)
+      categoryAppliedSourceIndices: input.incoming.map((_, index) => index),
+      updateSourceIndices: []
     };
   }
 
@@ -445,6 +448,7 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
   const update: Array<{ id: string; payload: Omit<TransactionItem, 'id'> }> = [];
   const appliedSourceIndices: number[] = [];
   const categoryAppliedSourceIndices: number[] = [];
+  const updateSourceIndices: number[] = [];
   let skipped = 0;
 
   input.incoming.forEach((item, index) => {
@@ -464,6 +468,7 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
         payload
       });
       appliedSourceIndices.push(index);
+      updateSourceIndices.push(index);
       if (payload.categoryId === item.categoryId) {
         categoryAppliedSourceIndices.push(index);
       }
@@ -477,6 +482,7 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
         payload
       });
       appliedSourceIndices.push(index);
+      updateSourceIndices.push(index);
       if (payload.categoryId === item.categoryId) {
         categoryAppliedSourceIndices.push(index);
       }
@@ -492,7 +498,8 @@ export function applyBillImportMode(input: ApplyBillImportModeInput): ApplyBillI
     skipped,
     shouldClearBeforeImport: false,
     appliedSourceIndices,
-    categoryAppliedSourceIndices
+    categoryAppliedSourceIndices,
+    updateSourceIndices
   };
 }
 

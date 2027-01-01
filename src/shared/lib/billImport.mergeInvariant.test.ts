@@ -257,6 +257,7 @@ describe('账单重复导入不丢字段', () => {
 
     const merge = applyBillImportMode({ mode: 'merge', existing, incoming });
     expect(merge.appliedSourceIndices).toEqual([0]);
+    expect(merge.updateSourceIndices).toEqual([0]);
     expect(merge.update[0].payload.categoryId).toBe('cat-existing');
     expect(merge.categoryAppliedSourceIndices).toEqual([]);
 
@@ -267,6 +268,7 @@ describe('账单重复导入不丢字段', () => {
 
     const overwrite = applyBillImportMode({ mode: 'overwrite', existing, incoming });
     expect(overwrite.categoryAppliedSourceIndices).toEqual([0]);
+    expect(overwrite.updateSourceIndices).toEqual([]);
   });
 
   it('更新行原分类为空或新增行采用来源分类时计入 categoryAppliedSourceIndices', () => {
