@@ -292,6 +292,11 @@ export function TransactionEditPage() {
   const [dateError, setDateError] = useState('');
   const [learningCleared, setLearningCleared] = useState(false);
   const [formError, setFormError] = useState('');
+  const [formErrorField, setFormErrorField] = useState<'' | 'category' | 'account' | 'general'>('');
+  const clearFormError = () => {
+    setFormError('');
+    setFormErrorField('');
+  };
   const [recognizing, setRecognizing] = useState(false);
   const [suggestion, setSuggestion] = useState<RecognitionSuggestion | null>(null);
   const [ruleAppliedId, setRuleAppliedId] = useState('');
@@ -537,8 +542,10 @@ export function TransactionEditPage() {
     setAmountError('');
     setDateError('');
     setFormError('');
+    setFormErrorField('');
 
     if (!categoryId) {
+      setFormErrorField('category');
       setFormError(
         tf('transactions.edit.error.categoryRequired', '分类不能为空，请先选择或新建分类。')
       );
@@ -547,6 +554,7 @@ export function TransactionEditPage() {
     }
 
     if (!accountId) {
+      setFormErrorField('account');
       setFormError(tf('transactions.edit.error.accountRequired', '请先选择账户。'));
       document.getElementById('tx-account')?.focus();
       return;
@@ -594,6 +602,7 @@ export function TransactionEditPage() {
           ruleAppliedId || categoryFromSuggestion ? { skipCategoryLearning: true } : undefined
         );
       } catch (error) {
+        setFormErrorField('general');
         setFormError(
           error instanceof Error
             ? error.message
@@ -699,13 +708,15 @@ export function TransactionEditPage() {
                 <select
                   id="tx-category"
                   aria-label={tf('transactions.edit.categoryAria', '交易分类')}
+                  aria-invalid={formErrorField === 'category' || undefined}
+                  aria-describedby={formErrorField === 'category' ? 'tx-form-error' : undefined}
                   value={categoryId}
                   onChange={(e) => {
                     setCategoryId(e.target.value);
                     setRuleAppliedId('');
                     setCategoryFromSuggestion(false);
+                    if (formErrorField === 'category') clearFormError();
                   }}
-                  required
                 >
                   {categories.map((item) => (
                     <option key={item.id} value={item.id}>
@@ -720,8 +731,13 @@ export function TransactionEditPage() {
                 <select
                   id="tx-account"
                   aria-label={tf('transactions.edit.accountAria', '交易账户')}
+                  aria-invalid={formErrorField === 'account' || undefined}
+                  aria-describedby={formErrorField === 'account' ? 'tx-form-error' : undefined}
                   value={accountId}
-                  onChange={(e) => setAccountId(e.target.value)}
+                  onChange={(e) => {
+                    setAccountId(e.target.value);
+                    if (formErrorField === 'account') clearFormError();
+                  }}
                 >
                   {accounts.map((item) => (
                     <option key={item.id} value={item.id}>
@@ -1009,7 +1025,7 @@ export function TransactionEditPage() {
             </section>
 
             {formError ? (
-              <p className="error" role="alert">
+              <p id="tx-form-error" className="error" role="alert">
                 {formError}
               </p>
             ) : null}

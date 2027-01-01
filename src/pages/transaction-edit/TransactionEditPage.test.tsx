@@ -23,7 +23,18 @@ const storeSpies = vi.hoisted(() => ({
   clearCategoryLearning: vi.fn(),
   recordCategoryRuleApplications: vi.fn()
 }));
-const storeState = vi.hoisted(() => ({ transactions: [] as unknown[] }));
+const defaultCategories = [
+  { id: 'cat-food', name: '餐饮', kind: 'expense' },
+  { id: 'cat-food-other', name: '其他', kind: 'expense', parentId: 'cat-food' },
+  { id: 'cat-shopping', name: '购物', kind: 'expense' },
+  { id: 'cat-shopping-other', name: '其他', kind: 'expense', parentId: 'cat-shopping' }
+];
+const defaultAccounts = [{ id: 'acc-cash', name: '现金', type: 'cash' }];
+const storeState = vi.hoisted(() => ({
+  transactions: [] as unknown[],
+  categories: [] as unknown[],
+  accounts: [] as unknown[]
+}));
 
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
@@ -33,13 +44,8 @@ vi.mock('react-router-dom', async () => {
 vi.mock('../../shared/store/useFinanceStore', () => ({
   useFinanceStore: (selector: (state: unknown) => unknown) =>
     selector({
-      categories: [
-        { id: 'cat-food', name: '餐饮', kind: 'expense' },
-        { id: 'cat-food-other', name: '其他', kind: 'expense', parentId: 'cat-food' },
-        { id: 'cat-shopping', name: '购物', kind: 'expense' },
-        { id: 'cat-shopping-other', name: '其他', kind: 'expense', parentId: 'cat-shopping' }
-      ],
-      accounts: [{ id: 'acc-cash', name: '现金', type: 'cash' }],
+      categories: storeState.categories,
+      accounts: storeState.accounts,
       transactions: storeState.transactions,
       categoryLearningRules: [
         {
@@ -100,6 +106,8 @@ describe('TransactionEditPage 的保存接线', () => {
     storeSpies.recordCategoryRuleApplications.mockReset();
     vi.mocked(sendAiChat).mockReset();
     storeState.transactions = [];
+    storeState.categories = defaultCategories;
+    storeState.accounts = defaultAccounts;
     storeSpies.addTransaction.mockReturnValue('tx-new');
     localStorage.clear();
   });
@@ -157,6 +165,40 @@ describe('TransactionEditPage 的保存接线', () => {
     expect(storeSpies.clearCategoryLearning).toHaveBeenCalledTimes(1);
     const notice = screen.getByText('已清空历史学习记录。');
     expect(notice).toHaveAttribute('role', 'status');
+  });
+
+  it('未选分类或账户时把错误关联到对应下拉框并聚焦', async () => {
+    storeState.categories = [];
+    const view = renderNew();
+    const form = (await screen.findByLabelText('交易金额')).closest('form') as HTMLFormElement;
+    fireEvent.change(screen.getByLabelText('交易金额'), { target: { value: '12' } });
+    fireEvent.submit(form);
+
+    let alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('分类不能为空，请先选择或新建分类。');
+    expect(alert).toHaveAttribute('id', 'tx-form-error');
+    const categorySelect = document.getElementById('tx-category') as HTMLSelectElement;
+    expect(categorySelect).toHaveAttribute('aria-invalid', 'true');
+    expect(categorySelect).toHaveAttribute('aria-describedby', 'tx-form-error');
+    expect(categorySelect).toHaveFocus();
+    view.unmount();
+
+    localStorage.clear();
+    storeState.categories = defaultCategories;
+    storeState.accounts = [];
+    renderNew();
+    const accountForm = (await screen.findByLabelText('交易金额')).closest(
+      'form'
+    ) as HTMLFormElement;
+    fireEvent.change(screen.getByLabelText('交易金额'), { target: { value: '12' } });
+    fireEvent.submit(accountForm);
+
+    alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('请先选择账户。');
+    const accountSelect = document.getElementById('tx-account') as HTMLSelectElement;
+    expect(accountSelect).toHaveAttribute('aria-invalid', 'true');
+    expect(accountSelect).toHaveAttribute('aria-describedby', 'tx-form-error');
+    expect(accountSelect).toHaveFocus();
   });
 
   it('金额计算器表达式无效时用 alert 播报并关联显示区', async () => {
