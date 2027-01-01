@@ -183,7 +183,24 @@
     "accountSettings": "账号设置",
     "accountSettingsHint": "个人资料与账号安全",
     "logout": "退出登录",
-    "sidebarResize": "调整侧边栏宽度"
+    "sidebarResize": "调整侧边栏宽度",
+    "shortcuts": {
+      "title": "键盘快捷键",
+      "subtitle": "不在输入框里时，按一下就能直达。",
+      "openMenuItem": "键盘快捷键",
+      "openMenuHint": "按 ? 随时打开",
+      "close": "关闭快捷键说明",
+      "dismiss": "知道了",
+      "newTransaction": "记一笔",
+      "smartBudget": "智能预算",
+      "assistant": "AI 助手",
+      "home": "财务概览",
+      "transactions": "交易流水",
+      "help": "使用指南",
+      "databaseSettings": "备份设置",
+      "showShortcuts": "打开本快捷键说明",
+      "pauseHint": "在输入框、文本域或下拉框里输入时，这些快捷键会自动停用。"
+    }
   },
   "nav": {
     "assistant": "AI 助手",

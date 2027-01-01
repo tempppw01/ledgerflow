@@ -102,7 +102,24 @@
     "accountSettings": "계정 설정",
     "accountSettingsHint": "프로필 및 보안",
     "logout": "로그아웃",
-    "sidebarResize": "사이드바 너비 조절"
+    "sidebarResize": "사이드바 너비 조절",
+    "shortcuts": {
+      "title": "키보드 단축키",
+      "subtitle": "입력창 밖에서 키를 누르면 바로 이동합니다.",
+      "openMenuItem": "키보드 단축키",
+      "openMenuHint": "? 키로 언제든 열기",
+      "close": "단축키 안내 닫기",
+      "dismiss": "알겠습니다",
+      "newTransaction": "거래 기록",
+      "smartBudget": "스마트 예산",
+      "assistant": "AI 도우미",
+      "home": "재무 개요",
+      "transactions": "거래 내역",
+      "help": "사용 안내",
+      "databaseSettings": "백업 설정",
+      "showShortcuts": "이 단축키 안내 열기",
+      "pauseHint": "입력창, 텍스트 영역, 선택 상자에 입력하는 동안에는 단축키가 일시 중지됩니다."
+    }
   },
   "nav": {
     "assistant": "AI 도우미",

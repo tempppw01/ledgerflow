@@ -12,6 +12,7 @@ import {
   DatabaseBackup,
   HandCoins,
   Info,
+  Keyboard,
   LayoutDashboard,
   Menu,
   MessageSquareText,
@@ -66,6 +67,8 @@ import {
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { ScrollProgressBar } from './ScrollProgressBar';
 import { NavIcon } from './NavIcon';
+import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog';
+import { resolveGlobalShortcut } from '../../shared/config/keyboardShortcuts';
 
 type NavItem = { label: string; to: string; icon: LucideIcon; end?: boolean };
 const SIDEBAR_KEY = 'ledgerflow-sidebar-v1';
@@ -126,6 +129,7 @@ export function AppLayout() {
   }, [collapsed, sidebarWidth]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
   const [settingsOverlayOpen, setSettingsOverlayOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'memory' | 'skills' | undefined>();
   const settingsOverlayDialogRef = useRef<HTMLElement | null>(null);
@@ -491,40 +495,21 @@ export function AppLayout() {
         return;
       }
 
-      if (event.key === 'N' || event.key === 'n') {
-        event.preventDefault();
-        navigate('/transactions?quickAdd=1&entry=layout');
+      /*
+       * 键位表在 shared/config/keyboardShortcuts.ts,不要在这里再加 if 分支 ——
+       * 「?」打开的说明弹层和账号菜单入口都从同一张表生成。
+       */
+      // 标准键盘上 Shift+/ 的 event.key 就是 '?',但部分布局/合成事件仍报 '/' + shiftKey;
+      // 两种都认,免得「? 打开快捷键说明」在那些环境下悄悄失效。
+      const normalizedKey = event.key === '/' && event.shiftKey ? '?' : event.key;
+      const shortcut = resolveGlobalShortcut(normalizedKey, { isDemo });
+      if (!shortcut) return;
+      event.preventDefault();
+      if (shortcut.action === 'showShortcuts') {
+        setShortcutsDialogOpen(true);
+        return;
       }
-
-      if (event.key === 'B' || event.key === 'b') {
-        event.preventDefault();
-        navigate('/smart-budget');
-      }
-
-      if (event.key === 'A' || event.key === 'a') {
-        event.preventDefault();
-        navigate('/assistant');
-      }
-
-      if (event.key === 'G' || event.key === 'g') {
-        event.preventDefault();
-        navigate('/');
-      }
-
-      if (event.key === 'H' || event.key === 'h') {
-        event.preventDefault();
-        navigate('/help');
-      }
-
-      if (!isDemo && (event.key === 'D' || event.key === 'd')) {
-        event.preventDefault();
-        navigate('/database-settings');
-      }
-
-      if (event.key === '/') {
-        event.preventDefault();
-        navigate('/transactions');
-      }
+      if (shortcut.to) navigate(shortcut.to);
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -532,7 +517,7 @@ export function AppLayout() {
   }, [isDemo, navigate]);
 
   useEffect(() => {
-    if (mobileNavOpen || settingsOverlayOpen) {
+    if (mobileNavOpen || settingsOverlayOpen || shortcutsDialogOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -540,7 +525,7 @@ export function AppLayout() {
     return () => {
       document.body.style.overflow = '';
     };
-  }, [mobileNavOpen, settingsOverlayOpen]);
+  }, [mobileNavOpen, settingsOverlayOpen, shortcutsDialogOpen]);
 
   useEffect(() => {
     setSettingsOverlayOpen(false);
@@ -901,6 +886,23 @@ export function AppLayout() {
                       </span>
                     </NavLink>
                   ))}
+                  <button
+                    type="button"
+                    className="topbar-account-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setShortcutsDialogOpen(true);
+                    }}
+                  >
+                    <span className="topbar-account-menu-symbol" aria-hidden="true">
+                      <Keyboard size={18} />
+                    </span>
+                    <span className="topbar-account-menu-item-copy">
+                      <strong>{tf('layout.shortcuts.openMenuItem', '键盘快捷键')}</strong>
+                      <small>{tf('layout.shortcuts.openMenuHint', '按 ? 随时打开')}</small>
+                    </span>
+                  </button>
                   <div className="topbar-account-menu-divider is-compact" />
                   {(
                     [
@@ -1132,6 +1134,12 @@ export function AppLayout() {
           </aside>
         </div>
       ) : null}
+
+      <KeyboardShortcutsDialog
+        open={shortcutsDialogOpen}
+        isDemo={Boolean(isDemo)}
+        onClose={() => setShortcutsDialogOpen(false)}
+      />
     </div>
   );
 }

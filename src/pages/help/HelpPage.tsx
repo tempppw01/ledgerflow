@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, DatabaseBackup, ReceiptText, CalendarDays, Wallet } from 'lucide-react';
 import { useDemoMode } from '../../features/auth/ui/demoMode';
+import { listVisibleShortcuts } from '../../shared/config/keyboardShortcuts';
 
 const guideSections = [
   {
@@ -81,6 +82,21 @@ export function HelpPage() {
           </details>
         ))}
       </div>
+      <section className="help-shortcuts" aria-labelledby="help-shortcuts-title">
+        <header>
+          <h2 id="help-shortcuts-title">{t('layout.shortcuts.title')}</h2>
+          <p>{t('layout.shortcuts.subtitle')}</p>
+        </header>
+        <ul className="shortcuts-list">
+          {listVisibleShortcuts({ isDemo }).map((item) => (
+            <li key={item.id} className="shortcuts-row">
+              <span className="shortcuts-label">{t(item.labelKey, item.defaultLabel)}</span>
+              <kbd className="shortcuts-key">{item.key}</kbd>
+            </li>
+          ))}
+        </ul>
+        <p className="help-shortcuts-hint">{t('layout.shortcuts.pauseHint')}</p>
+      </section>
       <section id="help-faq" className="help-faq" aria-labelledby="help-faq-title">
         <header>
           <h2 id="help-faq-title">{t('help.faq.title')}</h2>

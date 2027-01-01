@@ -183,7 +183,24 @@
     "accountSettings": "Account settings",
     "accountSettingsHint": "Profile and account security",
     "logout": "Log out",
-    "sidebarResize": "Resize sidebar"
+    "sidebarResize": "Resize sidebar",
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "subtitle": "Press a key outside a text field to jump straight there.",
+      "openMenuItem": "Keyboard shortcuts",
+      "openMenuHint": "Press ? anytime",
+      "close": "Close keyboard shortcuts",
+      "dismiss": "Got it",
+      "newTransaction": "Add a transaction",
+      "smartBudget": "Smart budget",
+      "assistant": "AI assistant",
+      "home": "Overview",
+      "transactions": "Transactions",
+      "help": "Help",
+      "databaseSettings": "Backup settings",
+      "showShortcuts": "Open this shortcut guide",
+      "pauseHint": "These shortcuts pause while you type in an input, textarea or select."
+    }
   },
   "nav": {
     "assistant": "AI Assistant",

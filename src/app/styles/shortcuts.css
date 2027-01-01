@@ -1,0 +1,229 @@
+/* 键盘快捷键说明弹层(「?」打开 / 账号菜单进入) */
+
+.shortcuts-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 460;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--color-bg) 58%, rgba(15, 23, 42, 0.6));
+  backdrop-filter: blur(10px);
+  animation: shortcuts-overlay-in 0.16s ease-out both;
+}
+
+.shortcuts-dialog {
+  width: min(460px, 100%);
+  max-height: min(640px, calc(100vh - 48px));
+  overflow: auto;
+  padding: var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 14%, var(--color-border));
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  box-shadow: var(--shadow-xl);
+  animation: shortcuts-dialog-in 0.2s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.shortcuts-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.shortcuts-mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-bg);
+  color: var(--color-primary-text);
+}
+
+.shortcuts-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shortcuts-heading h2 {
+  margin: 0;
+  font-size: var(--font-lg);
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.shortcuts-heading p {
+  margin: 4px 0 0;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.shortcuts-close {
+  flex: 0 0 auto;
+}
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .shortcuts-row:hover {
+    background: var(--color-bg-subtle);
+  }
+}
+
+.shortcuts-label {
+  min-width: 0;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+.shortcuts-key {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  color: var(--color-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.shortcuts-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.shortcuts-footer p {
+  margin: 0;
+  font-size: var(--font-xs);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.shortcuts-done {
+  flex: 0 0 auto;
+}
+
+/* 帮助页里的快捷键卡片:与弹层共用 .shortcuts-list / .shortcuts-row / .shortcuts-key */
+.help-shortcuts {
+  margin-top: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-elevated);
+}
+
+.help-shortcuts header {
+  margin-bottom: var(--space-3);
+}
+
+.help-shortcuts header h2 {
+  margin: 0;
+  font-size: var(--font-lg);
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.help-shortcuts header p,
+.help-shortcuts-hint {
+  margin: 4px 0 0;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.help-shortcuts-hint {
+  margin-top: var(--space-3);
+}
+
+@keyframes shortcuts-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shortcuts-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 480px) {
+  .shortcuts-overlay {
+    align-items: flex-end;
+    padding: 12px;
+  }
+
+  .shortcuts-dialog {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+  }
+
+  .shortcuts-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shortcuts-done {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shortcuts-overlay,
+  .shortcuts-dialog {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .shortcuts-overlay {
+    backdrop-filter: none;
+  }
+}

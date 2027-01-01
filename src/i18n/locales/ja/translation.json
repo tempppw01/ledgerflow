@@ -97,7 +97,24 @@
     "accountSettings": "アカウント設定",
     "accountSettingsHint": "プロフィールとセキュリティ",
     "logout": "ログアウト",
-    "sidebarResize": "サイドバーの幅を変更"
+    "sidebarResize": "サイドバーの幅を変更",
+    "shortcuts": {
+      "title": "キーボードショートカット",
+      "subtitle": "入力欄の外でキーを押すと、そのページへ移動します。",
+      "openMenuItem": "キーボードショートカット",
+      "openMenuHint": "「?」でいつでも表示",
+      "close": "ショートカット一覧を閉じる",
+      "dismiss": "わかりました",
+      "newTransaction": "取引を記録",
+      "smartBudget": "スマート予算",
+      "assistant": "AI アシスタント",
+      "home": "財務概要",
+      "transactions": "取引履歴",
+      "help": "使い方ガイド",
+      "databaseSettings": "バックアップ設定",
+      "showShortcuts": "このショートカット一覧を開く",
+      "pauseHint": "入力欄・テキストエリア・選択リストで入力している間は無効になります。"
+    }
   },
   "nav": {
     "assistant": "AI アシスタント",
