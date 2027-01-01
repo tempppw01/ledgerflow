@@ -165,4 +165,38 @@ describe('数据与备份页 · 账单导入', () => {
     expect(useFinanceStore.getState().transactions).toHaveLength(1);
     expect(useFinanceStore.getState().transactions[0].note).toContain('第二家商户');
   });
+
+  it('备份恢复期间禁用账单导入与导出入口,完成后恢复', async () => {
+    let releaseRead: ((text: string) => void) | null = null;
+    const backupFile = {
+      name: 'backup.json',
+      size: 16,
+      type: 'application/json',
+      text: () =>
+        new Promise<string>((resolve) => {
+          releaseRead = resolve;
+        })
+    } as unknown as File;
+    render(<DatabaseSettingsPage />);
+    const backupInput = screen.getByLabelText('导入 JSON 备份') as HTMLInputElement;
+    fireEvent.change(backupInput, { target: { files: [backupFile] } });
+    await waitFor(() => expect(releaseRead).not.toBeNull());
+    expect(screen.getByRole('button', { name: '导出备份文件' })).toBeDisabled();
+
+    // 备份读取还在途时切到账单导入页:导入入口与模式选择都应禁用,避免并发写入。
+    fireEvent.click(screen.getByRole('button', { name: '账单导入' }));
+    expect(screen.getByRole('button', { name: '导入微信账单' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '导入支付宝账单' })).toBeDisabled();
+    expect(screen.getByLabelText('账单导入模式')).toBeDisabled();
+
+    await act(async () => {
+      releaseRead?.('{}');
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '导入微信账单' })).toBeEnabled();
+    });
+    expect(screen.getByRole('button', { name: '导入支付宝账单' })).toBeEnabled();
+    expect(screen.getByLabelText('账单导入模式')).toBeEnabled();
+  });
 });

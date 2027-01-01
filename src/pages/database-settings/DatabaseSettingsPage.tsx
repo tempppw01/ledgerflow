@@ -377,6 +377,7 @@ export function DatabaseSettingsPage() {
 
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const billInputRef = useRef<HTMLInputElement | null>(null);
+  const backupImportRequestRef = useRef(0);
   const billImportRequestRef = useRef(0);
   const webdavRestoreDialogRef = useRef<HTMLElement | null>(null);
   const objectStorageRestoreDialogRef = useRef<HTMLElement | null>(null);
@@ -394,6 +395,7 @@ export function DatabaseSettingsPage() {
   const [importSource, setImportSource] = useState<BillSource | null>(null);
   const [importMode, setImportMode] = useState<BillImportMode>('incremental');
   const [busy, setBusy] = useState(false);
+  const [backupRestoreBusy, setBackupRestoreBusy] = useState(false);
   const [backupImportProgress, setBackupImportProgress] = useState<{
     phase: BackupImportPhase;
     completed: number;
@@ -831,18 +833,24 @@ export function DatabaseSettingsPage() {
       return;
     }
 
+    const requestId = backupImportRequestRef.current + 1;
+    backupImportRequestRef.current = requestId;
     let total = 0;
     try {
       setBusy(true);
+      setBackupRestoreBusy(true);
       validateBackupFile(file, tf);
       ensureHydrated();
       const text = await file.text();
+      if (requestId !== backupImportRequestRef.current) return;
       const payload = parseFinanceBackupPayload(text);
       total = countFinanceBackupRecords(payload);
       setBackupImportProgress({ phase: 'importing', completed: 0, total });
       await applyParsedBackup(payload, 'import');
+      if (requestId !== backupImportRequestRef.current) return;
       setBackupImportProgress({ phase: 'complete', completed: total, total });
     } catch (error) {
+      if (requestId !== backupImportRequestRef.current) return;
       setBackupImportProgress((current) => ({
         phase: 'error',
         completed: current?.completed || 0,
@@ -855,8 +863,11 @@ export function DatabaseSettingsPage() {
         'error'
       );
     } finally {
-      setBusy(false);
-      scheduleStatusClear('backupImportProgress', () => setBackupImportProgress(null), 4000);
+      if (requestId === backupImportRequestRef.current) {
+        setBackupRestoreBusy(false);
+        setBusy(false);
+        scheduleStatusClear('backupImportProgress', () => setBackupImportProgress(null), 4000);
+      }
     }
   };
 
@@ -1384,7 +1395,7 @@ export function DatabaseSettingsPage() {
               type="button"
               className="primary button-with-icon"
               onClick={handleExportJson}
-              disabled={!hasHydrated || !canCreateBackup}
+              disabled={!hasHydrated || !canCreateBackup || busy}
             >
               <img src={BACKUP_ICON_URL} alt="" aria-hidden="true" />
               {tf('dataBackup.local.export', '导出备份文件')}
@@ -1478,6 +1489,7 @@ export function DatabaseSettingsPage() {
                 aria-label={tf('dataBackup.billImport.modeAria', '账单导入模式')}
                 value={importMode}
                 onChange={(e) => setImportMode(e.target.value as BillImportMode)}
+                disabled={backupRestoreBusy}
               >
                 <option value="incremental">
                   {tf('dataBackup.billImport.strategyKeep', '保留旧账单，重复但有变更时更新为最新')}
@@ -1496,7 +1508,7 @@ export function DatabaseSettingsPage() {
                 setImportSource('wechat');
                 billInputRef.current?.click();
               }}
-              disabled={!hasHydrated}
+              disabled={!hasHydrated || backupRestoreBusy}
             >
               {tf('dataBackup.billImport.wechat', '导入微信账单')}
             </button>
@@ -1506,7 +1518,7 @@ export function DatabaseSettingsPage() {
                 setImportSource('alipay');
                 billInputRef.current?.click();
               }}
-              disabled={!hasHydrated}
+              disabled={!hasHydrated || backupRestoreBusy}
             >
               {tf('dataBackup.billImport.alipay', '导入支付宝账单')}
             </button>
