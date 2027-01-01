@@ -6238,6 +6238,7 @@ export function InvestmentsPage() {
                     >
                       {filteredInvestmentWatchlist.map((item) => {
                         const isExpanded = expandedWatchItemId === item.id;
+                        const watchDetailId = `investments-watch-details-${item.id}`;
                         const detailSections = compactWatchDetailSections(item, tf);
                         const performanceSection = detailSections.find(
                           (section) => section.id === 'performance'
@@ -6271,6 +6272,7 @@ export function InvestmentsPage() {
                             className={`investments-watch-card ${isExpanded ? 'is-expanded' : ''}`}
                             tabIndex={0}
                             aria-expanded={isExpanded}
+                            aria-controls={isExpanded ? watchDetailId : undefined}
                             onClick={() => toggleWatchItemDetails(item.id)}
                             onKeyDown={(event) => handleWatchCardKeyDown(event, item.id)}
                           >
@@ -6453,7 +6455,7 @@ export function InvestmentsPage() {
                             </div>
 
                             {isExpanded ? (
-                              <div className="investments-watch-card-details">
+                              <div id={watchDetailId} className="investments-watch-card-details">
                                 {item.lastSummary ? (
                                   <section className="investments-watch-card-expanded-summary">
                                     <span>{tf('investments.watch.summaryTitle', '分析摘要')}</span>

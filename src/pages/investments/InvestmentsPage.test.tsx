@@ -870,7 +870,15 @@ describe('InvestmentsPage', () => {
     );
 
     await openInvestmentWorkspace('基金自选');
+    const watchCard = screen
+      .getByText('负收益测试基金')
+      .closest('.investments-watch-card') as HTMLElement;
+    expect(watchCard).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(screen.getByText('负收益测试基金'));
+    expect(watchCard).toHaveAttribute('aria-expanded', 'true');
+    const controls = watchCard.getAttribute('aria-controls');
+    expect(controls).toBeTruthy();
+    expect(document.getElementById(controls as string)).toBeTruthy();
 
     const chart = await screen.findByRole('img', { name: '历史业绩走线图' });
     expect(chart.querySelector('.investments-watch-performance-line-path')).toBeInTheDocument();
