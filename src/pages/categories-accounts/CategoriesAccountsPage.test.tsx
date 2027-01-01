@@ -223,6 +223,51 @@ describe('CategoriesAccountsPage', () => {
     expect(toast).toHaveFocus();
   });
 
+  it('添加单笔调整后给出提示，缺少分类时说明原因', async () => {
+    const originalCategories = financeStoreMock.state.categories;
+    const originalTransactions = financeStoreMock.state.transactions;
+    const user = userEvent.setup();
+    financeStoreMock.state.addTransaction.mockClear();
+    try {
+      financeStoreMock.state.categories = [
+        { id: 'cat-food', name: '餐饮', kind: 'expense' }
+      ] as never;
+      financeStoreMock.state.transactions = [] as never;
+      render(
+        <MemoryRouter>
+          <CategoriesAccountsPage />
+        </MemoryRouter>
+      );
+
+      await user.click(screen.getByRole('button', { name: /资金账户 3/ }));
+      const tools = document.querySelectorAll(
+        'details.account-card-tools'
+      )[0] as HTMLDetailsElement;
+      tools.open = true;
+      const input = within(tools).getByLabelText('单笔调整');
+      await user.type(input, '-100');
+      await user.click(within(tools).getByRole('button', { name: '添加单笔调整' }));
+
+      expect(financeStoreMock.state.addTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'expense', amount: 100 })
+      );
+      let toast = document.querySelector('.toast') as HTMLElement;
+      expect(toast).toHaveTextContent('已为“支付宝”记录单笔调整 -¥100.00。');
+      expect(toast).not.toHaveFocus();
+
+      financeStoreMock.state.categories = [] as never;
+      await user.type(input, '20');
+      await user.click(within(tools).getByRole('button', { name: '添加单笔调整' }));
+
+      toast = document.querySelector('.toast') as HTMLElement;
+      expect(toast).toHaveTextContent('还没有可用的收入或支出分类，请先创建分类。');
+      expect(financeStoreMock.state.addTransaction).toHaveBeenCalledTimes(1);
+    } finally {
+      financeStoreMock.state.categories = originalCategories;
+      financeStoreMock.state.transactions = originalTransactions;
+    }
+  });
+
   it('uses top tabs to switch between the category and account workspaces', async () => {
     const user = userEvent.setup();
 

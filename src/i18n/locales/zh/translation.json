@@ -3852,6 +3852,8 @@
     "tagRenamedToast": "已将标签“{from}”重命名为“{to}”。",
     "tagMergedToast": "已将标签“{from}”合并到“{to}”，影响 {count} 条交易。",
     "mergeTargetRequired": "请先选择要合并到的标签。",
+    "singleAdjustmentRecordedToast": "已为“{name}”记录单笔调整 {amount}。",
+    "singleAdjustmentNoCategory": "还没有可用的收入或支出分类，请先创建分类。",
     "moveUp": "↑ 上移",
     "negativeBalance": "负余额",
     "newCategoryNameAria": "新增分类名称",

@@ -3867,6 +3867,8 @@
     "tagRenamedToast": "Renamed tag “{from}” to “{to}”.",
     "tagMergedToast": "Merged tag “{from}” into “{to}” across {count} transactions.",
     "mergeTargetRequired": "Choose a tag to merge into first.",
+    "singleAdjustmentRecordedToast": "Recorded a manual adjustment of {amount} for “{name}”.",
+    "singleAdjustmentNoCategory": "No income or expense category is available. Create a category first.",
     "moveUp": "↑ Up",
     "negativeBalance": "Negative balances",
     "newCategoryNameAria": "New category name",

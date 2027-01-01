@@ -694,8 +694,18 @@ export function CategoriesAccountsPage() {
     }
     const category = categories.find((item) => item.kind === (value > 0 ? 'income' : 'expense'));
     if (!category) {
+      setActionToast({
+        visible: true,
+        message: tf(
+          'categoriesAccounts.singleAdjustmentNoCategory',
+          '还没有可用的收入或支出分类，请先创建分类。'
+        ),
+        undo: null,
+        focus: false
+      });
       return;
     }
+    const targetAccount = accounts.find((item) => item.id === accountId);
     addTransaction({
       type: value > 0 ? 'income' : 'expense',
       categoryId: category.id,
@@ -708,6 +718,17 @@ export function CategoriesAccountsPage() {
       status: 'completed'
     });
     setAdjustAmounts((prev) => ({ ...prev, [accountId]: '' }));
+    setActionToast({
+      visible: true,
+      message: tf(
+        'categoriesAccounts.singleAdjustmentRecordedToast',
+        '已为“{name}”记录单笔调整 {amount}。'
+      )
+        .replace('{name}', String(targetAccount?.name || ''))
+        .replace('{amount}', `${value > 0 ? '+' : '-'}${formatCurrencyFixed2(Math.abs(value))}`),
+      undo: null,
+      focus: false
+    });
   };
 
   /** 同一层级内上下移动:只和相邻的同级分类交换顺序,不会跨父级乱跳。 */
