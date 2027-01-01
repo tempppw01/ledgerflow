@@ -119,6 +119,9 @@ describe('CategoriesAccountsPage', () => {
       await user.type(amount, '{Backspace}');
       await user.click(save);
       expect(financeStoreMock.state.addAccount).toHaveBeenCalledWith('招商银行', 'debit', 123.45);
+      const toast = document.querySelector('.toast') as HTMLElement;
+      expect(toast).toHaveTextContent('已新增账户“招商银行”。');
+      expect(toast).toHaveFocus();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -158,6 +161,32 @@ describe('CategoriesAccountsPage', () => {
     ).toHaveValue(630.73);
     expect(screen.getByText('保存')).toBeInTheDocument();
     expect(screen.getByText('取消')).toBeInTheDocument();
+  });
+
+  it('保存账户余额后给出提示并接管焦点', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <CategoriesAccountsPage />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('button', { name: /资金账户 3/ }));
+    const display = await screen.findByRole(
+      'button',
+      { name: 'account-balance-display-acc-alipay' },
+      { timeout: 10000 }
+    );
+    await user.dblClick(display);
+    const editor = screen.getByRole('spinbutton', { name: 'account-balance-editor-acc-alipay' });
+    await user.clear(editor);
+    await user.type(editor, '700');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    expect(financeStoreMock.state.updateAccountBalance).toHaveBeenCalledWith('acc-alipay', 700);
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveTextContent('已保存“支付宝”的余额。');
+    expect(toast).toHaveFocus();
   });
 
   it('uses top tabs to switch between the category and account workspaces', async () => {
@@ -201,6 +230,9 @@ describe('CategoriesAccountsPage', () => {
       '出行',
       expect.objectContaining({ kind: 'expense', parentId: undefined })
     );
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveTextContent('已新增分类“出行”。');
+    expect(toast).toHaveFocus();
   });
 
   it('创建重复分类时播报错误、标出字段并把焦点移回输入框', async () => {
@@ -308,6 +340,10 @@ describe('CategoriesAccountsPage', () => {
       '咖啡奶茶',
       expect.objectContaining({ parentId: 'cat-food', kind: 'expense' })
     );
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveTextContent('已新增子分类“咖啡奶茶”。');
+    expect(toast).not.toHaveFocus();
+    expect(screen.getByLabelText('在 餐饮 下新增子分类')).toBeInTheDocument();
   });
 
   it('内联新增子分类时,输入法组词期间按 Escape 不会关闭输入框', async () => {
@@ -421,6 +457,9 @@ describe('CategoriesAccountsPage', () => {
       name: '外食',
       parentId: 'cat-transport'
     });
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveTextContent('已保存分类“外食”。');
+    expect(toast).toHaveFocus();
   });
 
   it('改名撞上同级已有分类时拦下来,不做静默合并', async () => {

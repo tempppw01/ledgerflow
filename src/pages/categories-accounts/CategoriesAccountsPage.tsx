@@ -233,27 +233,30 @@ export function CategoriesAccountsPage() {
   const [categoryError, setCategoryError] = useState('');
   const [accountError, setAccountError] = useState('');
   const [mergeTargetByTag, setMergeTargetByTag] = useState<Record<string, string>>({});
-  /** 分类/账户移入回收站后的反馈;可安全恢复时提供 6 秒撤销入口。 */
-  const [trashToast, setTrashToast] = useState<{
+  /** 分类/账户操作反馈;移入回收站可安全恢复时提供 6 秒撤销入口。 */
+  const [actionToast, setActionToast] = useState<{
     visible: boolean;
     message: string;
     undo: { kind: 'category' | 'account'; id: string; name: string } | null;
-  }>({ visible: false, message: '', undo: null });
+    /** 仅当操作让原输入框/表单消失时才把焦点交给提示;内联新增子分类不抢输入焦点。 */
+    focus: boolean;
+  }>({ visible: false, message: '', undo: null, focus: true });
   const handleUndoTrash = () => {
-    const undo = trashToast.undo;
+    const undo = actionToast.undo;
     if (!undo) return;
     if (undo.kind === 'category') {
       restoreCategory(undo.id);
     } else {
       restoreAccount(undo.id);
     }
-    setTrashToast({
+    setActionToast({
       visible: true,
       message: tf('categoriesAccounts.restoredToast', '已恢复“{name}”。').replace(
         '{name}',
         undo.name
       ),
-      undo: null
+      undo: null,
+      focus: true
     });
   };
 
@@ -380,10 +383,20 @@ export function CategoriesAccountsPage() {
       categoryNameInputRef.current?.focus();
       return;
     }
+    const createdName = normalizeNameInput(categoryName);
     setQuery('');
     setCategoryName('');
     setCategoryError('');
     setShowRootCategoryForm(false);
+    setActionToast({
+      visible: true,
+      message: tf('categoriesAccounts.createdCategoryToast', '已新增分类“{name}”。').replace(
+        '{name}',
+        createdName
+      ),
+      undo: null,
+      focus: true
+    });
   }
 
   /** 展开某个父级分类(把它从「已收起」里移除)。 */
@@ -416,8 +429,18 @@ export function CategoriesAccountsPage() {
       return;
     }
     // 连续加子分类是很自然的操作:保留父级与焦点,只清空输入。
+    const createdName = normalizeNameInput(inlineChildName);
     setInlineChildName('');
     setInlineChildError('');
+    setActionToast({
+      visible: true,
+      message: tf('categoriesAccounts.createdChildToast', '已新增子分类“{name}”。').replace(
+        '{name}',
+        createdName
+      ),
+      undo: null,
+      focus: false
+    });
   }
 
   function submitAccount(e: FormEvent) {
@@ -451,6 +474,15 @@ export function CategoriesAccountsPage() {
     setQuery('');
     setShowAllAccounts(true);
     closeAccountForm();
+    setActionToast({
+      visible: true,
+      message: tf('categoriesAccounts.createdAccountToast', '已新增账户“{name}”。').replace(
+        '{name}',
+        normalized
+      ),
+      undo: null,
+      focus: true
+    });
   }
 
   const managedAccounts = useMemo(
@@ -591,6 +623,15 @@ export function CategoriesAccountsPage() {
     updateAccountBalance(accountId, normalized);
     setEditingBalances((prev) => ({ ...prev, [accountId]: normalized.toFixed(2) }));
     setEditingBalanceAccountId((prev) => (prev === accountId ? null : prev));
+    setActionToast({
+      visible: true,
+      message: tf('categoriesAccounts.updatedBalanceToast', '已保存“{name}”的余额。').replace(
+        '{name}',
+        String(current.name)
+      ),
+      undo: null,
+      focus: true
+    });
   };
 
   const startEditBalance = (accountId: string, computedBalance: number) => {
@@ -728,6 +769,15 @@ export function CategoriesAccountsPage() {
       parentId: nextParentId
     });
     cancelEditCategory();
+    setActionToast({
+      visible: true,
+      message: tf('categoriesAccounts.updatedCategoryToast', '已保存分类“{name}”。').replace(
+        '{name}',
+        normalized
+      ),
+      undo: null,
+      focus: true
+    });
   };
 
   const moveAccount = (accountId: string, direction: -1 | 1) => {
@@ -1940,13 +1990,14 @@ export function CategoriesAccountsPage() {
           removeCategory(pendingDeleteCategoryId);
           setPendingDeleteCategoryId(null);
           if (target) {
-            setTrashToast({
+            setActionToast({
               visible: true,
               message: tf('categoriesAccounts.movedToTrashToast', '“{name}”已移入回收站。').replace(
                 '{name}',
                 String(target.name)
               ),
-              undo: canUndo ? { kind: 'category', id: target.id, name: target.name } : null
+              undo: canUndo ? { kind: 'category', id: target.id, name: target.name } : null,
+              focus: true
             });
           }
         }}
@@ -1973,7 +2024,7 @@ export function CategoriesAccountsPage() {
           const usage = pendingRemoveTagUsageCount;
           removeTagFromAllTransactions(label);
           setPendingRemoveTagLabel(null);
-          setTrashToast({
+          setActionToast({
             visible: true,
             message:
               usage > 0
@@ -1987,7 +2038,8 @@ export function CategoriesAccountsPage() {
                     '{label}',
                     label
                   ),
-            undo: null
+            undo: null,
+            focus: true
           });
         }}
         onCancel={() => setPendingRemoveTagLabel(null)}
@@ -2016,26 +2068,27 @@ export function CategoriesAccountsPage() {
           removeAccount(pendingDeleteAccountId);
           setPendingDeleteAccountId(null);
           if (target) {
-            setTrashToast({
+            setActionToast({
               visible: true,
               message: tf('categoriesAccounts.movedToTrashToast', '“{name}”已移入回收站。').replace(
                 '{name}',
                 String(target.name)
               ),
-              undo: { kind: 'account', id: target.id, name: target.name }
+              undo: { kind: 'account', id: target.id, name: target.name },
+              focus: true
             });
           }
         }}
         onCancel={() => setPendingDeleteAccountId(null)}
       />
       <Toast
-        visible={trashToast.visible}
-        message={trashToast.message}
-        focusOnShow
-        duration={trashToast.undo ? 6000 : 2800}
-        actionLabel={trashToast.undo ? tf('categoriesAccounts.undo', '撤销') : undefined}
-        onAction={trashToast.undo ? handleUndoTrash : undefined}
-        onClose={() => setTrashToast((prev) => ({ ...prev, visible: false, undo: null }))}
+        visible={actionToast.visible}
+        message={actionToast.message}
+        focusOnShow={actionToast.focus}
+        duration={actionToast.undo ? 6000 : 2800}
+        actionLabel={actionToast.undo ? tf('categoriesAccounts.undo', '撤销') : undefined}
+        onAction={actionToast.undo ? handleUndoTrash : undefined}
+        onClose={() => setActionToast((prev) => ({ ...prev, visible: false, undo: null }))}
       />
     </div>
   );
