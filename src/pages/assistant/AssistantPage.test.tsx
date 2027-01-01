@@ -1835,4 +1835,34 @@ describe('AssistantPage', () => {
 
     sessionStorageGetItemSpy.mockRestore();
   });
+
+  it('语义召回按钮声明为对话框触发器并关联抽屉', async () => {
+    const workbench = createWorkbenchMock();
+    workbench.semanticRecallCacheMeta = {
+      exists: true,
+      indexedDocs: 3,
+      updatedAt: 1760000000000,
+      model: 'test-model'
+    };
+    useAssistantWorkbenchMock.mockReturnValue(workbench);
+
+    render(
+      <MemoryRouter>
+        <AssistantPage />
+      </MemoryRouter>
+    );
+
+    const trigger = await screen.findByRole('button', { name: '语义召回' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+
+    fireEvent.click(trigger);
+    const drawer = await screen.findByRole('dialog', { name: '语义召回详情' });
+    expect(drawer).toHaveAttribute('id', 'assistant-semantic-drawer');
+    expect(trigger).toHaveAttribute('aria-controls', 'assistant-semantic-drawer');
+
+    fireEvent.click(within(drawer).getByRole('button', { name: '关闭' }));
+    expect(screen.queryByRole('dialog', { name: '语义召回详情' })).not.toBeInTheDocument();
+    expect(trigger).not.toHaveAttribute('aria-controls');
+  });
 });

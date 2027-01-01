@@ -2508,6 +2508,8 @@ export function AssistantPage() {
               type="button"
               className="chat-icon-topbar-btn"
               onClick={() => setSemanticPanelOpen(true)}
+              aria-haspopup="dialog"
+              aria-controls={semanticPanelOpen ? 'assistant-semantic-drawer' : undefined}
               aria-label={tf('assistant.semanticRecall', '语义召回')}
               title={`语义召回 · ${wb.semanticRecallCacheMeta.indexedDocs} 条`}
             >
@@ -4173,6 +4175,7 @@ export function AssistantPage() {
             >
               <aside
                 ref={semanticDrawerRef}
+                id="assistant-semantic-drawer"
                 className="drawer-panel chat-semantic-drawer"
                 role="dialog"
                 aria-modal="true"
