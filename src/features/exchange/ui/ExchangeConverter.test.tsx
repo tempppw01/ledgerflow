@@ -82,4 +82,40 @@ describe('ExchangeConverter', () => {
 
     expect(screen.getByText('9', { selector: '.exchange-calculator-screen' })).toBeTruthy();
   });
+
+  it('表达式无效时用 alert 播报错误并与显示区关联，下次输入时清除', () => {
+    render(<ExchangeConverter rates={mockRates} base="CNY" />);
+    const screenNode = screen.getByRole('textbox', { name: /^金额/ });
+    expect(screenNode).not.toHaveAttribute('aria-describedby');
+    expect(screenNode).not.toHaveAttribute('aria-invalid');
+
+    fireEvent.click(screen.getByRole('button', { name: '÷' }));
+    fireEvent.click(screen.getByRole('button', { name: '=' }));
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('表达式无效，无法计算');
+    expect(alert).toHaveAttribute('id', 'exchange-calculator-error');
+    expect(screenNode).toHaveAttribute('aria-describedby', 'exchange-calculator-error');
+    expect(screenNode).toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'C' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screenNode).not.toHaveAttribute('aria-describedby');
+    expect(screenNode).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('焦点在键盘按钮上时 Enter 交给原生按钮，不会被全局快捷键当成等号', () => {
+    render(<ExchangeConverter rates={mockRates} base="CNY" />);
+    fireEvent.click(screen.getByRole('button', { name: 'C' }));
+    fireEvent.click(screen.getByRole('button', { name: '1' }));
+    fireEvent.click(screen.getByRole('button', { name: '+' }));
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+
+    const keyFive = screen.getByRole('button', { name: '5' });
+    fireEvent.keyDown(keyFive, { key: 'Enter' });
+    expect(screen.getByText('1+2', { selector: '.exchange-calculator-screen' })).toBeTruthy();
+
+    fireEvent.keyDown(keyFive, { key: '5' });
+    expect(screen.getByText('1+25', { selector: '.exchange-calculator-screen' })).toBeTruthy();
+  });
 });

@@ -170,6 +170,15 @@ export function ExchangeConverter({ rates, base }: ExchangeConverterProps) {
       ) {
         return;
       }
+      // 焦点在按钮或链接上时，Enter 应交给原生激活（例如 Tab 到「5」后按 Enter 输入 5），
+      // 不能被全局计算器快捷键抢先当成等号。
+      if (
+        event.key === 'Enter' &&
+        typeof target?.closest === 'function' &&
+        target.closest('button, a, [role="button"]')
+      ) {
+        return;
+      }
 
       const mappedKey = mapKeyboardKeyToCalculatorKey(event.key);
       if (!mappedKey) {
@@ -250,10 +259,16 @@ export function ExchangeConverter({ rates, base }: ExchangeConverterProps) {
             '\uFF0C'
           )}${tf('exchange.converter.screenHint', '可用下方计算器键盘输入')}`}
           aria-live="polite"
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={error ? 'exchange-calculator-error' : undefined}
         >
           {expression}
         </div>
-        {error ? <p className="exchange-calculator-error">{error}</p> : null}
+        {error ? (
+          <p id="exchange-calculator-error" className="exchange-calculator-error" role="alert">
+            {error}
+          </p>
+        ) : null}
         <div
           className="exchange-keypad"
           role="group"
