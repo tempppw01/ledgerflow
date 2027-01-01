@@ -1091,11 +1091,20 @@ describe('TransactionTable', () => {
 
     const mobileList = screen.getByLabelText('移动端交易列表');
     const moreButton = within(mobileList).getByRole('button', { name: '更多操作 移动早餐' });
+    expect(moreButton).toHaveAttribute('aria-haspopup', 'menu');
+    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+    expect(moreButton).not.toHaveAttribute('aria-controls');
 
     await user.click(moreButton);
     let menu = await screen.findByRole('menu', { name: '交易操作' });
+    expect(menu).toHaveAttribute('id', 'transaction-row-context-menu');
+    expect(moreButton).toHaveAttribute('aria-expanded', 'true');
+    expect(moreButton).toHaveAttribute('aria-controls', 'transaction-row-context-menu');
     await user.click(within(menu).getByRole('menuitem', { name: '分享账单' }));
     expect(onShare).toHaveBeenCalledWith('tx-mobile-actions');
+    expect(screen.queryByRole('menu', { name: '交易操作' })).not.toBeInTheDocument();
+    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+    expect(moreButton).not.toHaveAttribute('aria-controls');
 
     await user.click(moreButton);
     menu = await screen.findByRole('menu', { name: '交易操作' });

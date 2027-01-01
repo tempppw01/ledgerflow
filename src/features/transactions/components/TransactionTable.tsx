@@ -1502,6 +1502,11 @@ export function TransactionTable({
                             className="transaction-mobile-more"
                             aria-haspopup="menu"
                             aria-expanded={contextMenu?.id === item.id}
+                            aria-controls={
+                              contextMenu?.id === item.id
+                                ? 'transaction-row-context-menu'
+                                : undefined
+                            }
                             aria-label={`${tf('txPage.table.moreActionsAria', `更多操作 `)}${item.note || formatDate(item.date)}`}
                             title={tf('transactions.table.moreActions.label', '更多操作')}
                             onClick={(event) => {
@@ -1632,6 +1637,7 @@ export function TransactionTable({
             ? createPortal(
                 <div
                   ref={contextMenuRef}
+                  id="transaction-row-context-menu"
                   className="transaction-context-menu"
                   role="menu"
                   aria-label={tf('transactions.table.rowActions.label', '交易操作')}
