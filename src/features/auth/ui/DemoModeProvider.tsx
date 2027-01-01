@@ -87,6 +87,7 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
         type="button"
         className="demo-mode-notice-toggle"
         aria-expanded={actionsOpen}
+        aria-controls="demo-mode-notice-actions"
         aria-label={
           actionsOpen
             ? tf('demo.collapseActions', '收起演示模式操作')
@@ -106,7 +107,7 @@ export function DemoModeNotice({ onExit }: { onExit: () => void }) {
        * 包起来之后让它们在窄处**整体换到第二行**,而不是把说明文字挤成一列。
        * 窄屏那套「折叠在 ▾ 后面」的规则也改到这层上(见 global.css)。
        */}
-      <div className="demo-mode-notice-actions">
+      <div id="demo-mode-notice-actions" className="demo-mode-notice-actions">
         {!hasLedgerData ? (
           <button type="button" onClick={loadSampleLedger} disabled={loading} aria-busy={loading}>
             {tf('demo.loadSample', '载入示例账本')}

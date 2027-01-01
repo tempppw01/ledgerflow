@@ -26,12 +26,16 @@ describe('演示模式角标的窄屏折叠', () => {
     const notice = () => document.querySelector('.demo-mode-notice');
     const expand = screen.getByRole('button', { name: '展开演示模式操作' });
     expect(expand).toHaveAttribute('aria-expanded', 'false');
+    expect(expand).toHaveAttribute('aria-controls', 'demo-mode-notice-actions');
+    const actions = document.getElementById('demo-mode-notice-actions');
+    expect(actions).toContainElement(screen.getByRole('button', { name: '登录以使用你的账本' }));
     expect(notice()?.className).not.toContain('is-actions-open');
 
     await actor.click(expand);
 
     const collapse = screen.getByRole('button', { name: '收起演示模式操作' });
     expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    expect(collapse).toHaveAttribute('aria-controls', 'demo-mode-notice-actions');
     expect(notice()?.className).toContain('is-actions-open');
 
     await actor.click(collapse);
@@ -39,6 +43,10 @@ describe('演示模式角标的窄屏折叠', () => {
     expect(screen.getByRole('button', { name: '展开演示模式操作' })).toHaveAttribute(
       'aria-expanded',
       'false'
+    );
+    expect(screen.getByRole('button', { name: '展开演示模式操作' })).toHaveAttribute(
+      'aria-controls',
+      'demo-mode-notice-actions'
     );
     expect(notice()?.className).not.toContain('is-actions-open');
   });
