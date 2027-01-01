@@ -494,10 +494,17 @@ export function TransactionsPage() {
     variant: 'success'
   });
   const [importReportText, setImportReportText] = useState('');
-  const [toast, setToast] = useState<{ visible: boolean; message: string; variant: ToastVariant }>({
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    variant: ToastVariant;
+    /** 仅删除 / 撤销这类让原按钮或行消失的操作，才把焦点交给提示。 */
+    focus: boolean;
+  }>({
     visible: false,
     message: '',
-    variant: 'success'
+    variant: 'success',
+    focus: false
   });
   /*
    * 提示条上的「撤销」到底撤销什么。以前只记了「刚新增的那一笔」,
@@ -1030,9 +1037,9 @@ export function TransactionsPage() {
     setImportHighlight(null);
   };
 
-  const showToast = useCallback((message: string, variant: ToastVariant) => {
+  const showToast = useCallback((message: string, variant: ToastVariant, focus = false) => {
     setToastUndo(null);
-    setToast({ visible: true, message, variant });
+    setToast({ visible: true, message, variant, focus });
   }, []);
 
   /**
@@ -1392,7 +1399,8 @@ export function TransactionsPage() {
       setToast({
         visible: true,
         message: `${t('transactions.quickAdd.saved')} · ${formatCurrency(amount)}`,
-        variant: 'success'
+        variant: 'success',
+        focus: false
       });
       return;
     }
@@ -1402,7 +1410,8 @@ export function TransactionsPage() {
     setToast({
       visible: true,
       message: `${t('transactions.quickAdd.saved')} · ${formatCurrency(amount)} · ${quickAddNote.trim() || t('transactions.quickAdd.defaultNote')}`,
-      variant: 'success'
+      variant: 'success',
+      focus: false
     });
   };
 
@@ -1412,7 +1421,7 @@ export function TransactionsPage() {
   const undoLastQuickAdd = () => {
     if (toastUndo?.kind !== 'add') return;
     removeTransaction(toastUndo.transactionId);
-    showToast(tf('txPage.undo.single', '已撤销这笔记账，可在回收站恢复。'), 'warning');
+    showToast(tf('txPage.undo.single', '已撤销这笔记账，可在回收站恢复。'), 'warning', true);
   };
 
   /**
@@ -1431,7 +1440,8 @@ export function TransactionsPage() {
     if (restored === 0) {
       showToast(
         tf('txPage.undo.nothingToRestore', '没有可恢复的交易，可能已不在回收站。'),
-        'warning'
+        'warning',
+        true
       );
       return;
     }
@@ -1453,7 +1463,7 @@ export function TransactionsPage() {
           )
             .split('{{count}}')
             .join(String(restored));
-    showToast(message, uncategorized > 0 ? 'warning' : 'success');
+    showToast(message, uncategorized > 0 ? 'warning' : 'success', true);
   };
 
   const showImportNotice = (message: string, variant: ToastVariant) => {
@@ -1749,6 +1759,7 @@ export function TransactionsPage() {
     setToast({
       visible: true,
       variant: 'success',
+      focus: true,
       message:
         deletedIds.length > 1
           ? `${tf('txPage.undo.movedPrefix', `已将 `)}${deletedIds.length}${tf('txPage.undo.movedSuffix', ` 条交易移入回收站。`)}`
@@ -4309,6 +4320,7 @@ export function TransactionsPage() {
         visible={toast.visible}
         message={toast.message}
         variant={toast.variant}
+        focusOnShow={toast.focus}
         duration={toastUndo && toast.variant === 'success' ? 6000 : 2200}
         actionLabel={
           toastUndo && toast.variant === 'success' ? tf('txPage.toast.undo', '撤销') : undefined

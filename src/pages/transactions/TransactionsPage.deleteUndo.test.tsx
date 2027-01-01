@@ -106,6 +106,9 @@ describe('交易页 · 删除后撤销', () => {
     await waitFor(() => expect(useFinanceStore.getState().transactions).toHaveLength(0));
     expect(useFinanceStore.getState().trashedTransactions).toHaveLength(2);
     expect(screen.getByText('已将 2 条交易移入回收站。')).toBeTruthy();
+    const removedToast = document.querySelector('.toast') as HTMLElement;
+    expect(removedToast).toHaveTextContent('已将 2 条交易移入回收站。');
+    expect(removedToast).toHaveFocus();
 
     const undoButton = screen.getByRole('button', { name: '撤销' });
     fireEvent.click(undoButton);
@@ -115,6 +118,9 @@ describe('交易页 · 删除后撤销', () => {
     expect(state.trashedTransactions).toHaveLength(0);
     expect(state.accounts[0].balance).toBe(70);
     expect(screen.getByText('已恢复 2 条交易。')).toBeTruthy();
+    const restoredToast = document.querySelector('.toast') as HTMLElement;
+    expect(restoredToast).toHaveTextContent('已恢复 2 条交易。');
+    expect(restoredToast).toHaveFocus();
     expect(screen.queryByRole('button', { name: '撤销' })).toBeNull();
   });
 });
