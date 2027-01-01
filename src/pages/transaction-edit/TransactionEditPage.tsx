@@ -434,6 +434,8 @@ export function TransactionEditPage() {
       if (
         event.key !== 'Escape' ||
         event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
         clearLearningOpen ||
         document.querySelector('[aria-modal="true"], [role="menu"]')
       ) {

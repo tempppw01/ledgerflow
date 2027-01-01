@@ -169,6 +169,18 @@ describe('TransactionEditPage 的保存接线', () => {
     expect(storeSpies.addTransaction).not.toHaveBeenCalled();
   });
 
+  it('输入法组词期间按 Escape 不会离开编辑页', async () => {
+    renderNew();
+    const noteInput = await screen.findByLabelText('交易备注');
+    noteInput.focus();
+
+    fireEvent.keyDown(noteInput, { key: 'Escape', isComposing: true });
+    expect(navigateMock).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(navigateMock).toHaveBeenCalledWith('/transactions');
+  });
+
   it('输入备注命中规则时给出分类建议,点击使用才切换分类', async () => {
     renderNew();
 
