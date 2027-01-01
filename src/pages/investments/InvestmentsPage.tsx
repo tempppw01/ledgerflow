@@ -4509,10 +4509,17 @@ export function InvestmentsPage() {
   const [refreshingAllWatchItems, setRefreshingAllWatchItems] = useState(false);
   const [editingWatchHoldingId, setEditingWatchHoldingId] = useState<string | null>(null);
   const [editingWatchHoldingValue, setEditingWatchHoldingValue] = useState('');
-  const [toast, setToast] = useState<{ visible: boolean; message: string; variant: ToastVariant }>({
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    variant: ToastVariant;
+    /** 仅当操作让原输入框/按钮消失时（如保存份额、加入个股自选），才把焦点交给提示。 */
+    focus: boolean;
+  }>({
     visible: false,
     message: '',
-    variant: 'success'
+    variant: 'success',
+    focus: false
   });
   /** 待确认移除的自选卡片；确认后移入提示条，提示消失前可撤销恢复。 */
   const [pendingRemoveWatchItem, setPendingRemoveWatchItem] = useState<InvestmentWatchItem | null>(
@@ -5203,8 +5210,8 @@ export function InvestmentsPage() {
     };
   }, [holdingStockSecIds, holdingStockSecIdsKey, tf]);
 
-  function setToastState(message: string, variant: ToastVariant = 'success') {
-    setToast({ visible: true, message, variant });
+  function setToastState(message: string, variant: ToastVariant = 'success', focus = false) {
+    setToast({ visible: true, message, variant, focus });
   }
 
   function confirmWatchItemRemoval() {
@@ -5390,7 +5397,9 @@ export function InvestmentsPage() {
     setToastState(
       shares === undefined
         ? `已清空“${item.name}”的持有份额。`
-        : `已更新“${item.name}”持有 ${formatHoldingShares(shares)}。`
+        : `已更新“${item.name}”持有 ${formatHoldingShares(shares)}。`,
+      'success',
+      true
     );
   }
 
@@ -5688,7 +5697,9 @@ export function InvestmentsPage() {
         tf('investments.watchlist.stockAdded', '已将「{{name}}」加入自选。').replace(
           '{{name}}',
           result.name
-        )
+        ),
+        'success',
+        true
       );
     } finally {
       setAddingStockCode(null);
@@ -6596,6 +6607,7 @@ export function InvestmentsPage() {
         visible={toast.visible}
         message={toast.message}
         variant={toast.variant}
+        focusOnShow={toast.focus}
         onClose={() => setToast((prev) => ({ ...prev, visible: false }))}
       />
       <Toast

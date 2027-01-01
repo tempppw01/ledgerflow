@@ -22,6 +22,8 @@ const financeStoreMock = vi.hoisted(() => ({
 
 const eastmoneyClientMock = vi.hoisted(() => ({
   fetchEastmoneyFundSnapshot: vi.fn(),
+  fetchEastmoneyHoldingStockQuotes: vi.fn(),
+  fetchEastmoneyStockSearch: vi.fn(),
   fetchEastmoneyIndexHistory: vi.fn(),
   fetchGlobalMarketHistory: vi.fn(),
   fetchGlobalMarketTrend: vi.fn(),
@@ -43,7 +45,8 @@ vi.mock('../../shared/store/useFinanceStore', () => ({
 }));
 
 vi.mock('../../features/investments/api/eastmoneyFundClient', () => ({
-  fetchEastmoneyFundSnapshot: eastmoneyClientMock.fetchEastmoneyFundSnapshot
+  fetchEastmoneyFundSnapshot: eastmoneyClientMock.fetchEastmoneyFundSnapshot,
+  fetchEastmoneyHoldingStockQuotes: eastmoneyClientMock.fetchEastmoneyHoldingStockQuotes
 }));
 
 vi.mock('../../features/investments/api/eastmoneyMarketClient', () => ({
@@ -91,12 +94,15 @@ vi.mock('../../features/investments/api/eastmoneyMarketClient', () => ({
   fetchEastmoneyMarketThemeBoardsSnapshot:
     eastmoneyClientMock.fetchEastmoneyMarketThemeBoardsSnapshot,
   fetchGlobalMarketSectorBoards: eastmoneyClientMock.fetchGlobalMarketSectorBoards,
-  fetchGlobalMarketOverview: eastmoneyClientMock.fetchGlobalMarketOverview
+  fetchGlobalMarketOverview: eastmoneyClientMock.fetchGlobalMarketOverview,
+  fetchEastmoneyStockSearch: eastmoneyClientMock.fetchEastmoneyStockSearch
 }));
 
 describe('InvestmentsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    eastmoneyClientMock.fetchEastmoneyStockSearch.mockResolvedValue([]);
+    eastmoneyClientMock.fetchEastmoneyHoldingStockQuotes.mockResolvedValue([]);
     eastmoneyClientMock.fetchEastmoneyMarketBoardConstituents.mockResolvedValue([]);
     eastmoneyClientMock.fetchEastmoneyMarketBoardTrend.mockResolvedValue([]);
     eastmoneyClientMock.fetchGlobalMarketTrend.mockResolvedValue([]);
@@ -694,6 +700,47 @@ describe('InvestmentsPage', () => {
       });
     });
     expect(screen.getByRole('button', { name: '1234.56 份' })).toBeInTheDocument();
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveTextContent('已更新“持有份额测试基金”持有 1234.56 份。');
+    expect(toast).toHaveFocus();
+  });
+
+  it('从搜索结果加入个股自选后提示并把焦点交给提示条', async () => {
+    eastmoneyClientMock.fetchEastmoneyStockSearch.mockResolvedValue([
+      {
+        code: '600519',
+        name: '贵州茅台',
+        secId: '1.600519',
+        market: '上海',
+        securityType: '1',
+        securityTypeName: '沪A',
+        pinyin: 'GZMT'
+      }
+    ]);
+    eastmoneyClientMock.fetchEastmoneyHoldingStockQuotes.mockResolvedValue([
+      { secId: '1.600519', code: '600519', name: '贵州茅台', price: 1500, changePercent: 1.2 }
+    ]);
+
+    render(
+      <MemoryRouter>
+        <InvestmentsPage />
+      </MemoryRouter>
+    );
+
+    await openInvestmentWorkspace('基金自选');
+    await userEvent.type(screen.getByLabelText('添加个股自选'), '茅台');
+    const resultButton = await screen.findByRole('button', { name: /贵州茅台/ }, { timeout: 3000 });
+    await userEvent.click(resultButton);
+
+    await waitFor(() => {
+      expect(useAppPreferences.getState().investmentWatchlist[0]).toMatchObject({
+        name: '贵州茅台',
+        code: '600519'
+      });
+    });
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveTextContent('已将「贵州茅台」加入自选。');
+    expect(toast).toHaveFocus();
   });
 
   it('自选基金填写持有份额后会计入顶部今日持仓估算', async () => {
