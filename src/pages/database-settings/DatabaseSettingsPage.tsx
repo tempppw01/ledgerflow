@@ -11,7 +11,7 @@ import { CategoryRulePanel } from '../../features/category-rules/ui/CategoryRule
 import {
   applyBillImportMode,
   BillImportMode,
-  parseBillFileToTransactions
+  parseBillFileToTransactionsDetailed
 } from '../../shared/lib/billImport';
 import { resolveImportDefaultAccountId } from '../../shared/lib/importAccount';
 import { isValidBackupTime, validateBackupFile, validateBillFile } from './backupFileGuards';
@@ -351,6 +351,7 @@ export function DatabaseSettingsPage() {
   const addAccount = useFinanceStore((s) => s.addAccount);
   const replaceAllData = useFinanceStore((s) => s.replaceAllData);
   const clearAllAccountBills = useFinanceStore((s) => s.clearAllAccountBills);
+  const recordCategoryRuleApplications = useFinanceStore((s) => s.recordCategoryRuleApplications);
   const globalMemories = useGlobalMemoryStore((s) => s.memories);
   const replaceAllGlobalMemories = useGlobalMemoryStore((s) => s.replaceAllData);
   const investmentPositions = useAppPreferences((s) => s.investmentPositions);
@@ -376,6 +377,7 @@ export function DatabaseSettingsPage() {
 
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const billInputRef = useRef<HTMLInputElement | null>(null);
+  const billImportRequestRef = useRef(0);
   const webdavRestoreDialogRef = useRef<HTMLElement | null>(null);
   const objectStorageRestoreDialogRef = useRef<HTMLElement | null>(null);
   /**
@@ -868,11 +870,15 @@ export function DatabaseSettingsPage() {
       return;
     }
 
+    const requestId = billImportRequestRef.current + 1;
+    billImportRequestRef.current = requestId;
+    setBusy(true);
+
     try {
       validateBillFile(file, tf);
       ensureHydrated();
       const refs = ensureDefaultRefs(source);
-      const rows = await parseBillFileToTransactions({
+      const parsedResult = await parseBillFileToTransactionsDetailed({
         file,
         source,
         defaultCategoryId: refs.categoryId,
@@ -886,15 +892,22 @@ export function DatabaseSettingsPage() {
         categories,
         categoryLearningRules
       });
+      // 解析期间用户可能又选了另一个文件;旧文件晚到时直接丢弃,
+      // 不能拿旧数据覆盖新导入,也不能用旧结果弹提示。
+      if (requestId !== billImportRequestRef.current) return;
+      const rows = parsedResult.rows;
 
       if (rows.length === 0) {
         showToast(tf('dataBackup.bill.noRows', '未识别到可导入账单记录'), 'warning');
         return;
       }
 
+      // 用解析完成时的最新账本而不是文件选择时的闭包快照:解析期间流水可能被
+      // 删除/同步更新,拿旧快照判断目标是否存在会把已消失的行算进结果。
+      const latestTransactions = useFinanceStore.getState().transactions;
       const result = applyBillImportMode({
         mode: importMode,
-        existing: transactions,
+        existing: latestTransactions,
         incoming: rows
       });
 
@@ -904,12 +917,12 @@ export function DatabaseSettingsPage() {
 
       // 恢复备份属于既有数据:同样跳过退款总额校验,避免历史数据把整批恢复顶失败。
       // 批量写,并把「目标不存在」的行先过滤掉(批量路径会直接抛错)。
-      const pendingUpdates = result.update.filter((row) =>
-        transactions.some((item) => item.id === row.id)
-      );
+      const pendingUpdates = result.update
+        .map((row, index) => ({ row, sourceIndex: result.updateSourceIndices[index] }))
+        .filter(({ row }) => latestTransactions.some((item) => item.id === row.id));
       if (pendingUpdates.length > 0) {
         addTransaction(
-          pendingUpdates.map((row) => ({
+          pendingUpdates.map(({ row }) => ({
             operation: 'update' as const,
             id: row.id,
             payload: row.payload
@@ -921,7 +934,29 @@ export function DatabaseSettingsPage() {
         addTransaction(result.append.map((payload) => ({ operation: 'add' as const, payload })));
       }
 
-      const changedCount = result.append.length + result.update.length;
+      // 与交易页导入同一口径:只有真正写进账本的行才计数。确认前目标已消失的
+      // 更新既不计入「更新」数量,也不能把它的来源规则算成已应用。
+      const writtenUpdateSourceIndices = new Set(
+        pendingUpdates.map(({ sourceIndex }) => sourceIndex)
+      );
+      const updateSourceIndexSet = new Set(result.updateSourceIndices);
+      const writtenSourceIndexSet = new Set(
+        result.appliedSourceIndices.filter(
+          (index) => !updateSourceIndexSet.has(index) || writtenUpdateSourceIndices.has(index)
+        )
+      );
+      const writtenCategoryAppliedIndices = result.categoryAppliedSourceIndices.filter((index) =>
+        writtenSourceIndexSet.has(index)
+      );
+      const appliedRuleIds = writtenCategoryAppliedIndices.flatMap((index) => {
+        const inference = parsedResult.categoryInferences[index];
+        return inference?.source === 'rule' && inference.ruleId ? [inference.ruleId] : [];
+      });
+      if (appliedRuleIds.length > 0) {
+        recordCategoryRuleApplications(appliedRuleIds);
+      }
+
+      const changedCount = result.append.length + pendingUpdates.length;
       if (changedCount === 0) {
         showToast(
           tf('dataBackup.bill.noChange', '导入完成：增量模式下未发现可新增或更新的账单'),
@@ -942,7 +977,7 @@ export function DatabaseSettingsPage() {
               : tf('dataBackup.bill.alipay', '支付宝')
           )
           .replace('{added}', String(result.append.length))
-          .replace('{updated}', String(result.update.length))
+          .replace('{updated}', String(pendingUpdates.length))
           .replace(
             '{skipped}',
             result.skipped
@@ -955,7 +990,12 @@ export function DatabaseSettingsPage() {
         'success'
       );
     } catch {
+      if (requestId !== billImportRequestRef.current) return;
       showToast(tf('dataBackup.bill.parseFailed', '账单导入失败：文件解析异常'), 'error');
+    } finally {
+      if (requestId === billImportRequestRef.current) {
+        setBusy(false);
+      }
     }
   };
 
