@@ -3,6 +3,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState
@@ -69,6 +70,7 @@ export function DatePicker({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const popoverId = useId();
   const today = useMemo(() => new Date(), []);
   const selected = parseDate(value);
   const [open, setOpen] = useState(false);
@@ -288,6 +290,8 @@ export function DatePicker({
         aria-label={triggerAccessibleName}
         aria-invalid={ariaInvalid || undefined}
         aria-describedby={ariaDescribedBy || undefined}
+        aria-haspopup="dialog"
+        aria-controls={open ? popoverId : undefined}
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
@@ -300,6 +304,7 @@ export function DatePicker({
       {open
         ? createPortal(
             <div
+              id={popoverId}
               ref={popoverRef}
               className="lf-date-popover"
               style={popoverPosition}

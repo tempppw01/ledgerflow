@@ -25,9 +25,14 @@ describe('DatePicker', () => {
     const user = userEvent.setup();
 
     render(<DatePicker value="2026-11-08" onChange={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: '选择日期' }));
+    const trigger = screen.getByRole('button', { name: '选择日期' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+    await user.click(trigger);
 
-    expect(screen.getByRole('dialog', { name: '日期选择器' })).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: '日期选择器' });
+    expect(dialog).toHaveAttribute('id');
+    expect(trigger).toHaveAttribute('aria-controls', dialog.id);
     expect(within(screen.getByRole('dialog')).getByText(/2026/)).toBeInTheDocument();
   });
 
