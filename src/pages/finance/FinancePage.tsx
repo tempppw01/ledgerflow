@@ -4,6 +4,7 @@ import { Sparkles, RefreshCw } from 'lucide-react';
 import { useAiSettings } from '../../shared/store/useAiSettings';
 import { sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import { loadMarketFeed } from '../../features/finance/api/marketBrief';
+import { useRovingTabNavigation } from '../../shared/hooks/useRovingTabNavigation';
 import type {
   TonghuashunNewsCategory,
   TonghuashunNewsItem
@@ -20,6 +21,7 @@ const NEWS_CATEGORIES: Array<{ value: TonghuashunNewsCategory; labelKey: string 
   { value: 'market', labelKey: 'finance.category.market' },
   { value: 'commentary', labelKey: 'finance.category.commentary' }
 ];
+const NEWS_CATEGORY_VALUES = NEWS_CATEGORIES.map((item) => item.value);
 
 type CachedNews = {
   savedAt: string;
@@ -84,6 +86,11 @@ function formatCacheTime(value: string, language: string): string {
 export function FinancePage() {
   const { t, i18n } = useTranslation();
   const [category, setCategory] = useState<TonghuashunNewsCategory>('yaowen');
+  const categoryTabs = useRovingTabNavigation<TonghuashunNewsCategory>({
+    values: NEWS_CATEGORY_VALUES,
+    activeValue: category,
+    onSelect: setCategory
+  });
   const [initialCache] = useState(() => readCachedNews(category));
   const [news, setNews] = useState<TonghuashunNewsItem[]>(initialCache?.items ?? []);
   const [cachedAt, setCachedAt] = useState(initialCache?.savedAt ?? '');
@@ -249,7 +256,9 @@ export function FinancePage() {
                 type="button"
                 role="tab"
                 aria-selected={category === item.value}
+                tabIndex={categoryTabs.tabIndexFor(item.value)}
                 className={category === item.value ? 'is-active' : ''}
+                onKeyDown={(event) => categoryTabs.onTabKeyDown(event, item.value)}
                 onClick={() => setCategory(item.value)}
               >
                 {t(item.labelKey)}

@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent
 } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useRovingTabNavigation } from '../../shared/hooks/useRovingTabNavigation';
 import {
   Ellipsis,
   LayoutGrid,
@@ -142,6 +143,7 @@ const bankAliases: Record<string, string> = {
   上海: '上海银行'
 };
 const localBanks = Object.values(bankAliases);
+const CATEGORY_KIND_TABS = ['expense', 'income'] as const;
 
 function validAmount(raw: string) {
   return /^[+-]?(?:\d{1,12}(?:\.\d{0,2})?|\.\d{1,2})$/.test(raw.trim());
@@ -252,6 +254,15 @@ export function CategoriesAccountsPage() {
   const [editingBalanceAccountId, setEditingBalanceAccountId] = useState<string | null>(null);
   const [workspace, setWorkspace] = useState<'categories' | 'accounts' | 'tags'>('categories');
   const [query, setQuery] = useState('');
+  const categoryKindTabs = useRovingTabNavigation<'expense' | 'income'>({
+    values: CATEGORY_KIND_TABS,
+    activeValue: categoryKind,
+    onSelect: (nextKind) => {
+      setQuery('');
+      setCategoryKind(nextKind);
+      setEditingCategoryId(null);
+    }
+  });
   const [categoryLayout, setCategoryLayout] = useState<'grid' | 'list'>('grid');
   const [banks, setBanks] = useState(localBanks);
   const [manualType, setManualType] = useState(false);
@@ -1131,7 +1142,9 @@ export function CategoriesAccountsPage() {
                 type="button"
                 role="tab"
                 aria-selected={categoryKind === 'expense'}
+                tabIndex={categoryKindTabs.tabIndexFor('expense')}
                 className={categoryKind === 'expense' ? 'is-active' : undefined}
+                onKeyDown={(event) => categoryKindTabs.onTabKeyDown(event, 'expense')}
                 onClick={() => {
                   setQuery('');
                   setCategoryKind('expense');
@@ -1144,7 +1157,9 @@ export function CategoriesAccountsPage() {
                 type="button"
                 role="tab"
                 aria-selected={categoryKind === 'income'}
+                tabIndex={categoryKindTabs.tabIndexFor('income')}
                 className={categoryKind === 'income' ? 'is-active' : undefined}
+                onKeyDown={(event) => categoryKindTabs.onTabKeyDown(event, 'income')}
                 onClick={() => {
                   setQuery('');
                   setCategoryKind('income');

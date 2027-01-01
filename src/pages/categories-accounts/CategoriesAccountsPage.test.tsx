@@ -235,11 +235,22 @@ describe('CategoriesAccountsPage', () => {
     expect(screen.getByRole('button', { name: '查看分类 餐饮 的 1 条交易' })).toBeInTheDocument();
     expect(screen.queryByText('工资')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: '收入分类' }));
+    // 方向键也能在「支出分类 / 收入分类」之间切换,焦点跟随选中项,且只有一个 Tab 停靠点。
+    const expenseTab = screen.getByRole('tab', { name: '支出分类' });
+    const incomeTab = screen.getByRole('tab', { name: '收入分类' });
+    expect(expenseTab).toHaveAttribute('tabindex', '0');
+    expect(incomeTab).toHaveAttribute('tabindex', '-1');
+    expenseTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(incomeTab).toHaveAttribute('aria-selected', 'true');
+    expect(incomeTab).toHaveAttribute('tabindex', '0');
+    expect(incomeTab).toHaveFocus();
     expect(screen.getByText('工资')).toBeInTheDocument();
     expect(screen.queryByText('餐饮')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: '支出分类' }));
+    await user.keyboard('{ArrowLeft}');
+    expect(expenseTab).toHaveAttribute('aria-selected', 'true');
+    expect(expenseTab).toHaveFocus();
     await user.click(screen.getByRole('button', { name: '新建子分类' }));
     /*
      * 「+子分类」不再把父级塞进页面顶部的表单再让人滚回去输入 ——

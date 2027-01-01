@@ -25,6 +25,7 @@ import { ChartNoAxesCombined, Layers, Star, Newspaper, Search, X } from 'lucide-
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { MarketFlag } from './MarketFlag';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
+import { useRovingTabNavigation } from '../../shared/hooks/useRovingTabNavigation';
 import { describeRequestFailure } from '../../shared/lib/requestErrorText';
 
 /**
@@ -1991,6 +1992,8 @@ const MARKET_HISTORY_RANGES: Array<{
   { id: '1y', label: '近 1 年' },
   { id: '3y', label: '近 3 年' }
 ];
+const MARKET_HISTORY_RANGE_IDS = MARKET_HISTORY_RANGES.map((item) => item.id);
+const MARKET_NEWS_CATEGORY_IDS = EASTMONEY_MARKET_NEWS_CATEGORIES.map((item) => item.id);
 
 const SIMULATION_WEEKDAYS = [
   { value: 1, label: '周一' },
@@ -2051,6 +2054,11 @@ function MarketHistoryAndSimulator({ secId, indexName }: { secId: string; indexN
   const today = useMemo(() => new Date(), []);
   const defaultStartDate = formatDateInputValue(shiftDateByYears(today, 1));
   const [historyRange, setHistoryRange] = useState<EastmoneyMarketHistoryRange>('1y');
+  const historyRangeTabs = useRovingTabNavigation<EastmoneyMarketHistoryRange>({
+    values: MARKET_HISTORY_RANGE_IDS,
+    activeValue: historyRange,
+    onSelect: setHistoryRange
+  });
   const [historyTargetId, setHistoryTargetId] = useState(`cn:${secId}`);
   const [historyPoints, setHistoryPoints] = useState<EastmoneyMarketHistoryPoint[]>([]);
   const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -2214,6 +2222,8 @@ function MarketHistoryAndSimulator({ secId, indexName }: { secId: string; indexN
                 type="button"
                 role="tab"
                 aria-selected={historyRange === item.id}
+                tabIndex={historyRangeTabs.tabIndexFor(item.id)}
+                onKeyDown={(event) => historyRangeTabs.onTabKeyDown(event, item.id)}
                 onClick={() => setHistoryRange(item.id)}
               >
                 {item.label}
@@ -4250,6 +4260,11 @@ function MarketNewsPanel({
   const language = languageSource.resolvedLanguage || languageSource.language;
   const digestLimit = INVESTMENT_NEWS_DIGEST_LIMIT;
   const digestItems = news.slice(0, digestLimit);
+  const newsCategoryTabs = useRovingTabNavigation<string>({
+    values: MARKET_NEWS_CATEGORY_IDS,
+    activeValue: selectedCategoryId,
+    onSelect: onSelectCategory
+  });
   const selectedCategory = EASTMONEY_MARKET_NEWS_CATEGORIES.find(
     (item) => item.id === selectedCategoryId
   );
@@ -4316,7 +4331,9 @@ function MarketNewsPanel({
             type="button"
             role="tab"
             aria-selected={selectedCategoryId === item.id}
+            tabIndex={newsCategoryTabs.tabIndexFor(item.id)}
             className={selectedCategoryId === item.id ? 'is-active' : ''}
+            onKeyDown={(event) => newsCategoryTabs.onTabKeyDown(event, item.id)}
             onClick={() => onSelectCategory(item.id)}
           >
             {tf(NEWS_CATEGORY_KEYS[item.id] || '', item.label)}
