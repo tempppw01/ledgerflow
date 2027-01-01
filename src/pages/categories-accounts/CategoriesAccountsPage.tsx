@@ -185,6 +185,7 @@ export function CategoriesAccountsPage() {
   /** 展开的「更多操作」行;同一时间只开一行,避免又变回一排按钮。 */
   const [openCategoryActionId, setOpenCategoryActionId] = useState<string | null>(null);
   const categoryNameInputRef = useRef<HTMLInputElement | null>(null);
+  const editCategoryNameInputRef = useRef<HTMLInputElement | null>(null);
   /**
    * 行内新增子分类。
    *
@@ -376,6 +377,7 @@ export function CategoriesAccountsPage() {
     const result = createCategory(categoryName, '');
     if (result !== 'created') {
       setCategoryError(describeCreateFailure(result, categoryName));
+      categoryNameInputRef.current?.focus();
       return;
     }
     setQuery('');
@@ -410,6 +412,7 @@ export function CategoriesAccountsPage() {
     const result = createCategory(inlineChildName, inlineChildParentId);
     if (result !== 'created') {
       setInlineChildError(describeCreateFailure(result, inlineChildName));
+      inlineChildInputRef.current?.focus();
       return;
     }
     // 连续加子分类是很自然的操作:保留父级与焦点,只清空输入。
@@ -696,6 +699,7 @@ export function CategoriesAccountsPage() {
           '分类名称需为 1-24 个字符\uFF0C且不能包含 < 或 >。'
         )
       );
+      editCategoryNameInputRef.current?.focus();
       return;
     }
     // 父级留空表示提升为一级分类;禁止把自己设成自己的父级。
@@ -716,6 +720,7 @@ export function CategoriesAccountsPage() {
           '分类「{name}」已存在\uFF0C换个名字试试。'
         ).replace('{name}', normalized)
       );
+      editCategoryNameInputRef.current?.focus();
       return;
     }
     updateCategory(editingCategoryId, {
@@ -896,9 +901,12 @@ export function CategoriesAccountsPage() {
               {item.icon || '📁'}
             </span>
             <input
+              ref={editCategoryNameInputRef}
               value={editCategoryName}
               onChange={(event) => setEditCategoryName(event.target.value)}
               maxLength={24}
+              aria-invalid={Boolean(categoryActionError) || undefined}
+              aria-describedby={categoryActionError ? 'category-edit-error' : undefined}
               aria-label={tf('categoriesAccounts.renameCategoryAria', '重命名分类 {name}').replace(
                 '{name}',
                 String(item.name)
@@ -930,7 +938,9 @@ export function CategoriesAccountsPage() {
             </button>
           </form>
           {categoryActionError ? (
-            <p className="category-action-error">{categoryActionError}</p>
+            <p id="category-edit-error" role="alert" className="category-action-error">
+              {categoryActionError}
+            </p>
           ) : null}
         </li>
       );
@@ -1223,6 +1233,8 @@ export function CategoriesAccountsPage() {
                   if (categoryError) setCategoryError('');
                 }}
                 maxLength={24}
+                aria-invalid={Boolean(categoryError) || undefined}
+                aria-describedby={categoryError ? 'category-create-error' : undefined}
                 aria-label={tf('categoriesAccounts.newCategoryNameAria', '新增分类名称')}
               />
               <button className="primary" type="submit">
@@ -1231,7 +1243,11 @@ export function CategoriesAccountsPage() {
               <button type="button" onClick={() => setShowRootCategoryForm(false)}>
                 {tf('confirmDialog.cancel', '取消')}
               </button>
-              {categoryError ? <small className="error">{categoryError}</small> : null}
+              {categoryError ? (
+                <small id="category-create-error" className="error" role="alert">
+                  {categoryError}
+                </small>
+              ) : null}
             </form>
           ) : null}
           {keyword && !visibleTree.length ? (
@@ -1326,6 +1342,10 @@ export function CategoriesAccountsPage() {
                                   if (event.key === 'Escape') closeInlineChildForm();
                                 }}
                                 maxLength={24}
+                                aria-invalid={Boolean(inlineChildError) || undefined}
+                                aria-describedby={
+                                  inlineChildError ? 'inline-child-error' : undefined
+                                }
                                 placeholder={tf(
                                   'categoriesAccounts.inlineChildPlaceholder',
                                   '子分类名称,回车即添加'
@@ -1354,7 +1374,9 @@ export function CategoriesAccountsPage() {
                               </button>
                             </form>
                             {inlineChildError ? (
-                              <small className="error">{inlineChildError}</small>
+                              <small id="inline-child-error" className="error" role="alert">
+                                {inlineChildError}
+                              </small>
                             ) : null}
                           </li>
                         )}
@@ -1801,6 +1823,17 @@ export function CategoriesAccountsPage() {
                                 '+收入 / -支出'
                               )}
                               value={adjustAmounts[item.id] || ''}
+                              aria-invalid={
+                                Boolean(adjustAmounts[item.id]) &&
+                                !validAmount(adjustAmounts[item.id])
+                                  ? true
+                                  : undefined
+                              }
+                              aria-describedby={
+                                adjustAmounts[item.id] && !validAmount(adjustAmounts[item.id])
+                                  ? `account-adjust-error-${item.id}`
+                                  : undefined
+                              }
                               onChange={(e) =>
                                 setAdjustAmounts((prev) => ({
                                   ...prev,
@@ -1810,7 +1843,13 @@ export function CategoriesAccountsPage() {
                             />
                           </label>
                           {adjustAmounts[item.id] && !validAmount(adjustAmounts[item.id]) && (
-                            <small className="error">{amountError}</small>
+                            <small
+                              id={`account-adjust-error-${item.id}`}
+                              className="error"
+                              role="alert"
+                            >
+                              {amountError}
+                            </small>
                           )}
                           <button
                             type="button"

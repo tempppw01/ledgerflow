@@ -203,6 +203,46 @@ describe('CategoriesAccountsPage', () => {
     );
   });
 
+  it('创建重复分类时播报错误、标出字段并把焦点移回输入框', async () => {
+    const originalCategories = financeStoreMock.state.categories;
+    const originalTransactions = financeStoreMock.state.transactions;
+    const user = userEvent.setup();
+    try {
+      financeStoreMock.state.categories = [
+        { id: 'cat-food', name: '餐饮', kind: 'expense', icon: '🍜' }
+      ] as never;
+      financeStoreMock.state.transactions = [] as never;
+      render(
+        <MemoryRouter>
+          <CategoriesAccountsPage />
+        </MemoryRouter>
+      );
+
+      await user.click(
+        within(document.querySelector('.category-root-create-tools') as HTMLElement).getByRole(
+          'button'
+        )
+      );
+      const input = screen.getByLabelText('新增分类名称');
+      await user.type(input, '餐饮');
+      await user.click(screen.getByRole('button', { name: '添加' }));
+
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('已存在');
+      expect(alert).toHaveAttribute('id', 'category-create-error');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(input).toHaveAttribute('aria-describedby', 'category-create-error');
+      expect(input).toHaveFocus();
+
+      await user.type(input, '店');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(input).not.toHaveAttribute('aria-invalid');
+    } finally {
+      financeStoreMock.state.categories = originalCategories;
+      financeStoreMock.state.transactions = originalTransactions;
+    }
+  });
+
   it('分类按收支分组,并支持给一级分类添加子分类', async () => {
     const user = userEvent.setup();
     financeStoreMock.state.categories = [
