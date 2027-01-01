@@ -232,6 +232,11 @@ export function CategoriesAccountsPage() {
   const [showAccountForm, setShowAccountForm] = useState(false);
   const [categoryError, setCategoryError] = useState('');
   const [accountError, setAccountError] = useState('');
+  const [accountErrorField, setAccountErrorField] = useState<'' | 'name' | 'type' | 'balance'>('');
+  const clearAccountError = () => {
+    setAccountError('');
+    setAccountErrorField('');
+  };
   const [mergeTargetByTag, setMergeTargetByTag] = useState<Record<string, string>>({});
   /** 分类/账户操作反馈;移入回收站可安全恢复时提供 6 秒撤销入口。 */
   const [actionToast, setActionToast] = useState<{
@@ -331,7 +336,7 @@ export function CategoriesAccountsPage() {
     setAccountInitialBalance('');
     setAccountType('');
     setManualType(false);
-    setAccountError('');
+    clearAccountError();
     setShowAccountForm(false);
   }
   const amountError = tf('categoriesAccounts.invalidAmount', '金额最多 12 位整数、2 位小数。');
@@ -447,29 +452,43 @@ export function CategoriesAccountsPage() {
     e.preventDefault();
     const normalized = normalizeNameInput(accountName);
     if (!isValidName(normalized) || /[<>]/.test(accountName)) {
+      setAccountErrorField('name');
       setAccountError(
         tf('categoriesAccounts.error.accountName', '账户名称需为 1-24 个字符，且不能包含 < 或 >。')
       );
+      document.getElementById('ledger-name')?.focus();
       return;
     }
-    if (/\d{12,}/.test(normalized.replace(/[ -]/g, '')))
-      return setAccountError(
+    if (/\d{12,}/.test(normalized.replace(/[ -]/g, ''))) {
+      setAccountErrorField('name');
+      setAccountError(
         tf('categoriesAccounts.cardPrivacy', '请使用账户别名或尾号，不要填写完整卡号。')
       );
+      document.getElementById('ledger-name')?.focus();
+      return;
+    }
     if (
       accounts.some(
         (item) => normalizeNameInput(item.name).toLowerCase() === normalized.toLowerCase()
       )
-    )
-      return setAccountError(
-        tf('categoriesAccounts.duplicate', '账户名称已存在，可添加用途或尾号区分。')
-      );
-    if (!accountType) {
-      setAccountError(tf('categoriesAccounts.error.accountType', '请选择账户类型后再添加账户。'));
+    ) {
+      setAccountErrorField('name');
+      setAccountError(tf('categoriesAccounts.duplicate', '账户名称已存在，可添加用途或尾号区分。'));
+      document.getElementById('ledger-name')?.focus();
       return;
     }
-    if (accountInitialBalance && !validAmount(accountInitialBalance))
-      return setAccountError(amountError);
+    if (!accountType) {
+      setAccountErrorField('type');
+      setAccountError(tf('categoriesAccounts.error.accountType', '请选择账户类型后再添加账户。'));
+      document.getElementById('ledger-type')?.focus();
+      return;
+    }
+    if (accountInitialBalance && !validAmount(accountInitialBalance)) {
+      setAccountErrorField('balance');
+      setAccountError(amountError);
+      document.getElementById('ledger-opening')?.focus();
+      return;
+    }
     addAccount(normalized, accountType, Number(accountInitialBalance));
     setQuery('');
     setShowAllAccounts(true);
@@ -1647,7 +1666,7 @@ export function CategoriesAccountsPage() {
                   setAccountName(preset.name);
                   setAccountType(preset.type);
                   setManualType(false);
-                  setAccountError('');
+                  clearAccountError();
                 }}
               />
               <div className="account-create-grid">
@@ -1659,6 +1678,10 @@ export function CategoriesAccountsPage() {
                     autoFocus
                     id="ledger-name"
                     autoComplete="off"
+                    aria-invalid={accountErrorField === 'name' || undefined}
+                    aria-describedby={
+                      accountErrorField === 'name' ? 'account-create-error' : undefined
+                    }
                     placeholder={tf('categoriesAccounts.alias', '如：工资卡、招商银行 1234')}
                     value={accountName}
                     onChange={(e) => {
@@ -1669,7 +1692,7 @@ export function CategoriesAccountsPage() {
                           presets.find((p) => name.startsWith(p.name))?.type ??
                             (name.includes('银行') ? 'debit' : '')
                         );
-                      if (accountError) setAccountError('');
+                      if (accountError) clearAccountError();
                     }}
                     maxLength={24}
                   />
@@ -1694,7 +1717,7 @@ export function CategoriesAccountsPage() {
                             onClick={() => {
                               setAccountName(bank);
                               if (!manualType) setAccountType('debit');
-                              setAccountError('');
+                              clearAccountError();
                             }}
                           >
                             <Landmark size={14} />
@@ -1711,11 +1734,15 @@ export function CategoriesAccountsPage() {
                   <select
                     id="ledger-type"
                     aria-label={tf('categoriesAccounts.accountTypeLabel', '账户类型')}
+                    aria-invalid={accountErrorField === 'type' || undefined}
+                    aria-describedby={
+                      accountErrorField === 'type' ? 'account-create-error' : undefined
+                    }
                     value={accountType}
                     onChange={(e) => {
                       setManualType(Boolean(e.target.value));
                       setAccountType(e.target.value as AccountType | '');
-                      setAccountError('');
+                      clearAccountError();
                     }}
                   >
                     <option value="">
@@ -1738,17 +1765,21 @@ export function CategoriesAccountsPage() {
                   <input
                     id="ledger-opening"
                     inputMode="decimal"
+                    aria-invalid={accountErrorField === 'balance' || undefined}
+                    aria-describedby={
+                      accountErrorField === 'balance' ? 'account-create-error' : undefined
+                    }
                     placeholder={tf('categoriesAccounts.optionalZero', '选填，默认 0.00')}
                     value={accountInitialBalance}
                     onChange={(e) => {
                       setAccountInitialBalance(e.target.value);
-                      setAccountError('');
+                      clearAccountError();
                     }}
                   />
                 </div>
               </div>
               {accountError && (
-                <small className="error" role="alert">
+                <small id="account-create-error" className="error" role="alert">
                   {accountError}
                 </small>
               )}

@@ -108,20 +108,54 @@ describe('CategoriesAccountsPage', () => {
       await user.click(screen.getByRole('button', { name: /资金账户 3/ }));
       await user.click(screen.getByRole('button', { name: /新增账户/ }));
       const save = screen.getByRole('button', { name: '保存账户' });
+      const nameInput = screen.getByLabelText('账户名称');
       await user.click(screen.getByRole('button', { name: '支付宝' }));
       await user.click(save);
       expect(screen.getByRole('alert')).toHaveTextContent('已存在');
+      expect(screen.getByRole('alert')).toHaveAttribute('id', 'account-create-error');
+      expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+      expect(nameInput).toHaveAttribute('aria-describedby', 'account-create-error');
+      expect(nameInput).toHaveFocus();
       await user.click(screen.getByRole('button', { name: '招商银行' }));
       const amount = screen.getByLabelText('初始余额');
       await user.type(amount, '123.456');
       await user.click(save);
       expect(screen.getByRole('alert')).toHaveTextContent('小数');
+      expect(amount).toHaveAttribute('aria-invalid', 'true');
+      expect(amount).toHaveAttribute('aria-describedby', 'account-create-error');
+      expect(amount).toHaveFocus();
       await user.type(amount, '{Backspace}');
       await user.click(save);
       expect(financeStoreMock.state.addAccount).toHaveBeenCalledWith('招商银行', 'debit', 123.45);
       const toast = document.querySelector('.toast') as HTMLElement;
       expect(toast).toHaveTextContent('已新增账户“招商银行”。');
       expect(toast).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('新增账户未选类型时标出类型字段并聚焦', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    try {
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter>
+          <CategoriesAccountsPage />
+        </MemoryRouter>
+      );
+      await user.click(screen.getByRole('button', { name: /资金账户 3/ }));
+      await user.click(screen.getByRole('button', { name: /新增账户/ }));
+      await user.type(screen.getByLabelText('账户名称'), '测试新账户');
+      await user.click(screen.getByRole('button', { name: '保存账户' }));
+
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('请选择账户类型后再添加账户。');
+      expect(alert).toHaveAttribute('id', 'account-create-error');
+      const typeSelect = screen.getByLabelText('账户类型');
+      expect(typeSelect).toHaveAttribute('aria-invalid', 'true');
+      expect(typeSelect).toHaveAttribute('aria-describedby', 'account-create-error');
+      expect(typeSelect).toHaveFocus();
     } finally {
       vi.unstubAllGlobals();
     }
