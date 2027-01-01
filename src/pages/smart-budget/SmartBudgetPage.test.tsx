@@ -57,6 +57,33 @@ function readBoardCategoryBudgets() {
   });
 }
 
+function createConfirmedPlan() {
+  return {
+    answers: {
+      identity: 'employee' as const,
+      monthlyIncome: 10000,
+      monthlyFixedExpense: 3000,
+      savingsRatio: 0.3
+    },
+    recommendation: {
+      monthlyIncome: 10000,
+      monthlyFixedExpense: 3000,
+      disposableIncome: 7000,
+      savingsAmount: 2000,
+      flexibleBudget: 5000,
+      categoryBudgets: [
+        { category: '固定支出', amount: 3000, ratio: 0.3 },
+        { category: '储蓄/投资', amount: 2000, ratio: 0.2 },
+        { category: '餐饮', amount: 2000, ratio: 0.2 },
+        { category: '交通', amount: 1200, ratio: 0.12 },
+        { category: '购物日用', amount: 800, ratio: 0.08 },
+        { category: '保险', amount: 1000, ratio: 0.1 }
+      ]
+    },
+    confirmedAt: '2026-10-01T00:00:00.000Z'
+  };
+}
+
 describe('SmartBudgetPage', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -309,5 +336,58 @@ describe('SmartBudgetPage', () => {
     expect(
       screen.getByText('点击「重新分析」，让 AI 结合本月数据给出调整建议。')
     ).toBeInTheDocument();
+  });
+
+  it('调整预算后清除旧 AI 建议并忽略在途旧请求', async () => {
+    vi.mocked(sendAiChat).mockReset();
+    useSmartBudgetStore.setState({ confirmedPlan: createConfirmedPlan(), history: [] });
+    vi.mocked(sendAiChat).mockResolvedValueOnce({
+      content: JSON.stringify({ summary: '调整前建议', suggestions: ['旧建议'] })
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '重新分析' }));
+    expect(await screen.findByText('调整前建议')).toBeInTheDocument();
+
+    const adjustBudget = (amount: string) => {
+      const diningCard = screen
+        .getAllByRole('button', { name: /已花费/ })
+        .find((card) => within(card).getByRole('heading').textContent === '餐饮');
+      expect(diningCard).toBeDefined();
+      act(() => {
+        fireEvent.click(
+          within(diningCard as HTMLElement).getByRole('button', { name: /调整预算/ })
+        );
+      });
+      const input = screen.getByLabelText('餐饮预算金额');
+      act(() => {
+        fireEvent.change(input, { target: { value: amount } });
+        fireEvent.blur(input);
+      });
+    };
+
+    // 调整预算后,旧建议不再对应当前预算方案,应立即清除。
+    adjustBudget('1500');
+    expect(screen.queryByText('调整前建议')).not.toBeInTheDocument();
+
+    let releaseFirst: ((value: { content: string }) => void) | null = null;
+    vi.mocked(sendAiChat).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        })
+    );
+    fireEvent.click(screen.getByRole('button', { name: '重新分析' }));
+    expect(screen.getByRole('button', { name: '分析中' })).toBeDisabled();
+
+    // 请求在途时再次调整预算:旧请求作废,按钮恢复可用,晚到的结果不再显示。
+    adjustBudget('1600');
+    expect(screen.getByRole('button', { name: '重新分析' })).toBeEnabled();
+    await act(async () => {
+      releaseFirst?.({
+        content: JSON.stringify({ summary: '过期建议', suggestions: ['不应显示'] })
+      });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('过期建议')).toBeNull();
   });
 });

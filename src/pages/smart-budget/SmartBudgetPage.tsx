@@ -251,15 +251,6 @@ export function SmartBudgetPage() {
   );
   const activeMonthKey = selectedMonthKey || monthOptions[0]?.key || '';
 
-  // 切换统计月份后,上个月的 AI 建议与在途请求都不再对应当前数据:
-  // 立即清掉旧建议,并让旧请求的结果作废,避免把上个月的分析显示在新月份下。
-  useEffect(() => {
-    aiRequestRef.current += 1;
-    setAiStatus('idle');
-    setAiAdvice(null);
-    setAiError('');
-  }, [activeMonthKey]);
-
   const linkedRecommendation = useMemo(() => {
     if (!confirmedPlan) return null;
     return syncRecommendationWithExpenseCategories(confirmedPlan.recommendation, categories);
@@ -274,6 +265,33 @@ export function SmartBudgetPage() {
       monthKey: activeMonthKey
     });
   }, [linkedRecommendation, transactions, categories, activeMonthKey]);
+
+  const aiSnapshotKey = useMemo(
+    () =>
+      JSON.stringify({
+        activeMonthKey,
+        answers: confirmedPlan?.answers ?? null,
+        recommendation: linkedRecommendation,
+        categories: categories.map((item) => item.name),
+        rows: trackingRows.map((item) => ({
+          category: item.category,
+          budgetAmount: item.budgetAmount,
+          spentAmount: item.spentAmount,
+          ratio: Number(item.ratio.toFixed(3)),
+          overspent: item.isOverspent
+        }))
+      }),
+    [activeMonthKey, confirmedPlan?.answers, linkedRecommendation, categories, trackingRows]
+  );
+
+  // 统计月份、预算方案、分类或账本数据任一变化后,旧 AI 建议与在途请求
+  // 都不再对应当前数据:立即清掉旧建议,并让旧请求的结果作废。
+  useEffect(() => {
+    aiRequestRef.current += 1;
+    setAiStatus('idle');
+    setAiAdvice(null);
+    setAiError('');
+  }, [aiSnapshotKey]);
 
   const visibleRows = useMemo(() => {
     if (statusFilter === 'overspent') {
