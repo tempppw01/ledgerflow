@@ -335,6 +335,60 @@ describe('SettingsPage AI 模型设置', () => {
     expect(screen.queryByText('settings.openai.fetchModels.success')).not.toBeInTheDocument();
   });
 
+  it('设置工作区标签支持方向键/Home/End 切换,并只有一个 Tab 停靠点', () => {
+    useAiSettings.setState({
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: '',
+      model: 'gpt-6.3-astra',
+      rememberApiKey: false
+    });
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    );
+
+    const preferencesTab = screen.getByRole('tab', { name: 'settings.workspaces.preferences' });
+    expect(preferencesTab).toHaveAttribute('aria-selected', 'true');
+    expect(preferencesTab).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tab', { name: 'settings.workspaces.advanced' })).toHaveAttribute(
+      'tabindex',
+      '-1'
+    );
+
+    // ← 从第一项循环到最后一项(advanced)
+    preferencesTab.focus();
+    fireEvent.keyDown(preferencesTab, { key: 'ArrowLeft' });
+    const advancedTab = screen.getByRole('tab', { name: 'settings.workspaces.advanced' });
+    expect(advancedTab).toHaveAttribute('aria-selected', 'true');
+    expect(advancedTab).toHaveAttribute('tabindex', '0');
+    expect(document.activeElement).toBe(advancedTab);
+    expect(document.getElementById('settings-panel-advanced')).toHaveAttribute('role', 'tabpanel');
+    expect(document.getElementById('settings-panel-advanced')).toHaveAttribute(
+      'aria-labelledby',
+      'settings-tab-advanced'
+    );
+
+    // → 从最后一项回到第一项
+    fireEvent.keyDown(advancedTab, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'settings.workspaces.preferences' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    expect(document.activeElement).toBe(preferencesTab);
+    expect(document.getElementById('settings-panel-preferences')).toHaveAttribute(
+      'role',
+      'tabpanel'
+    );
+
+    // End / Home 到首尾
+    fireEvent.keyDown(preferencesTab, { key: 'End' });
+    const advancedAgain = screen.getByRole('tab', { name: 'settings.workspaces.advanced' });
+    expect(document.activeElement).toBe(advancedAgain);
+    fireEvent.keyDown(advancedAgain, { key: 'Home' });
+    expect(document.activeElement).toBe(preferencesTab);
+  });
+
   it('修改嵌入配置后忽略在途的旧连接测试结果', async () => {
     useAiSettings.setState({
       embedding: {

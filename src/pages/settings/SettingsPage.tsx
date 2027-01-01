@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDateLocale } from '../../shared/lib/i18nDate';
 import { CircleAlert, CircleCheck, FlaskConical, PlugZap, RefreshCw, Sparkles } from 'lucide-react';
@@ -354,6 +363,31 @@ export function SettingsPage({
         : SETTINGS_WORKSPACES,
     [isDemo]
   );
+
+  /**
+   * 设置工作区的标签页键盘导航(ARIA Tabs 自动激活模式):
+   * ←/→ 或 ↑/↓ 循环切换,Home/End 到首尾;选中项是唯一 Tab 停靠点(tabIndex=0)。
+   * 以前这些标签只能逐个 Tab 或鼠标点,方向键完全没反应。
+   */
+  const handleWorkspaceTabKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const count = availableWorkspaces.length;
+    if (count === 0) return;
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (index + 1) % count;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
+      nextIndex = (index - 1 + count) % count;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = count - 1;
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    const next = availableWorkspaces[nextIndex];
+    setActiveWorkspace(next.value);
+    document.getElementById(`settings-tab-${next.value}`)?.focus();
+  };
 
   useEffect(() => {
     if (isDemo && (activeWorkspace === 'account' || activeWorkspace === 'data')) {
@@ -953,14 +987,20 @@ export function SettingsPage({
         </div>
 
         <nav className="settings-console-tabs" aria-label={t('settings.tabsAria')} role="tablist">
-          {availableWorkspaces.map((workspace) => (
+          {availableWorkspaces.map((workspace, index) => (
             <button
               key={workspace.value}
+              id={`settings-tab-${workspace.value}`}
               type="button"
               role="tab"
               className={activeWorkspace === workspace.value ? 'is-active' : ''}
               aria-selected={activeWorkspace === workspace.value}
+              aria-controls={`settings-panel-${workspace.value}`}
+              tabIndex={activeWorkspace === workspace.value ? 0 : -1}
               onClick={() => setActiveWorkspace(workspace.value)}
+              onKeyDown={(event: ReactKeyboardEvent<HTMLButtonElement>) =>
+                handleWorkspaceTabKeyDown(event, index)
+              }
             >
               {t(workspace.labelKey)}
             </button>
@@ -968,12 +1008,18 @@ export function SettingsPage({
         </nav>
 
         {activeWorkspace === 'memory' || activeWorkspace === 'skills' ? (
-          <section className="settings-tab-panel" role="tabpanel">
+          <section
+            id={`settings-panel-${activeWorkspace}`}
+            className="settings-tab-panel"
+            role="tabpanel"
+            aria-labelledby={`settings-tab-${activeWorkspace}`}
+          >
             {activeWorkspace === 'memory' ? <GlobalMemoryPage /> : <AssistantSkillsPanel />}
           </section>
         ) : null}
         {activeWorkspace === 'preferences' ? (
           <section
+            id={`settings-panel-${activeWorkspace}`}
             className="settings-tab-panel"
             role="tabpanel"
             aria-labelledby="preferences-settings-title"
@@ -1069,6 +1115,7 @@ export function SettingsPage({
 
         {activeWorkspace === 'data' ? (
           <section
+            id={`settings-panel-${activeWorkspace}`}
             className="settings-tab-panel"
             role="tabpanel"
             aria-labelledby="data-settings-title"
@@ -1131,6 +1178,7 @@ export function SettingsPage({
 
         {activeWorkspace === 'account' ? (
           <section
+            id={`settings-panel-${activeWorkspace}`}
             className="settings-account-section settings-tab-panel"
             aria-labelledby="account-settings-title"
             role="tabpanel"
@@ -1363,7 +1411,12 @@ export function SettingsPage({
         ) : null}
 
         {activeWorkspace === 'openai' ? (
-          <div className="settings-tab-panel settings-ai-panel" role="tabpanel">
+          <div
+            id={`settings-panel-${activeWorkspace}`}
+            className="settings-tab-panel settings-ai-panel"
+            role="tabpanel"
+            aria-labelledby={`settings-tab-${activeWorkspace}`}
+          >
             <section
               className="settings-ai-section"
               aria-labelledby={`${settingsFieldId}-connection-title`}
@@ -1659,13 +1712,23 @@ export function SettingsPage({
         ) : null}
 
         {activeWorkspace === 'tavily' ? (
-          <div className="settings-tab-panel" role="tabpanel">
+          <div
+            id={`settings-panel-${activeWorkspace}`}
+            className="settings-tab-panel"
+            role="tabpanel"
+            aria-labelledby={`settings-tab-${activeWorkspace}`}
+          >
             <WebSearchSettingsPanel onSaved={showSaveToast} />
           </div>
         ) : null}
 
         {activeWorkspace === 'embedding' ? (
-          <div className="settings-tab-panel" role="tabpanel">
+          <div
+            id={`settings-panel-${activeWorkspace}`}
+            className="settings-tab-panel"
+            role="tabpanel"
+            aria-labelledby={`settings-tab-${activeWorkspace}`}
+          >
             <div
               className={`settings-subpanel settings-subpanel--embedding ${embeddingPanelExpanded ? 'is-expanded' : ''} ${
                 embeddingOverrideActive ? 'is-active' : ''
@@ -1897,7 +1960,12 @@ export function SettingsPage({
         ) : null}
 
         {activeWorkspace === 'advanced' ? (
-          <div className="settings-tab-panel" role="tabpanel">
+          <div
+            id={`settings-panel-${activeWorkspace}`}
+            className="settings-tab-panel"
+            role="tabpanel"
+            aria-labelledby={`settings-tab-${activeWorkspace}`}
+          >
             <div className="settings-model-grid">
               <ModelSelector
                 label={t('settings.model.defaultLabel')}
