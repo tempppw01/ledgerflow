@@ -1419,12 +1419,44 @@ export function RepaymentManagementPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const debtContextMenuRef = useRef<HTMLDivElement | null>(null);
   const debtModalRef = useRef<HTMLDivElement | null>(null);
+  const debtHealthTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const debtHealthPopoverRef = useRef<HTMLElement | null>(null);
   // 「识别成功」提示 1.4 秒后自动收起。用共享的受管理定时器,卸载时会被清掉。
   const { schedule: scheduleStatusClear } = useStatusTimers();
   // 新增/编辑负债的弹层:焦点收进来、关闭后还给触发按钮。
   useDialogFocus(showAddDebtModal, debtModalRef, () => setShowAddDebtModal(false));
   // role="menu" 的方向键导航 + 关闭后归还焦点。
   useMenuKeyboard(Boolean(debtContextMenu), debtContextMenuRef, () => setDebtContextMenu(null));
+
+  const closeDebtHealthInfo = useCallback(() => {
+    setShowDebtHealthInfo(false);
+    debtHealthTriggerRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  // 健康度说明是浮层:Esc（输入法组词时除外）或点击外部关闭,关闭后焦点回到 ⓘ 按钮。
+  useEffect(() => {
+    if (!showDebtHealthInfo) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (
+        debtHealthPopoverRef.current?.contains(target) ||
+        debtHealthTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setShowDebtHealthInfo(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') closeDebtHealthInfo();
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showDebtHealthInfo, closeDebtHealthInfo]);
 
   useEffect(() => {
     writeRepaymentCollapseState(repaymentCollapseState);
@@ -3063,6 +3095,7 @@ export function RepaymentManagementPage() {
               <p className="finance-overview-label">
                 {tf('repayment.card.health', '🩺 负债健康度')}
                 <button
+                  ref={debtHealthTriggerRef}
                   type="button"
                   className="finance-metric-help"
                   aria-label={tf('repayment.health.aria', '负债健康度说明')}
@@ -3080,6 +3113,7 @@ export function RepaymentManagementPage() {
               </p>
               {showDebtHealthInfo ? (
                 <aside
+                  ref={debtHealthPopoverRef}
                   id="debt-health-explanation"
                   className="repayment-health-explanation"
                   role="dialog"
@@ -3090,7 +3124,7 @@ export function RepaymentManagementPage() {
                     <button
                       type="button"
                       aria-label={tf('repayment.health.close', '关闭负债健康度说明')}
-                      onClick={() => setShowDebtHealthInfo(false)}
+                      onClick={closeDebtHealthInfo}
                     >
                       ×
                     </button>

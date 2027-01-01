@@ -189,6 +189,50 @@ describe('RepaymentManagementPage', () => {
     expect(screen.queryByRole('dialog', { name: '负债健康度说明' })).not.toBeInTheDocument();
   });
 
+  it('负债健康度说明支持 Escape 与点击外部关闭,并把焦点还给触发按钮', () => {
+    appPreferencesMock.state.debts = [
+      {
+        id: 'debt-health-popover',
+        name: '健康度弹层测试贷款',
+        type: 'loan',
+        status: 'active',
+        balance: 1800,
+        annualRate: 7.2,
+        remainingMonths: 12,
+        repaymentDay: 10
+      }
+    ];
+
+    render(
+      <MemoryRouter initialEntries={['/repayment-management']}>
+        <Routes>
+          <Route path="/repayment-management" element={<RepaymentManagementPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const trigger = screen.getByRole('button', { name: '负债健康度说明' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: '负债健康度说明' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape', isComposing: true });
+    expect(screen.getByRole('dialog', { name: '负债健康度说明' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: '负债健康度说明' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: '关闭负债健康度说明' }));
+    expect(screen.queryByRole('dialog', { name: '负债健康度说明' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: '负债健康度说明' })).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('dialog', { name: '负债健康度说明' })).not.toBeInTheDocument();
+  });
+
   it('应支持使用微粒贷预设快速开始录入', () => {
     render(
       <MemoryRouter initialEntries={['/repayment-management']}>
