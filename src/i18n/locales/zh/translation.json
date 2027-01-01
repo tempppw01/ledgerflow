@@ -1964,7 +1964,8 @@
       "renewPrefix": "续费:{date}",
       "renewTag": "续费",
       "remindTag": "提醒",
-      "moreAria": "更多操作:{name}"
+      "moreAria": "更多操作:{name}",
+      "moreMenuAria": "更多操作"
     },
     "form": {
       "editTitle": "编辑订阅",

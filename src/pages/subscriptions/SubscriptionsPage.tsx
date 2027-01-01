@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type {
   SubscriptionBillingCycle,
@@ -16,6 +16,7 @@ import {
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { DatePicker } from '../../shared/ui/DatePicker';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
+import { useMenuKeyboard } from '../../shared/lib/useMenuKeyboard';
 import { resolveBrandMark } from '../../features/subscriptions/model/brandMark';
 import { toMonthlyAmount } from '../../features/subscriptions/model/subscriptionCost';
 import { SubscriptionBrandLogo } from '../../features/subscriptions/ui/SubscriptionBrandLogo';
@@ -266,6 +267,20 @@ export function SubscriptionsPage() {
   >('all');
   /** 同一时间只展开一张卡的「更多」,避免又变成一排按钮。 */
   const [openActionsId, setOpenActionsId] = useState<string | null>(null);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
+  const actionsRootRef = useRef<HTMLDivElement | null>(null);
+  // 「更多」菜单和其它下拉一致:打开聚焦第一项、↑↓/Home/End 移动、Escape 关闭并归还焦点。
+  useMenuKeyboard(Boolean(openActionsId), actionsMenuRef, () => setOpenActionsId(null));
+  useEffect(() => {
+    if (!openActionsId) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!actionsRootRef.current?.contains(event.target as Node)) {
+        setOpenActionsId(null);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [openActionsId]);
   /** 新增表单默认收起:管理页第一眼该看到清单。 */
   const [formOpen, setFormOpen] = useState(false);
   const [templateQuery, setTemplateQuery] = useState('');
@@ -1159,11 +1174,20 @@ export function SubscriptionsPage() {
                       </button>
                       {/* 每张卡原来常显 4 个按钮(含红色的删除),20 条订阅就是 80 个按钮。
                           现在只留主操作「生成支出」,其余收进「更多」。 */}
-                      <div className="subscriptions-card-more">
+                      <div
+                        className="subscriptions-card-more"
+                        ref={openActionsId === item.id ? actionsRootRef : undefined}
+                      >
                         <button
                           type="button"
                           className={`subscriptions-more-toggle${openActionsId === item.id ? ' is-open' : ''}`}
+                          aria-haspopup="menu"
                           aria-expanded={openActionsId === item.id}
+                          aria-controls={
+                            openActionsId === item.id
+                              ? `subscription-actions-${item.id}`
+                              : undefined
+                          }
                           aria-label={tf('subscriptions.card.moreAria', '更多操作:{name}').replace(
                             '{name}',
                             String(item.name)
@@ -1175,23 +1199,39 @@ export function SubscriptionsPage() {
                           ⋯
                         </button>
                         {openActionsId === item.id ? (
-                          <div className="subscriptions-more-menu">
+                          <div
+                            ref={actionsMenuRef}
+                            id={`subscription-actions-${item.id}`}
+                            className="subscriptions-more-menu"
+                            role="menu"
+                            aria-label={tf('subscriptions.card.moreMenuAria', '更多操作')}
+                          >
                             <button
                               type="button"
-                              onClick={() =>
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenActionsId(null);
                                 navigate(
                                   `/transactions?tags=${encodeURIComponent('订阅')}&note=${encodeURIComponent(item.name)}`
-                                )
-                              }
+                                );
+                              }}
                             >
                               {tf('subscriptions.card.viewExpense', '查看支出')}
                             </button>
-                            <button type="button" onClick={() => startEdit(item)}>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenActionsId(null);
+                                startEdit(item);
+                              }}
+                            >
                               {tf('subscriptions.card.edit', '编辑')}
                             </button>
                             <button
                               type="button"
                               className="danger"
+                              role="menuitem"
                               onClick={() => {
                                 setOpenActionsId(null);
                                 setPendingDeleteId(item.id);

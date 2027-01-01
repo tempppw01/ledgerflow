@@ -139,6 +139,34 @@ describe('SubscriptionsPage', () => {
     expect(within(card as HTMLElement).getByText('删除')).toBeInTheDocument();
   });
 
+  it('「更多」菜单:打开聚焦第一项,方向键移动,Escape 关闭并归还焦点,点击外部关闭', () => {
+    renderPage();
+
+    const card = screen.getByText('Spotify Premium').closest('.subscriptions-card') as HTMLElement;
+    const trigger = within(card).getByRole('button', { name: '更多操作:Spotify Premium' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const menu = screen.getByRole('menu', { name: '更多操作' });
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent?.trim())).toEqual(['查看支出', '编辑', '删除']);
+    expect(document.activeElement).toBe(items[0]);
+
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[1]);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    // 再次打开后,点击菜单外的任意位置也应收起。
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('新增表单默认收起,点开后才出现模板与字段', () => {
     renderPage();
 

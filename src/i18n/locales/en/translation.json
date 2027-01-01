@@ -1979,7 +1979,8 @@
       "renewPrefix": "Renews {date}",
       "renewTag": "Renews",
       "remindTag": "Reminder",
-      "moreAria": "More actions for {name}"
+      "moreAria": "More actions for {name}",
+      "moreMenuAria": "More actions"
     },
     "form": {
       "editTitle": "Edit subscription",
