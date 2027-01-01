@@ -378,6 +378,18 @@ export function TransactionTable({
     null
   );
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
+  const selectAllHeaderRef = useRef<HTMLInputElement | null>(null);
+  const selectAllMobileRef = useRef<HTMLInputElement | null>(null);
+  const selectedOnPage = rows.filter((row) => selectedIds.includes(row.item.id)).length;
+  const partiallySelected = selectedOnPage > 0 && selectedOnPage < rows.length;
+  useEffect(() => {
+    if (selectAllHeaderRef.current) {
+      selectAllHeaderRef.current.indeterminate = partiallySelected;
+    }
+    if (selectAllMobileRef.current) {
+      selectAllMobileRef.current.indeterminate = partiallySelected;
+    }
+  }, [partiallySelected]);
   // role="menu" 得配方向键:打开时焦点落在第一项,↑↓ 循环,关闭后还给触发按钮。
   useMenuKeyboard(Boolean(contextMenu), contextMenuRef, () => setContextMenu(null));
   const touchStartXRef = useRef<number | null>(null);
@@ -768,6 +780,7 @@ export function TransactionTable({
                   {bulkSelectionEnabled ? (
                     <th className="transaction-select-col">
                       <input
+                        ref={selectAllHeaderRef}
                         type="checkbox"
                         checked={allPageSelected}
                         onChange={(event) => onToggleSelectPage(event.target.checked)}
@@ -1345,6 +1358,7 @@ export function TransactionTable({
               <div className="transaction-mobile-selection-bar">
                 <label>
                   <input
+                    ref={selectAllMobileRef}
                     type="checkbox"
                     checked={allPageSelected}
                     disabled={!canSelectAllOnPage}

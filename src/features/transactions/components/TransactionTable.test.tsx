@@ -893,6 +893,72 @@ describe('TransactionTable', () => {
     );
   });
 
+  it('部分选中时全选复选框为半选状态，全选后清除半选', () => {
+    const rows = [
+      {
+        item: {
+          id: 'tx-1',
+          date: '2026-03-10',
+          type: 'expense' as const,
+          categoryId: 'cat-1',
+          accountId: 'acc-1',
+          amount: 88,
+          note: '第一笔',
+          tags: ['餐饮']
+        },
+        categoryName: '餐饮',
+        accountName: '现金'
+      },
+      {
+        item: {
+          id: 'tx-2',
+          date: '2026-03-11',
+          type: 'expense' as const,
+          categoryId: 'cat-1',
+          accountId: 'acc-1',
+          amount: 20,
+          note: '第二笔',
+          tags: ['餐饮']
+        },
+        categoryName: '餐饮',
+        accountName: '现金'
+      }
+    ];
+    const tableProps = {
+      ...baseProps,
+      rows,
+      total: 2,
+      filteredTotal: 2,
+      page: 1,
+      pages: 1,
+      pageSize: 8,
+      pageSizeOptions: [8, 20],
+      loading: false,
+      hasFilters: false,
+      bulkSelectionEnabled: true,
+      canSelectAllOnPage: true,
+      sortKey: 'date' as const,
+      sortDirection: 'desc' as const
+    };
+    const { rerender } = render(
+      <TransactionTable {...tableProps} selectedIds={['tx-1']} allPageSelected={false} />
+    );
+
+    let checkboxes = screen.getAllByLabelText('全选当前页') as HTMLInputElement[];
+    expect(checkboxes.length).toBeGreaterThan(0);
+    for (const checkbox of checkboxes) {
+      expect(checkbox.checked).toBe(false);
+      expect(checkbox.indeterminate).toBe(true);
+    }
+
+    rerender(<TransactionTable {...tableProps} selectedIds={['tx-1', 'tx-2']} allPageSelected />);
+    checkboxes = screen.getAllByLabelText('全选当前页') as HTMLInputElement[];
+    for (const checkbox of checkboxes) {
+      expect(checkbox.checked).toBe(true);
+      expect(checkbox.indeterminate).toBe(false);
+    }
+  });
+
   it('移动端批量模式应支持全选、逐笔选择和整卡选择', async () => {
     const user = userEvent.setup();
     const onToggleSelectPage = vi.fn();
@@ -1117,7 +1183,9 @@ describe('桌面表格:整行详情必须能用键盘打开(WCAG 2.1.1)', () => 
     await user.keyboard('{ArrowDown}');
     expect(document.activeElement).toBe(trs[1]);
     // 焦点移过去后,roving 位置也跟着过去
-    expect(document.querySelectorAll('tr.transaction-row-clickable')[1]?.getAttribute('tabindex')).toBe('0');
+    expect(
+      document.querySelectorAll('tr.transaction-row-clickable')[1]?.getAttribute('tabindex')
+    ).toBe('0');
 
     await user.keyboard('{Enter}');
     expect(onOpenDetail).toHaveBeenCalledWith('tx-kb-2');
