@@ -22,10 +22,30 @@ describe('ExchangeRateTable', () => {
       />
     );
     const open = screen.getByRole('button', { name: '汇率浮窗' });
+    expect(open).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(open).toHaveAttribute('aria-controls', 'exchange-mini-dialog');
     fireEvent.click(open);
     const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('id', 'exchange-mini-dialog');
     expect(within(dialog).getByText('0.140000')).toBeInTheDocument();
     expect(dialog).toHaveTextContent('缓存');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(open).toHaveFocus();
+  });
+  it('输入法组词期间的 Escape 不会关闭汇率浮窗', () => {
+    render(
+      <ExchangeRateTable {...baseProps} rates={[{ code: 'USD', name: '美元', rate: 0.14 }]} />
+    );
+    const open = screen.getByRole('button', { name: '汇率浮窗' });
+    fireEvent.click(open);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape', isComposing: true });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape', keyCode: 229 });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(open).toHaveFocus();

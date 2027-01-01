@@ -97,6 +97,8 @@ export function ExchangeRateTable({
     if (!floating) return;
     close.current?.focus();
     function escape(event: KeyboardEvent) {
+      // 输入法组词期间按 Esc 是取消候选词，不应顺手关掉浮窗（keyCode 229 兼容旧浏览器）。
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape') closeTable();
     }
     window.addEventListener('keydown', escape);
@@ -160,6 +162,8 @@ export function ExchangeRateTable({
           className="exchange-mini-toggle"
           title={miniTitle}
           aria-label={miniTitle}
+          aria-haspopup="dialog"
+          aria-controls="exchange-mini-dialog"
           aria-expanded={floating}
           onClick={() => setFloating(!floating)}
         >
@@ -167,7 +171,12 @@ export function ExchangeRateTable({
         </button>
         {floating &&
           createPortal(
-            <aside role="dialog" aria-label={miniTitle} className="exchange-mini">
+            <aside
+              id="exchange-mini-dialog"
+              role="dialog"
+              aria-label={miniTitle}
+              className="exchange-mini"
+            >
               <header>
                 <strong>
                   {miniTitle} · 1 {base}
