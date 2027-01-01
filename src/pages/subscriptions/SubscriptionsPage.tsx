@@ -19,10 +19,20 @@ import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
 import { resolveBrandMark } from '../../features/subscriptions/model/brandMark';
 import { toMonthlyAmount } from '../../features/subscriptions/model/subscriptionCost';
 import { SubscriptionBrandLogo } from '../../features/subscriptions/ui/SubscriptionBrandLogo';
+import {
+  SUBSCRIPTION_CATALOG,
+  SUBSCRIPTION_CATALOG_CATEGORIES,
+  SUBSCRIPTION_CATALOG_VERIFIED_AT,
+  filterSubscriptionCatalog,
+  type SubscriptionCategory,
+  type SubscriptionTemplate
+} from '../../features/subscriptions/model/subscriptionCatalog';
 
 /**
  * 认不出品牌时按订阅类型退回通用图标(手机/会员/数字订阅)。
  */
+type TemplateLogoKind = 'apple' | 'music' | 'cloud' | 'netflix' | 'mobile' | 'member';
+
 function kindLogoKind(kind: SubscriptionKind): TemplateLogoKind {
   if (kind === 'mobile') return 'mobile';
   if (kind === 'membership') return 'member';
@@ -82,89 +92,6 @@ const DEFAULT_FORM = {
   autoRenew: true,
   status: 'active' as SubscriptionStatus
 };
-
-interface SubscriptionTemplate {
-  id: string;
-  name: string;
-  provider: string;
-  kind: SubscriptionKind;
-  amount: number;
-  currency: string;
-  billingCycle: SubscriptionBillingCycle;
-  autoRenew: boolean;
-  logoKind: TemplateLogoKind;
-}
-
-type TemplateLogoKind = 'apple' | 'music' | 'cloud' | 'netflix' | 'mobile' | 'member';
-
-const SUBSCRIPTION_TEMPLATES: SubscriptionTemplate[] = [
-  {
-    id: 'apple-one',
-    name: 'Apple One',
-    provider: 'Apple',
-    kind: 'digital',
-    amount: 128,
-    currency: 'CNY',
-    billingCycle: 'monthly',
-    autoRenew: true,
-    logoKind: 'apple'
-  },
-  {
-    id: 'apple-music',
-    name: 'Apple Music',
-    provider: 'Apple',
-    kind: 'digital',
-    amount: 11,
-    currency: 'CNY',
-    billingCycle: 'monthly',
-    autoRenew: true,
-    logoKind: 'music'
-  },
-  {
-    id: 'icloud-plus',
-    name: 'iCloud+ 200GB',
-    provider: 'Apple',
-    kind: 'digital',
-    amount: 21,
-    currency: 'CNY',
-    billingCycle: 'monthly',
-    autoRenew: true,
-    logoKind: 'cloud'
-  },
-  {
-    id: 'netflix-standard',
-    name: 'Netflix 标准版',
-    provider: 'Netflix',
-    kind: 'digital',
-    amount: 78,
-    currency: 'CNY',
-    billingCycle: 'monthly',
-    autoRenew: true,
-    logoKind: 'netflix'
-  },
-  {
-    id: 'mobile-combo',
-    name: '手机话费套餐',
-    provider: '运营商',
-    kind: 'mobile',
-    amount: 59,
-    currency: 'CNY',
-    billingCycle: 'monthly',
-    autoRenew: true,
-    logoKind: 'mobile'
-  },
-  {
-    id: 'streaming-member',
-    name: '视频平台会员',
-    provider: '视频平台',
-    kind: 'membership',
-    amount: 25,
-    currency: 'CNY',
-    billingCycle: 'monthly',
-    autoRenew: true,
-    logoKind: 'member'
-  }
-];
 
 const SUBSCRIPTIONS_DEMO_SEEDED_KEY = 'ledgerflow-subscriptions-demo-seeded';
 
@@ -341,6 +268,12 @@ export function SubscriptionsPage() {
   const [openActionsId, setOpenActionsId] = useState<string | null>(null);
   /** 新增表单默认收起:管理页第一眼该看到清单。 */
   const [formOpen, setFormOpen] = useState(false);
+  const [templateQuery, setTemplateQuery] = useState('');
+  const [templateCategory, setTemplateCategory] = useState<SubscriptionCategory | 'all'>('all');
+  const filteredTemplates = useMemo(
+    () => filterSubscriptionCatalog(SUBSCRIPTION_CATALOG, templateQuery, templateCategory),
+    [templateQuery, templateCategory]
+  );
   const [error, setError] = useState('');
   /** 「今天已经生成过」这类说明。form 收起时 error 那一行不可见,所以要一个页面级的位置。 */
   const [generateNotice, setGenerateNotice] = useState('');
@@ -747,35 +680,87 @@ export function SubscriptionsPage() {
               >
                 <div className="subscriptions-template-copy">
                   <h4>{tf('subscriptions.form.templatesTitle', '从常用模板开始')}</h4>
+                  <p>
+                    {tf(
+                      'subscriptions.form.catalogPriceVerified',
+                      '价格核对：{date}，实际以官方结算页为准'
+                    ).replace('{date}', SUBSCRIPTION_CATALOG_VERIFIED_AT)}
+                  </p>
                 </div>
-                <div className="subscriptions-template-list">
-                  {SUBSCRIPTION_TEMPLATES.map((template) => (
-                    <button
-                      key={template.id}
-                      type="button"
-                      className="subscriptions-template-item"
-                      onClick={() => applySubscriptionTemplate(template)}
-                    >
-                      <SubscriptionBrandLogo
-                        mark={resolveBrandMark(template.name, template.provider)}
-                        size="sm"
-                        fallback={
-                          <span className={`subscriptions-template-logo is-${template.logoKind}`}>
-                            <SubscriptionTemplateLogo kind={template.logoKind} />
-                          </span>
-                        }
-                      />
-                      <span className="subscriptions-template-main">
-                        <strong>{template.name}</strong>
-                        <small>{template.provider}</small>
-                      </span>
-                      <span className="subscriptions-template-price">
-                        {formatMoneyByCurrency(template.amount, template.currency)}
-                        <small>{tf('subscriptions.card.perMonth', '/月')}</small>
-                      </span>
-                    </button>
-                  ))}
+                <div className="subscriptions-catalog-controls">
+                  <input
+                    type="search"
+                    value={templateQuery}
+                    onChange={(event) => setTemplateQuery(event.target.value)}
+                    placeholder={tf(
+                      'subscriptions.form.catalogSearchPlaceholder',
+                      '搜索服务名称或平台'
+                    )}
+                    aria-label={tf('subscriptions.form.catalogSearchAria', '搜索订阅服务')}
+                  />
+                  <select
+                    value={templateCategory}
+                    onChange={(event) =>
+                      setTemplateCategory(event.target.value as SubscriptionCategory | 'all')
+                    }
+                    aria-label={tf('subscriptions.form.catalogFilterAria', '按订阅类别筛选')}
+                  >
+                    <option value="all">
+                      {tf('subscriptions.form.catalogCategoryAll', '全部')}
+                    </option>
+                    {SUBSCRIPTION_CATALOG_CATEGORIES.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {tf(category.labelKey, category.fallback)}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="subscriptions-catalog-count" role="status">
+                    {tf('subscriptions.form.catalogCount', '共 {count} 个服务').replace(
+                      '{count}',
+                      String(filteredTemplates.length)
+                    )}
+                  </span>
                 </div>
+                {filteredTemplates.length > 0 ? (
+                  <div className="subscriptions-template-list">
+                    {filteredTemplates.map((template) => (
+                      <button
+                        key={template.id}
+                        type="button"
+                        className="subscriptions-template-item"
+                        onClick={() => applySubscriptionTemplate(template)}
+                        title={`${template.provider} · ${template.priceNote}`}
+                      >
+                        <SubscriptionBrandLogo
+                          mark={resolveBrandMark(template.name, template.provider)}
+                          size="sm"
+                          fallback={
+                            <span className="subscriptions-template-logo">
+                              <SubscriptionTemplateLogo kind={kindLogoKind(template.kind)} />
+                            </span>
+                          }
+                        />
+                        <span className="subscriptions-template-main">
+                          <strong>{template.name}</strong>
+                          <small title={template.priceNote}>
+                            {template.provider} · {template.priceNote}
+                          </small>
+                        </span>
+                        <span className="subscriptions-template-price">
+                          {formatMoneyByCurrency(template.amount, template.currency)}
+                          <small>{tf('subscriptions.card.perMonth', '/月')}</small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="subscriptions-catalog-empty">
+                    {tf(
+                      'subscriptions.form.catalogEmpty',
+                      '没有匹配的订阅服务，试试其他关键词或类别。'
+                    )}
+                  </p>
+                )}
               </div>
 
               <form className="subscriptions-form" onSubmit={handleSubmit}>

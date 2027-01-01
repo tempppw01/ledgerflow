@@ -150,6 +150,36 @@ describe('SubscriptionsPage', () => {
     expect(screen.getByRole('button', { name: '收起表单' })).toBeInTheDocument();
   });
 
+  it('订阅目录支持搜索、分类筛选并把图标与价格预填到表单', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '新增订阅' }));
+    expect(screen.getByText(/价格核对：2027-01-01/)).toBeInTheDocument();
+    const catalog = screen.getByLabelText('订阅预设模板');
+
+    const search = screen.getByLabelText('搜索订阅服务');
+    fireEvent.change(search, { target: { value: 'ChatGPT' } });
+    expect(within(catalog).getByRole('button', { name: /ChatGPT Plus/ })).toBeInTheDocument();
+    expect(
+      within(catalog).queryByRole('button', { name: /Netflix 标准版/ })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /ChatGPT Plus/ }));
+    expect(screen.getByLabelText('名称')).toHaveValue('ChatGPT Plus');
+    expect(screen.getByLabelText('币种')).toHaveValue('USD');
+    expect(screen.getByLabelText('金额')).toHaveValue(20);
+
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('按订阅类别筛选'), { target: { value: 'ai' } });
+    expect(screen.getByText('共 4 个服务')).toBeInTheDocument();
+    expect(within(catalog).getByRole('button', { name: /Claude Pro/ })).toBeInTheDocument();
+    expect(
+      within(catalog).queryByRole('button', { name: /Netflix 标准版/ })
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'zzzz' } });
+    expect(screen.getByText('没有匹配的订阅服务，试试其他关键词或类别。')).toBeInTheDocument();
+  });
+
   /*
    * store 的重复保护是对的(同一天同一订阅只记一次),但它返回的是**已有那笔**的 id。
    * 页面原先不区分 duplicated,直接导航到那笔交易的**编辑页** —— 用户双击一下

@@ -1576,6 +1576,7 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 | `features/assistant/agent/investmentAgentTools.test.ts`                                                          | 投资 4 个工具:不崩 + 只读工具 ok:true                                                                                                                                                                                                  |
 | `pages/transactions/TransactionsPage.dedupe.test.tsx`                                                            | 「检查重复账单」是**两步弹层**且按钮直接写动作(覆盖并合并 / 先不覆盖 / 删除重复 / 不处理),取消不执行                                                                                                                                   |
 | `features/subscriptions/model/subscriptionCandidates.test.ts` + `pages/subscriptions/SubscriptionsPage.test.tsx` | 订阅页「从账单里找没登记的订阅」与助手 `find_subscription_candidates` 是**同一份判定**(共享 `findSubscriptionCandidates`,内部仍用预览卡那套关键词规则):只列未登记的、最多 5 条、加入后从候选移除;写回订阅用 `kindValue` 而不是中文标签 |
+| `features/subscriptions/model/subscriptionCatalog.test.ts`                                                       | 40 个订阅服务目录: id 唯一、每条含价格口径/来源链接/核对日期且能命中内置品牌图标;关键服务价格锁定;支持关键词与分类筛选                                                                                                                 |
 | `pages/recycle-bin/RecycleBinPage.test.tsx`                                                                      | 回收站的说明是**页面内提示**(`role="status"`,可关闭)而非 `window.alert`;彻底删除/清空走 `ConfirmDialog`                                                                                                                                |
 
 这一组里有两条是**从真实故障里长出来的**,别删:
@@ -1638,3 +1639,9 @@ PLAYWRIGHT_MODULE=<path>/node_modules/playwright/index.mjs npm run audit:ui
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `features/investments/api/eastmoneyFundClient.test.ts`   | 同一组 secid 的并发持仓行情请求共享一次网络请求;同一基金代码的并发快照请求也共享一次加载;无效 secid 不发请求;请求失败后清理在途状态以便重试                                                            |
 | `features/investments/api/eastmoneyMarketClient.test.ts` | 同一大盘查询、全球概览、同参数历史行情、同一搜索、同参数板块快照、同组题材快照与同指数分时/全球走势的并发请求共享在途请求,完成后可再次请求;搜索分页大小先归一到 1–12 再作键;请求失败后不残留旧在途标记 |
+
+## 订阅服务目录与价格核对(2027-01-01)
+
+- 订阅管理内置 40 个公开服务的目录,覆盖影音、音乐、云存储、效率、AI、学习与生活七类;每条记录包含图标(复用 `brandMarks.ts` 的离线品牌标识)、常规月付价格、地区/套餐/年付折扣说明、官方来源链接与核对日期,定义在 `src/features/subscriptions/model/subscriptionCatalog.ts`。
+- 价格统一取公开渠道的常规月付口径(促销/首月优惠不写进金额,只在 `priceNote` 标注);核对时优先使用官方定价页或官方帮助中心,官方页不可抓取时用多个公开来源交叉验证,例如 Apple Music 中国大陆个人 ¥12/月、iCloud+ 200GB ¥21/月、Microsoft 365 个人版 ¥39/月、ChatGPT Plus $20/月、Claude Pro $20/月、GitHub Copilot Pro $10/月、Netflix 美国标准版 $19.99/月、Spotify 美国个人版 $12.99/月。
+- 价格会随地区和促销变化,页面显示核对日期并提示以官方结算页为准;用户选中目录模板后仍可在表单里把金额改成自己的实际支付价。
