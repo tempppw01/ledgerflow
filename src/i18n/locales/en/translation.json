@@ -1802,6 +1802,15 @@
       "restore": "Restore",
       "delete": "Delete"
     },
+    "bulkConfirm": {
+      "deleteTitle": "Delete selected memories?",
+      "deleteDescription": "This permanently deletes the {{count}} selected memories and cannot be undone.",
+      "deleteConfirm": "Delete",
+      "clearTitle": "Clear all memories?",
+      "clearDescription": "This permanently clears all {{count}} memories and cannot be undone.",
+      "clearConfirm": "Clear all",
+      "cancel": "Cancel"
+    },
     "deleteDialog": {
       "title": "Delete this memory?",
       "description": "It will no longer be used for future suggestions: {{title}}",

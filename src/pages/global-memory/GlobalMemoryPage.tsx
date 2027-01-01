@@ -45,10 +45,19 @@ export function GlobalMemoryPage() {
   const [status, setStatus] = useState<GlobalMemoryStatus | 'all'>('active');
   const [selection, setSelectedIds] = useState<string[]>([]);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ visible: boolean; message: string; variant: ToastVariant }>({
+  /** 批量删除 / 清空都会永久删除记忆，先确认再执行。 */
+  const [pendingBulkAction, setPendingBulkAction] = useState<'delete' | 'clear' | null>(null);
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    variant: ToastVariant;
+    /** 仅当触发操作让原按钮/卡片消失时，才把焦点交给提示。 */
+    focus: boolean;
+  }>({
     visible: false,
     message: '',
-    variant: 'success'
+    variant: 'success',
+    focus: false
   });
 
   const filtered = useMemo(
@@ -72,8 +81,8 @@ export function GlobalMemoryPage() {
     [memories, pendingDeleteId]
   );
 
-  const showToast = (message: string, variant: ToastVariant = 'success') => {
-    setToast({ visible: true, message, variant });
+  const showToast = (message: string, variant: ToastVariant = 'success', focus = false) => {
+    setToast({ visible: true, message, variant, focus });
   };
 
   const toggleSelect = (id: string) => {
@@ -148,19 +157,7 @@ export function GlobalMemoryPage() {
               type="button"
               className="danger"
               disabled={selectedIds.length === 0}
-              onClick={() => {
-                removeMemories(selectedIds);
-                showToast(
-                  t(
-                    selectedIds.length === 1
-                      ? 'globalMemory.bulk.deletedOne'
-                      : 'globalMemory.bulk.deleted',
-                    { count: selectedIds.length }
-                  ),
-                  'warning'
-                );
-                clearSelection();
-              }}
+              onClick={() => setPendingBulkAction('delete')}
             >
               {t('globalMemory.bulk.delete')}
             </button>
@@ -168,11 +165,7 @@ export function GlobalMemoryPage() {
               type="button"
               className="danger"
               disabled={memories.length === 0}
-              onClick={() => {
-                clearMemories();
-                showToast(t('globalMemory.bulk.cleared'), 'warning');
-                clearSelection();
-              }}
+              onClick={() => setPendingBulkAction('clear')}
             >
               {t('globalMemory.bulk.clear')}
             </button>
@@ -339,7 +332,48 @@ export function GlobalMemoryPage() {
           if (!pendingDeleteItem) return;
           removeMemory(pendingDeleteItem.id);
           setPendingDeleteId(null);
-          showToast(t('globalMemory.toast.deleted'));
+          showToast(t('globalMemory.toast.deleted'), 'success', true);
+        }}
+      />
+
+      <ConfirmDialog
+        open={pendingBulkAction !== null}
+        title={
+          pendingBulkAction === 'clear'
+            ? t('globalMemory.bulkConfirm.clearTitle')
+            : t('globalMemory.bulkConfirm.deleteTitle')
+        }
+        description={
+          pendingBulkAction === 'clear'
+            ? t('globalMemory.bulkConfirm.clearDescription', { count: memories.length })
+            : t('globalMemory.bulkConfirm.deleteDescription', { count: selectedIds.length })
+        }
+        confirmText={
+          pendingBulkAction === 'clear'
+            ? t('globalMemory.bulkConfirm.clearConfirm')
+            : t('globalMemory.bulkConfirm.deleteConfirm')
+        }
+        cancelText={t('globalMemory.bulkConfirm.cancel')}
+        danger
+        onCancel={() => setPendingBulkAction(null)}
+        onConfirm={() => {
+          if (pendingBulkAction === 'clear') {
+            clearMemories();
+            showToast(t('globalMemory.bulk.cleared'), 'warning', true);
+            clearSelection();
+          } else if (pendingBulkAction === 'delete') {
+            const count = selectedIds.length;
+            removeMemories(selectedIds);
+            showToast(
+              t(count === 1 ? 'globalMemory.bulk.deletedOne' : 'globalMemory.bulk.deleted', {
+                count
+              }),
+              'warning',
+              true
+            );
+            clearSelection();
+          }
+          setPendingBulkAction(null);
         }}
       />
 
@@ -347,6 +381,7 @@ export function GlobalMemoryPage() {
         visible={toast.visible}
         message={toast.message}
         variant={toast.variant}
+        focusOnShow={toast.focus}
         onClose={() => setToast((prev) => ({ ...prev, visible: false }))}
       />
     </div>
