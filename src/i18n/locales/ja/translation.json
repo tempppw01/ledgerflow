@@ -359,6 +359,7 @@
       "privacyOn": "非表示中",
       "privacy": "プライバシー",
       "settings": "絞り込み設定",
+      "active": "フィルター適用中",
       "dialogEyebrow": "取引履歴の設定",
       "dialogTitle": "絞り込みと表示",
       "dialogClose": "設定を閉じる",

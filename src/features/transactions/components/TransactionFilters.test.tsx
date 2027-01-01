@@ -76,6 +76,105 @@ describe('TransactionFilters', () => {
     expect(screen.getByRole('button', { name: '隐私模式' })).toBeInTheDocument();
   });
 
+  it('任一筛选生效时筛选设置按钮显示激活状态并在名称中说明', () => {
+    const baseFilters = {
+      keyword: '',
+      type: 'all' as const,
+      source: 'all' as const,
+      datePreset: 'all' as const,
+      dateFrom: '',
+      dateTo: '',
+      page: 1
+    };
+    const { rerender } = render(
+      <MemoryRouter>
+        <TransactionFilters
+          filters={baseFilters}
+          onKeywordChange={() => undefined}
+          onTypeChange={() => undefined}
+          onSourceChange={() => undefined}
+          onDatePresetChange={() => undefined}
+          onDateFromChange={() => undefined}
+          onDateToChange={() => undefined}
+          onClear={() => undefined}
+          onOpenImportCenter={() => undefined}
+          columnOptions={[{ key: 'date', label: '日期' }]}
+          columnOrder={['date']}
+          onColumnReorder={() => undefined}
+          columnWidths={{}}
+          onColumnResize={() => undefined}
+          visibleColumns={{
+            date: true,
+            type: true,
+            status: true,
+            category: true,
+            account: true,
+            amount: true,
+            orderNo: true,
+            merchantOrderNo: true,
+            note: true
+          }}
+          onToggleColumn={vi.fn()}
+          bulkSelectionEnabled={false}
+          onToggleBulkSelection={() => undefined}
+          minAvailableDate="2026-02-01"
+          maxAvailableDate="2026-02-28"
+          onQuickAdd={() => undefined}
+          privacyMode={false}
+          onTogglePrivacy={() => undefined}
+          sidePanelVisible
+          onToggleSidePanel={() => undefined}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('button', { name: '筛选设置' })).not.toHaveClass('active');
+
+    const withDateFilter = { ...baseFilters, datePreset: 'thisMonth' as const };
+    rerender(
+      <MemoryRouter>
+        <TransactionFilters
+          filters={withDateFilter}
+          onKeywordChange={() => undefined}
+          onTypeChange={() => undefined}
+          onSourceChange={() => undefined}
+          onDatePresetChange={() => undefined}
+          onDateFromChange={() => undefined}
+          onDateToChange={() => undefined}
+          onClear={() => undefined}
+          onOpenImportCenter={() => undefined}
+          columnOptions={[{ key: 'date', label: '日期' }]}
+          columnOrder={['date']}
+          onColumnReorder={() => undefined}
+          columnWidths={{}}
+          onColumnResize={() => undefined}
+          visibleColumns={{
+            date: true,
+            type: true,
+            status: true,
+            category: true,
+            account: true,
+            amount: true,
+            orderNo: true,
+            merchantOrderNo: true,
+            note: true
+          }}
+          onToggleColumn={vi.fn()}
+          bulkSelectionEnabled={false}
+          onToggleBulkSelection={() => undefined}
+          minAvailableDate="2026-02-01"
+          maxAvailableDate="2026-02-28"
+          onQuickAdd={() => undefined}
+          privacyMode={false}
+          onTogglePrivacy={() => undefined}
+          sidePanelVisible
+          onToggleSidePanel={() => undefined}
+        />
+      </MemoryRouter>
+    );
+    const activeTrigger = screen.getByRole('button', { name: '筛选设置 · 已启用筛选' });
+    expect(activeTrigger).toHaveClass('active');
+  });
+
   it('打开高级筛选对话框后只展示筛选与表格设置', () => {
     renderFilters();
 

@@ -94,6 +94,13 @@ export function TransactionFilters({
   onToggleColumnFilters
 }: TransactionFiltersProps) {
   const tf = useTFallback();
+  const hasActiveFilters =
+    Boolean(filters.keyword.trim()) ||
+    filters.type !== 'all' ||
+    filters.source !== 'all' ||
+    (filters.datePreset !== 'all' && filters.datePreset !== 'custom') ||
+    Boolean(filters.dateFrom) ||
+    Boolean(filters.dateTo);
   /*
    * 按真实列序排一遍。columnOrder 里如果缺某个 key(比如以后新增了列),
    * 也要把它补在后面显示出来,否则用户在设置里根本看不到这一列。
@@ -482,14 +489,18 @@ export function TransactionFilters({
         <div ref={menuRef} className={`transaction-filter-popover ${menuOpen ? 'open' : ''}`}>
           <button
             type="button"
-            className={`transaction-filter-trigger ${menuOpen || filters.source !== 'all' ? 'active' : ''}`}
+            className={`transaction-filter-trigger ${menuOpen || hasActiveFilters ? 'active' : ''}`}
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-haspopup="true"
             aria-expanded={menuOpen}
-            aria-label={tf(
-              'transactions.filters.settings',
-              tf('transactions.filters.settings', '筛选设置')
-            )}
+            aria-label={
+              hasActiveFilters
+                ? `${tf('transactions.filters.settings', '筛选设置')} · ${tf(
+                    'transactions.filters.active',
+                    '已启用筛选'
+                  )}`
+                : tf('transactions.filters.settings', '筛选设置')
+            }
             title={tf(
               'transactions.filters.settings',
               tf('transactions.filters.settings', '筛选设置')

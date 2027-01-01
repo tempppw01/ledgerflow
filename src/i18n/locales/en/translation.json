@@ -1198,6 +1198,7 @@
       "privacyOn": "Privacy on",
       "privacy": "Privacy mode",
       "settings": "Filter settings",
+      "active": "Filters active",
       "dialogEyebrow": "Transaction log · Personalize",
       "dialogTitle": "Filters & display",
       "dialogClose": "Close filter settings",
