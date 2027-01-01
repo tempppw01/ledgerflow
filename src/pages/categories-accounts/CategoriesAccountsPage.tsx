@@ -27,6 +27,7 @@ import { formatCurrencyFixed2 } from '../../shared/lib/format';
 import { useTFallback } from '../../shared/lib/useTFallback';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
+import { Toast } from '../../shared/ui/Toast';
 import { ALIPAY_LOGO_URL, WECHAT_LOGO_URL } from '../../shared/config/brandAssets';
 import {
   ACCOUNT_PRESETS,
@@ -161,12 +162,14 @@ export function CategoriesAccountsPage() {
   const updateCategory = useFinanceStore((s) => s.updateCategory);
   const reorderCategories = useFinanceStore((s) => s.reorderCategories);
   const removeCategory = useFinanceStore((s) => s.removeCategory);
+  const restoreCategory = useFinanceStore((s) => s.restoreCategory);
   const addAccount = useFinanceStore((s) => s.addAccount);
   const addTransaction = useFinanceStore((s) => s.addTransaction);
   const updateTransaction = useFinanceStore((s) => s.updateTransaction);
   const updateAccountBalance = useFinanceStore((s) => s.updateAccountBalance);
   const reorderAccounts = useFinanceStore((s) => s.reorderAccounts);
   const removeAccount = useFinanceStore((s) => s.removeAccount);
+  const restoreAccount = useFinanceStore((s) => s.restoreAccount);
 
   const [categoryName, setCategoryName] = useState('');
   const [categoryKind, setCategoryKind] = useState<'income' | 'expense'>('expense');
@@ -229,6 +232,29 @@ export function CategoriesAccountsPage() {
   const [categoryError, setCategoryError] = useState('');
   const [accountError, setAccountError] = useState('');
   const [mergeTargetByTag, setMergeTargetByTag] = useState<Record<string, string>>({});
+  /** 分类/账户移入回收站后的反馈;可安全恢复时提供 6 秒撤销入口。 */
+  const [trashToast, setTrashToast] = useState<{
+    visible: boolean;
+    message: string;
+    undo: { kind: 'category' | 'account'; id: string; name: string } | null;
+  }>({ visible: false, message: '', undo: null });
+  const handleUndoTrash = () => {
+    const undo = trashToast.undo;
+    if (!undo) return;
+    if (undo.kind === 'category') {
+      restoreCategory(undo.id);
+    } else {
+      restoreAccount(undo.id);
+    }
+    setTrashToast({
+      visible: true,
+      message: tf('categoriesAccounts.restoredToast', '已恢复“{name}”。').replace(
+        '{name}',
+        undo.name
+      ),
+      undo: null
+    });
+  };
 
   useEffect(() => {
     if (!highlightAccountId) return;
@@ -1864,8 +1890,25 @@ export function CategoriesAccountsPage() {
         danger
         onConfirm={() => {
           if (!pendingDeleteCategoryId) return;
+          const target = categories.find((item) => item.id === pendingDeleteCategoryId);
+          /*
+           * 删分类时子分类会被提升为一级、引用它的交易会归入未分类;
+           * 只恢复分类本身补不回这两类改动,所以只有两者都为 0 时才提供一键撤销。
+           */
+          const canUndo =
+            pendingDeleteCategoryUsageCount === 0 && pendingDeleteCategoryChildCount === 0;
           removeCategory(pendingDeleteCategoryId);
           setPendingDeleteCategoryId(null);
+          if (target) {
+            setTrashToast({
+              visible: true,
+              message: tf('categoriesAccounts.movedToTrashToast', '“{name}”已移入回收站。').replace(
+                '{name}',
+                String(target.name)
+              ),
+              undo: canUndo ? { kind: 'category', id: target.id, name: target.name } : null
+            });
+          }
         }}
         onCancel={() => setPendingDeleteCategoryId(null)}
       />
@@ -1911,10 +1954,29 @@ export function CategoriesAccountsPage() {
         danger
         onConfirm={() => {
           if (!pendingDeleteAccountId) return;
+          const target = accounts.find((item) => item.id === pendingDeleteAccountId);
           removeAccount(pendingDeleteAccountId);
           setPendingDeleteAccountId(null);
+          if (target) {
+            setTrashToast({
+              visible: true,
+              message: tf('categoriesAccounts.movedToTrashToast', '“{name}”已移入回收站。').replace(
+                '{name}',
+                String(target.name)
+              ),
+              undo: { kind: 'account', id: target.id, name: target.name }
+            });
+          }
         }}
         onCancel={() => setPendingDeleteAccountId(null)}
+      />
+      <Toast
+        visible={trashToast.visible}
+        message={trashToast.message}
+        duration={trashToast.undo ? 6000 : 2800}
+        actionLabel={trashToast.undo ? tf('categoriesAccounts.undo', '撤销') : undefined}
+        onAction={trashToast.undo ? handleUndoTrash : undefined}
+        onClose={() => setTrashToast((prev) => ({ ...prev, visible: false, undo: null }))}
       />
     </div>
   );

@@ -155,15 +155,54 @@ describe('回收站页面 · 恢复交易', () => {
     expect(useFinanceStore.getState().trashedTransactions).toEqual([]);
   });
 
-  it('原分类仍在启用列表:不出说明,分类照旧保留', () => {
+  it('原分类仍在启用列表:提示恢复成功,分类照旧保留', () => {
     resetStore({ trashedAccounts: [] });
     useFinanceStore.setState({ trashedTransactions: [trashedTransaction()] });
 
     render(<RecycleBinPage />);
     fireEvent.click(within(restoreRow()).getByRole('button', { name: '恢复' }));
 
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('已恢复“午餐”。');
     expect(useFinanceStore.getState().transactions[0]?.categoryId).toBe('cat-1');
+  });
+
+  it('恢复后把焦点交给接替位置的下一行恢复按钮', () => {
+    resetStore({ trashedAccounts: [] });
+    useFinanceStore.setState({
+      trashedTransactions: [
+        {
+          ...trashedTransaction(),
+          id: 'tx-lunch',
+          note: '午餐',
+          trashedAt: '2026-11-25T01:00:00.000Z'
+        },
+        {
+          ...trashedTransaction(),
+          id: 'tx-dinner',
+          note: '晚餐',
+          trashedAt: '2026-11-25T00:00:00.000Z'
+        }
+      ]
+    });
+
+    render(<RecycleBinPage />);
+    const lunchRow = screen.getByText('午餐').closest('article') as HTMLElement;
+    fireEvent.click(within(lunchRow).getByRole('button', { name: '恢复' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('已恢复“午餐”。');
+    const dinnerRow = screen.getByText('晚餐').closest('article') as HTMLElement;
+    expect(within(dinnerRow).getByRole('button', { name: '恢复' })).toHaveFocus();
+  });
+
+  it('恢复最后一项后列表为空时,把焦点交给成功提示', () => {
+    resetStore({ trashedAccounts: [] });
+    useFinanceStore.setState({ trashedTransactions: [trashedTransaction()] });
+
+    render(<RecycleBinPage />);
+    fireEvent.click(within(restoreRow()).getByRole('button', { name: '恢复' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('已恢复“午餐”。');
+    expect(screen.getByRole('status')).toHaveFocus();
   });
 
   /*

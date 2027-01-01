@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AWESOME_ILLUSTRATION_URL } from '../../shared/config/brandAssets';
 import { formatCurrencyFixed2, formatDateTime } from '../../shared/lib/format';
@@ -55,6 +55,13 @@ export function RecycleBinPage() {
     null
   );
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  /*
+   * 恢复成功后那一行会从列表里消失,焦点如果留在被移除的按钮上就会掉回 body。
+   * 记下原位置,渲染完成后把焦点交给接替它的那一行「恢复」按钮;列表已空则交给提示。
+   */
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement | null>(null);
+  const restoreFocusIndexRef = useRef<number | null>(null);
 
   const totalCount =
     trashedTransactions.length +
@@ -132,7 +139,24 @@ export function RecycleBinPage() {
     setPage((current) => Math.min(current, totalPages));
   }, [totalPages]);
 
+  useEffect(() => {
+    if (restoreFocusIndexRef.current === null) return;
+    const index = restoreFocusIndexRef.current;
+    restoreFocusIndexRef.current = null;
+    const restoreButtons = listRef.current?.querySelectorAll<HTMLButtonElement>(
+      '.recycle-bin-actions button:first-child'
+    );
+    if (restoreButtons && restoreButtons.length > 0) {
+      restoreButtons[Math.min(index, restoreButtons.length - 1)]?.focus();
+    } else {
+      noticeRef.current?.focus();
+    }
+  }, [pagedItems]);
+
   const handleRestore = (item: RecycleBinEntry) => {
+    const index = pagedItems.findIndex((entry) => entry.kind === item.kind && entry.id === item.id);
+    restoreFocusIndexRef.current = index >= 0 ? index : null;
+    let message = t('recycleBin.restoreSuccess', { name: item.title });
     switch (item.kind) {
       case 'transaction': {
         /*
@@ -142,22 +166,23 @@ export function RecycleBinPage() {
          */
         const result = restoreTransaction(item.id);
         if (result.uncategorizedCount > 0) {
-          setNotice(t('recycleBin.restoreUncategorized', { count: result.uncategorizedCount }));
+          message = t('recycleBin.restoreUncategorized', { count: result.uncategorizedCount });
         }
-        return;
+        break;
       }
       case 'category':
         restoreCategory(item.id);
-        return;
+        break;
       case 'account':
         restoreAccount(item.id);
-        return;
+        break;
       case 'subscription':
         restoreSubscription(item.id);
-        return;
+        break;
       default:
         return;
     }
+    setNotice(message);
   };
 
   const handlePermanentDelete = (item: RecycleBinEntry) => {
@@ -265,7 +290,7 @@ export function RecycleBinPage() {
       </div>
 
       {notice ? (
-        <p className="recycle-bin-notice" role="status">
+        <p ref={noticeRef} tabIndex={-1} className="recycle-bin-notice" role="status">
           <span>{notice}</span>
           <button
             type="button"
@@ -307,7 +332,7 @@ export function RecycleBinPage() {
             </article>
           </div>
 
-          <div className="recycle-bin-list" aria-label={t('recycleBin.listAria')}>
+          <div ref={listRef} className="recycle-bin-list" aria-label={t('recycleBin.listAria')}>
             {pagedItems.map((item) => (
               <article key={`${item.kind}-${item.id}`} className="recycle-bin-item">
                 <div className="recycle-bin-item-main">

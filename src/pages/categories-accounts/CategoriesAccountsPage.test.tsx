@@ -40,12 +40,14 @@ const financeStoreMock = {
     updateCategory: vi.fn(),
     reorderCategories: vi.fn(),
     removeCategory: vi.fn(),
+    restoreCategory: vi.fn(),
     addAccount: vi.fn(),
     addTransaction: vi.fn(),
     updateTransaction: vi.fn(),
     updateAccountBalance: vi.fn(),
     reorderAccounts: vi.fn(),
-    removeAccount: vi.fn()
+    removeAccount: vi.fn(),
+    restoreAccount: vi.fn()
   }
 };
 
@@ -707,5 +709,102 @@ it('带 highlight 参数时自动切到资金账户、展开全部并高亮定�
   } finally {
     financeStoreMock.state.accounts = originalAccounts;
     Element.prototype.scrollIntoView = originalScroll;
+  }
+});
+
+it('删除账户后提示已移入回收站,并可在提示消失前撤销恢复', async () => {
+  const user = userEvent.setup();
+  financeStoreMock.state.removeAccount.mockClear();
+  financeStoreMock.state.restoreAccount.mockClear();
+
+  render(
+    <MemoryRouter>
+      <CategoriesAccountsPage />
+    </MemoryRouter>
+  );
+
+  await user.click(await screen.findByRole('button', { name: /资金账户 3/ }));
+  const card = document.getElementById('account-card-acc-alipay') as HTMLElement;
+  await user.click(within(card).getByText('管理'));
+  await user.click(within(card).getByRole('button', { name: '删除' }));
+
+  const dialog = screen.getByRole('dialog', { name: '确认移入回收站' });
+  await user.click(within(dialog).getByRole('button', { name: '移入回收站' }));
+
+  expect(financeStoreMock.state.removeAccount).toHaveBeenCalledWith('acc-alipay');
+  expect(document.querySelector('.toast')).toHaveTextContent('“支付宝”已移入回收站。');
+
+  await user.click(screen.getByRole('button', { name: '撤销' }));
+
+  expect(financeStoreMock.state.restoreAccount).toHaveBeenCalledWith('acc-alipay');
+  expect(document.querySelector('.toast')).toHaveTextContent('已恢复“支付宝”。');
+  expect(screen.queryByRole('button', { name: '撤销' })).toBeNull();
+});
+
+it('删除没有子分类和交易的分类可直接撤销恢复', async () => {
+  const originalCategories = financeStoreMock.state.categories;
+  const originalTransactions = financeStoreMock.state.transactions;
+  const user = userEvent.setup();
+  financeStoreMock.state.removeCategory.mockClear();
+  financeStoreMock.state.restoreCategory.mockClear();
+  try {
+    financeStoreMock.state.categories = [
+      { id: 'cat-travel', name: '出行', kind: 'expense', icon: '🚗' }
+    ] as never;
+    financeStoreMock.state.transactions = [] as never;
+
+    render(
+      <MemoryRouter>
+        <CategoriesAccountsPage />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('button', { name: '出行 的更多操作' }));
+    await user.click(screen.getByRole('button', { name: '删除' }));
+    const dialog = screen.getByRole('dialog', { name: '确认移入回收站' });
+    await user.click(within(dialog).getByRole('button', { name: '移入回收站' }));
+
+    expect(financeStoreMock.state.removeCategory).toHaveBeenCalledWith('cat-travel');
+    expect(document.querySelector('.toast')).toHaveTextContent('“出行”已移入回收站。');
+    await user.click(screen.getByRole('button', { name: '撤销' }));
+    expect(financeStoreMock.state.restoreCategory).toHaveBeenCalledWith('cat-travel');
+    expect(document.querySelector('.toast')).toHaveTextContent('已恢复“出行”。');
+  } finally {
+    financeStoreMock.state.categories = originalCategories;
+    financeStoreMock.state.transactions = originalTransactions;
+  }
+});
+
+it('删除带子分类的分类时不提供一键撤销,避免只恢复父分类造成误解', async () => {
+  const originalCategories = financeStoreMock.state.categories;
+  const originalTransactions = financeStoreMock.state.transactions;
+  const user = userEvent.setup();
+  financeStoreMock.state.removeCategory.mockClear();
+  financeStoreMock.state.restoreCategory.mockClear();
+  try {
+    financeStoreMock.state.categories = [
+      { id: 'cat-food', name: '餐饮', kind: 'expense', icon: '🍜' },
+      { id: 'cat-food-takeout', name: '外卖', kind: 'expense', parentId: 'cat-food' }
+    ] as never;
+    financeStoreMock.state.transactions = [] as never;
+
+    render(
+      <MemoryRouter>
+        <CategoriesAccountsPage />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('button', { name: '餐饮 的更多操作' }));
+    await user.click(screen.getByRole('button', { name: '删除' }));
+    const dialog = screen.getByRole('dialog', { name: '确认移入回收站' });
+    await user.click(within(dialog).getByRole('button', { name: '移入回收站' }));
+
+    expect(financeStoreMock.state.removeCategory).toHaveBeenCalledWith('cat-food');
+    expect(document.querySelector('.toast')).toHaveTextContent('“餐饮”已移入回收站。');
+    expect(screen.queryByRole('button', { name: '撤销' })).toBeNull();
+    expect(financeStoreMock.state.restoreCategory).not.toHaveBeenCalled();
+  } finally {
+    financeStoreMock.state.categories = originalCategories;
+    financeStoreMock.state.transactions = originalTransactions;
   }
 });
