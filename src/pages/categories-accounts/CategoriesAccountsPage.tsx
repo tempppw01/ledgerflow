@@ -1968,8 +1968,26 @@ export function CategoriesAccountsPage() {
         danger
         onConfirm={() => {
           if (!pendingRemoveTagLabel) return;
-          removeTagFromAllTransactions(pendingRemoveTagLabel);
+          const label = pendingRemoveTagLabel;
+          const usage = pendingRemoveTagUsageCount;
+          removeTagFromAllTransactions(label);
           setPendingRemoveTagLabel(null);
+          setTrashToast({
+            visible: true,
+            message:
+              usage > 0
+                ? tf(
+                    'categoriesAccounts.tagRemovedToast',
+                    '已从 {count} 条交易中移除标签“{label}”。'
+                  )
+                    .replace('{count}', String(usage))
+                    .replace('{label}', label)
+                : tf('categoriesAccounts.tagRemovedPlainToast', '已移除标签“{label}”。').replace(
+                    '{label}',
+                    label
+                  ),
+            undo: null
+          });
         }}
         onCancel={() => setPendingRemoveTagLabel(null)}
       />

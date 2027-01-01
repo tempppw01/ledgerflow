@@ -516,6 +516,69 @@ describe('CategoriesAccountsPage', () => {
       expect.objectContaining({ tags: ['下午茶', '下午'] })
     );
   });
+
+  it('移除标签后提示影响了多少条交易,并把焦点收到提示上', async () => {
+    const originalCategories = financeStoreMock.state.categories;
+    const originalTransactions = financeStoreMock.state.transactions;
+    const user = userEvent.setup();
+    financeStoreMock.state.updateTransaction.mockClear();
+    try {
+      financeStoreMock.state.categories = [] as never;
+      financeStoreMock.state.transactions = [
+        {
+          id: 'tx-coffee',
+          type: 'expense',
+          categoryId: '',
+          accountId: 'acc-alipay',
+          amount: 28,
+          date: '2026-11-10',
+          note: '咖啡',
+          tags: ['咖啡', '下午'],
+          source: 'manual',
+          status: 'completed'
+        },
+        {
+          id: 'tx-tea',
+          type: 'expense',
+          categoryId: '',
+          accountId: 'acc-alipay',
+          amount: 18,
+          date: '2026-11-10',
+          note: '奶茶',
+          tags: ['咖啡'],
+          source: 'manual',
+          status: 'completed'
+        }
+      ] as never;
+
+      render(
+        <MemoryRouter>
+          <CategoriesAccountsPage />
+        </MemoryRouter>
+      );
+
+      await user.click(screen.getByRole('button', { name: /标签库/ }));
+      const coffeeLabel = await screen.findByText('#咖啡');
+      const coffeeRow = coffeeLabel.closest('li') as HTMLElement;
+      await user.click(within(coffeeRow).getByRole('button', { name: '删除标签 咖啡' }));
+      const dialog = screen.getByRole('dialog', { name: '确认移除标签' });
+      await user.click(within(dialog).getByRole('button', { name: '确认移除' }));
+
+      expect(financeStoreMock.state.updateTransaction).toHaveBeenCalledWith(
+        'tx-coffee',
+        expect.objectContaining({ tags: ['下午'] })
+      );
+      expect(financeStoreMock.state.updateTransaction).toHaveBeenCalledWith(
+        'tx-tea',
+        expect.objectContaining({ tags: [] })
+      );
+      expect(document.querySelector('.toast')).toHaveTextContent('已从 2 条交易中移除标签“咖啡”。');
+      expect(document.querySelector('.toast')).toHaveFocus();
+    } finally {
+      financeStoreMock.state.categories = originalCategories;
+      financeStoreMock.state.transactions = originalTransactions;
+    }
+  });
   describe('两级分类的折叠', () => {
     const rootCategory = {
       id: 'cat-food',

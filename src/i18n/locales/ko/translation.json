@@ -684,6 +684,8 @@
     "movedToTrashToast": "‘{name}’을(를) 휴지통으로 이동했습니다.",
     "restoredToast": "‘{name}’을(를) 복원했습니다.",
     "undo": "되돌리기",
+    "tagRemovedToast": "{count}건의 거래에서 ‘{label}’ 태그를 제거했습니다.",
+    "tagRemovedPlainToast": "‘{label}’ 태그를 제거했습니다.",
     "moveUp": "위로",
     "negativeBalance": "마이너스 잔액",
     "newCategoryNameAria": "새 분류 이름",

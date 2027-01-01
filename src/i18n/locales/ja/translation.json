@@ -679,6 +679,8 @@
     "movedToTrashToast": "「{name}」をごみ箱へ移動しました。",
     "restoredToast": "「{name}」を復元しました。",
     "undo": "元に戻す",
+    "tagRemovedToast": "「{label}」タグを {count} 件の取引から削除しました。",
+    "tagRemovedPlainToast": "「{label}」タグを削除しました。",
     "moveUp": "上へ",
     "negativeBalance": "マイナス残高",
     "newCategoryNameAria": "新しいカテゴリ名",

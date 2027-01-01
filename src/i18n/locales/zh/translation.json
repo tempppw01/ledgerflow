@@ -3811,6 +3811,8 @@
     "movedToTrashToast": "“{name}”已移入回收站。",
     "restoredToast": "已恢复“{name}”。",
     "undo": "撤销",
+    "tagRemovedToast": "已从 {count} 条交易中移除标签“{label}”。",
+    "tagRemovedPlainToast": "已移除标签“{label}”。",
     "moveUp": "↑ 上移",
     "negativeBalance": "负余额",
     "newCategoryNameAria": "新增分类名称",
