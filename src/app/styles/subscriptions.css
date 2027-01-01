@@ -147,6 +147,10 @@
   margin: 0;
   min-width: 0;
 }
+.subscriptions-form-region {
+  display: grid;
+  gap: var(--vi-section-gap);
+}
 .subscriptions-panel-head {
   margin-bottom: var(--space-4);
 }

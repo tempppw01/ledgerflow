@@ -224,11 +224,28 @@ describe('SubscriptionsPage', () => {
     renderPage();
 
     expect(screen.queryByText('从常用模板开始')).not.toBeInTheDocument();
+    const expandButton = screen.getByRole('button', { name: '新增订阅' });
+    expect(expandButton).toHaveAttribute('aria-expanded', 'false');
+    expect(expandButton).not.toHaveAttribute('aria-controls');
+    expect(document.getElementById('subscription-form-region')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '新增订阅' }));
+    fireEvent.click(expandButton);
 
     expect(screen.getByText('从常用模板开始')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '收起表单' })).toBeInTheDocument();
+    const region = document.getElementById('subscription-form-region');
+    expect(region).toHaveClass('subscriptions-form-region');
+    expect(region).toContainElement(screen.getByText('从常用模板开始'));
+    expect(region?.querySelector('form.subscriptions-form')).toBeTruthy();
+    const collapseButton = screen.getByRole('button', { name: '收起表单' });
+    expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
+    expect(collapseButton).toHaveAttribute('aria-controls', 'subscription-form-region');
+
+    fireEvent.click(collapseButton);
+    expect(screen.queryByText('从常用模板开始')).not.toBeInTheDocument();
+    expect(document.getElementById('subscription-form-region')).toBeNull();
+    const collapsedButton = screen.getByRole('button', { name: '新增订阅' });
+    expect(collapsedButton).toHaveAttribute('aria-expanded', 'false');
+    expect(collapsedButton).not.toHaveAttribute('aria-controls');
   });
 
   it('新增与编辑订阅成功后给出就地状态提示', () => {

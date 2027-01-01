@@ -733,6 +733,7 @@ export function SubscriptionsPage() {
                   type="button"
                   className="subscriptions-form-toggle"
                   aria-expanded={formOpen}
+                  aria-controls={formOpen ? 'subscription-form-region' : undefined}
                   onClick={() => setFormOpen((current) => !current)}
                 >
                   {formOpen
@@ -744,7 +745,7 @@ export function SubscriptionsPage() {
           </div>
 
           {formOpen || editingId ? (
-            <>
+            <div id="subscription-form-region" className="subscriptions-form-region">
               <div
                 className="subscriptions-template-panel"
                 aria-label={tf('subscriptions.form.templatesAria', '订阅预设模板')}
@@ -1083,7 +1084,7 @@ export function SubscriptionsPage() {
                   {saveNotice}
                 </p>
               ) : null}
-            </>
+            </div>
           ) : null}
         </section>
 
