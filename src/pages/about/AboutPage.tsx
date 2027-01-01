@@ -242,7 +242,7 @@ export function AboutPage() {
           <p>{t('about.releases.empty')}</p>
         ) : null}
         {releaseStatus === 'ready' && releases.length > 0 ? (
-          <ol className="about-release-list">
+          <ol id="about-release-list" className="about-release-list">
             {releases.slice(0, showAllReleases ? releases.length : 2).map((release, index) => (
               <li key={release.version} className="about-release-item">
                 <div className="about-release-meta">
@@ -278,6 +278,7 @@ export function AboutPage() {
             type="button"
             className="about-releases-toggle"
             aria-expanded={showAllReleases}
+            aria-controls="about-release-list"
             onClick={() => setShowAllReleases((current) => !current)}
           >
             {showAllReleases

@@ -49,6 +49,7 @@ describe('AboutPage GitHub releases', () => {
     await screen.findByText('Current release summary. See the full notes.');
 
     const list = screen.getByRole('list');
+    expect(list).toHaveAttribute('id', 'about-release-list');
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(within(list).queryByText('Older release summary.')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
@@ -56,9 +57,15 @@ describe('AboutPage GitHub releases', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '展开其余 1 个版本' }));
+    const toggle = screen.getByRole('button', { name: '展开其余 1 个版本' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'about-release-list');
+    fireEvent.click(toggle);
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
     expect(within(list).getByText('Older release summary.')).toBeInTheDocument();
+    expect(toggle).toHaveAccessibleName('收起其他版本');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-controls', 'about-release-list');
   });
 
   it('请求失败时显示错误并可重试', async () => {
