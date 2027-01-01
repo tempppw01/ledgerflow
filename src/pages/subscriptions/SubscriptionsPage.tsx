@@ -263,6 +263,8 @@ export function SubscriptionsPage() {
   const [form, setForm] = useState(DEFAULT_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  /** 新增/保存订阅后的就地反馈;表单保持打开，焦点留在提交按钮上。 */
+  const [saveNotice, setSaveNotice] = useState('');
   /** 移入回收站后的反馈提示;提示消失前点「撤销」可把这条订阅恢复回来。 */
   const [deleteToast, setDeleteToast] = useState<{
     visible: boolean;
@@ -449,6 +451,7 @@ export function SubscriptionsPage() {
     setEditingId(null);
     setError('');
     setErrorField(null);
+    setSaveNotice('');
     setFormOpen(true);
   };
 
@@ -481,6 +484,7 @@ export function SubscriptionsPage() {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    setSaveNotice('');
     const name = form.name.trim();
     const amount = Number(form.amount || '0');
     if (!name) {
@@ -520,17 +524,24 @@ export function SubscriptionsPage() {
       status: form.status
     };
 
+    const notice = fill(
+      editingId
+        ? tf('subscriptions.form.updatedNotice', '已保存“{{name}}”的修改。')
+        : tf('subscriptions.form.createdNotice', '已新增订阅“{{name}}”。'),
+      { name }
+    );
     if (editingId) {
       updateSubscription(editingId, payload);
     } else {
       addSubscription(payload);
     }
-
     resetForm();
+    setSaveNotice(notice);
   };
 
   const startEdit = (item: SubscriptionItem) => {
     setEditingId(item.id);
+    setSaveNotice('');
     setForm({
       name: item.name,
       kind: item.kind,
@@ -1067,6 +1078,11 @@ export function SubscriptionsPage() {
                   ) : null}
                 </div>
               </form>
+              {saveNotice ? (
+                <p className="subscriptions-notice" role="status">
+                  {saveNotice}
+                </p>
+              ) : null}
             </>
           ) : null}
         </section>

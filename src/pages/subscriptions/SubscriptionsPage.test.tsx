@@ -231,6 +231,36 @@ describe('SubscriptionsPage', () => {
     expect(screen.getByRole('button', { name: '收起表单' })).toBeInTheDocument();
   });
 
+  it('新增与编辑订阅成功后给出就地状态提示', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '新增订阅' }));
+    fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'ChatGPT Plus' } });
+    fireEvent.change(screen.getByLabelText('金额'), { target: { value: '20' } });
+    fireEvent.submit(document.querySelector('form.subscriptions-form') as HTMLFormElement);
+
+    expect(financeStoreMock.state.addSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'ChatGPT Plus', amount: 20 })
+    );
+    expect(screen.getByText('已新增订阅“ChatGPT Plus”。')).toHaveAttribute('role', 'status');
+    expect(screen.getByLabelText('名称')).toHaveValue('');
+
+    const card = Array.from(document.querySelectorAll<HTMLElement>('.subscriptions-card')).find(
+      (node) => node.textContent?.includes('Netflix 标准版')
+    ) as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: '更多操作:Netflix 标准版' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '编辑' }));
+    const nameInput = screen.getByLabelText('名称');
+    expect(nameInput).toHaveValue('Netflix 标准版');
+    fireEvent.change(nameInput, { target: { value: 'Netflix 高级版' } });
+    fireEvent.submit(document.querySelector('form.subscriptions-form') as HTMLFormElement);
+
+    expect(financeStoreMock.state.updateSubscription).toHaveBeenCalledWith(
+      'sub-active',
+      expect.objectContaining({ name: 'Netflix 高级版' })
+    );
+    expect(screen.getByText('已保存“Netflix 高级版”的修改。')).toHaveAttribute('role', 'status');
+  });
+
   it('订阅目录支持搜索、分类筛选并把图标与价格预填到表单', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: '新增订阅' }));
