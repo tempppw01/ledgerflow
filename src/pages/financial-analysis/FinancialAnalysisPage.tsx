@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toLocalDateKey } from '../../shared/lib/localDate';
@@ -274,6 +274,7 @@ export function FinancialAnalysisPage() {
   const [aiError, setAiError] = useState('');
   const [aiUpdatedAt, setAiUpdatedAt] = useState('');
   const [aiResult, setAiResult] = useState<AiFinancialAnalysisPayload | null>(null);
+  const aiRequestRef = useRef(0);
 
   const transactions = useFinanceStore((state) => state.transactions);
   const categories = useFinanceStore((state) => state.categories);
@@ -367,6 +368,8 @@ export function FinancialAnalysisPage() {
   );
 
   useEffect(() => {
+    // 统计区间或交易数变化后,旧区间发起的 AI 请求即使晚到也不能再写入结果。
+    aiRequestRef.current += 1;
     setAiResult(null);
     setAiError('');
     setAiUpdatedAt('');
@@ -582,6 +585,8 @@ export function FinancialAnalysisPage() {
 
     setAiStatus('loading');
     setAiError('');
+    const requestId = aiRequestRef.current + 1;
+    aiRequestRef.current = requestId;
 
     try {
       const result = await sendAiChat({
@@ -602,10 +607,12 @@ export function FinancialAnalysisPage() {
         throw new Error(t('financialAnalysis.ai.errorParse'));
       }
 
+      if (requestId !== aiRequestRef.current) return;
       setAiResult(parsed);
       setAiStatus('done');
       setAiUpdatedAt(new Date().toISOString());
     } catch (error) {
+      if (requestId !== aiRequestRef.current) return;
       setAiStatus('error');
       setAiError(error instanceof Error ? error.message : t('financialAnalysis.ai.errorGeneric'));
     }

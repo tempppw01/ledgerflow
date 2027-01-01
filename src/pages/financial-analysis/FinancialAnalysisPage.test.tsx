@@ -666,6 +666,83 @@ describe('FinancialAnalysisPage', () => {
     expect(vi.mocked(sendAiChat)).toHaveBeenCalledTimes(1);
   });
 
+  it('切换统计区间后忽略在途的旧 AI 解读结果', async () => {
+    let releaseFirst: ((value: Awaited<ReturnType<typeof sendAiChat>>) => void) | null = null;
+    vi.mocked(sendAiChat).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        })
+    );
+    financeStoreMock.state = {
+      transactions: [
+        {
+          id: 'tx-ai-range-current',
+          date: '2026-04-20',
+          type: 'expense',
+          categoryId: 'cat-food',
+          accountId: 'acc-cash',
+          amount: 28,
+          note: '咖啡',
+          tags: []
+        },
+        {
+          id: 'tx-ai-range-older',
+          date: '2026-02-10',
+          type: 'expense',
+          categoryId: 'cat-food',
+          accountId: 'acc-cash',
+          amount: 45,
+          note: '聚餐',
+          tags: []
+        }
+      ],
+      categories: [
+        {
+          id: 'cat-food',
+          name: '餐饮',
+          kind: 'expense',
+          color: '#f97316',
+          icon: '🍜',
+          sortOrder: 1
+        }
+      ],
+      accounts: [{ id: 'acc-cash', name: '现金', type: 'cash', initialBalance: 500, balance: 427 }],
+      subscriptions: []
+    };
+    appPreferencesMock.state = { debts: [], repaymentRecords: [], monthlyIncome: 8000 };
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: '生成 AI 解读' }));
+    expect(screen.getByRole('button', { name: '分析中...' })).toBeDisabled();
+
+    // 请求还在途时切换到近 90 天:旧区间的结果晚到后不能显示在新区间下。
+    fireEvent.click(screen.getByRole('button', { name: '近90天' }));
+    await act(async () => {
+      releaseFirst?.({
+        content: JSON.stringify({
+          summary: '旧区间 AI 解读',
+          past: ['旧区间过去'],
+          present: ['旧区间现在'],
+          future: ['旧区间未来'],
+          actions: [],
+          behavior: {
+            summary: '旧区间行为',
+            habits: ['旧区间习惯'],
+            avoidable: ['旧区间可优化'],
+            profile: '旧区间画像',
+            confidenceNote: '旧区间样本说明'
+          }
+        })
+      });
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText('旧区间 AI 解读')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '生成 AI 解读' })).toBeEnabled();
+    expect(screen.getByText(/待分析/)).toBeInTheDocument();
+  });
+
   it('应在过去周期有支出流水时展示过去复盘内容', () => {
     financeStoreMock.state = {
       transactions: [
