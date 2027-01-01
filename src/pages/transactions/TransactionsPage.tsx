@@ -615,6 +615,7 @@ export function TransactionsPage() {
   const bulkAiRecategorizingRef = useRef(false);
   const bulkAiCancelRequestedRef = useRef(false);
   const bulkAiAbortControllersRef = useRef<Set<AbortController>>(new Set());
+  const singleAiRequestRef = useRef(0);
 
   const dateRange = useMemo(() => resolveDateRange(filters), [filters]);
 
@@ -2070,15 +2071,19 @@ export function TransactionsPage() {
     signal?: AbortSignal
   ): Promise<'changed' | 'unchanged' | 'fallback-changed' | 'aborted'> => {
     const fallbackRecategorize = () => {
+      // AI 请求期间流水可能已被编辑或删除:回退推断与写回都以最新行内容为准,
+      // 不能用发起请求时的旧快照覆盖用户刚保存的修改。
+      const latest = useFinanceStore.getState().transactions.find((item) => item.id === tx.id);
+      if (!latest) return false;
       // 回退推断必须和导入、单条建议共用同一套用户规则;旧的静态关键词表
       // 只作为规则未命中时的兜底,不能反过来覆盖用户明确教过的分类。
       const ruleSuggestion = suggestCategoryFromRules(
         {
-          type: tx.type,
-          note: tx.note || '',
-          merchantOrderNo: tx.merchantOrderNo,
-          orderNo: tx.orderNo,
-          amount: tx.amount
+          type: latest.type,
+          note: latest.note || '',
+          merchantOrderNo: latest.merchantOrderNo,
+          orderNo: latest.orderNo,
+          amount: latest.amount
         },
         categoryLearningRules
       );
@@ -2087,14 +2092,14 @@ export function TransactionsPage() {
           ? ruleSuggestion.categoryId
           : '';
       const nextCategoryId =
-        ruleCategoryId || inferCategoryIdByTransaction(tx, categories, tx.categoryId);
-      if (!nextCategoryId || nextCategoryId === tx.categoryId) {
+        ruleCategoryId || inferCategoryIdByTransaction(latest, categories, latest.categoryId);
+      if (!nextCategoryId || nextCategoryId === latest.categoryId) {
         return false;
       }
       const appliedRuleId = ruleCategoryId ? ruleSuggestion?.ruleId || '' : '';
       updateTransaction(
-        tx.id,
-        { ...tx, categoryId: nextCategoryId },
+        latest.id,
+        { ...latest, categoryId: nextCategoryId },
         { skipCategoryLearning: true }
       );
       if (appliedRuleId) {
@@ -2154,13 +2159,21 @@ export function TransactionsPage() {
       if (!suggestedName || !matchedId) {
         return fallbackRecategorize() ? 'fallback-changed' : 'unchanged';
       }
+      const latest = useFinanceStore.getState().transactions.find((item) => item.id === tx.id);
+      if (!latest) {
+        return 'unchanged';
+      }
       // 大模型明确选中了交易当前分类(提示词也要求不确定时返回当前分类),
       // 这是「保持不变」的有效答案,不能再用回退规则把它改到别的分类。
-      if (matchedId === tx.categoryId) {
+      if (matchedId === latest.categoryId) {
         return 'unchanged';
       }
 
-      updateTransaction(tx.id, { ...tx, categoryId: matchedId }, { skipCategoryLearning: true });
+      updateTransaction(
+        latest.id,
+        { ...latest, categoryId: matchedId },
+        { skipCategoryLearning: true }
+      );
       return 'changed';
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -3599,10 +3612,17 @@ export function TransactionsPage() {
         onAiRecategorize={() => {
           if (!selected) return;
 
-          setAiRecategorizingId(selected.id);
+          const targetId = selected.id;
+          const requestId = singleAiRequestRef.current + 1;
+          singleAiRequestRef.current = requestId;
+          setAiRecategorizingId(targetId);
 
           void recategorizeByAi(selected)
             .then((result) => {
+              // 请求期间目标流水被删除时,不提示「已完成重分类」。
+              if (!useFinanceStore.getState().transactions.some((item) => item.id === targetId)) {
+                return;
+              }
               if (result === 'changed') {
                 showToast(tf('txPage.ai.singleApplied', '已按大模型建议完成重分类。'), 'success');
                 return;
@@ -3620,7 +3640,11 @@ export function TransactionsPage() {
               );
             })
             .finally(() => {
-              setAiRecategorizingId(null);
+              // 用户可能已关闭详情并给另一条流水发起 AI 重分类;旧请求结束
+              // 不能把新请求的加载状态清掉。
+              if (requestId === singleAiRequestRef.current) {
+                setAiRecategorizingId(null);
+              }
             });
         }}
         onAttachmentUploaded={handleAttachmentUploaded}
