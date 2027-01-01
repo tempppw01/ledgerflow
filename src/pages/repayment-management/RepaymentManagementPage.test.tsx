@@ -482,6 +482,8 @@ describe('RepaymentManagementPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
     expect(appPreferencesMock.state.removeDebt).toHaveBeenCalledWith('debt-delete-confirm');
+    expect(document.querySelector('.toast')).toHaveTextContent('已删除负债记录“待确认删除贷款”。');
+    expect(document.querySelector('.toast')).toHaveFocus();
   });
 
   it('应显示当前负债在进行中项目里的年化利率排名', () => {
@@ -971,6 +973,8 @@ describe('RepaymentManagementPage', () => {
       'debt-1',
       expect.objectContaining({ status: 'settled', balance: 0 })
     );
+    expect(document.querySelector('.toast')).toHaveTextContent('已结清“招商银行信用卡”。');
+    expect(document.querySelector('.toast')).toHaveFocus();
   });
 
   it('结清可以取消,取消后什么都不动', () => {

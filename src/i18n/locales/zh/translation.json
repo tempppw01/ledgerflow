@@ -3671,7 +3671,8 @@
       "title": "删除负债记录",
       "description": "确定删除“{name}”吗?删除后无法恢复。",
       "confirm": "确认删除",
-      "cancel": "取消"
+      "cancel": "取消",
+      "success": "已删除负债记录“{name}”。"
     },
     "actualAmount": "实际还款金额",
     "noteAria": "备注",
@@ -3692,7 +3693,8 @@
     "settleDebt": {
       "title": "结清这笔负债",
       "description": "确定把“{name}”标记为已结清吗?剩余本金 {amount} 会清零,且不能撤回。",
-      "confirm": "确认结清"
+      "confirm": "确认结清",
+      "success": "已结清“{name}”。"
     }
   },
   "categoriesAccounts": {

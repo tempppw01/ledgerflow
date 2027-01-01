@@ -3686,7 +3686,8 @@
       "title": "Delete debt record",
       "description": "Delete \"{name}\"? This cannot be undone.",
       "confirm": "Delete",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "success": "Deleted debt record “{name}”."
     },
     "actualAmount": "Actual repayment amount",
     "noteAria": "Note",
@@ -3707,7 +3708,8 @@
     "settleDebt": {
       "title": "Settle this debt",
       "description": "Mark “{name}” as settled? The remaining principal of {amount} will be reset to zero and cannot be undone.",
-      "confirm": "Settle"
+      "confirm": "Settle",
+      "success": "Settled “{name}”."
     }
   },
   "categoriesAccounts": {

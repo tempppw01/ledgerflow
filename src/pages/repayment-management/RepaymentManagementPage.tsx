@@ -1368,6 +1368,8 @@ export function RepaymentManagementPage() {
   /* 错误出在哪个字段上;null 表示没有单一字段(例如「手动还款计划一条都没填」)。 */
   const [debtFormErrorField, setDebtFormErrorField] = useState<DebtFormErrorField[]>([]);
   const [debtToastVisible, setDebtToastVisible] = useState(false);
+  /** 删除/结清负债后的结果反馈;触发按钮(或整张卡片)会消失,所以让提示接管焦点。 */
+  const [debtActionToast, setDebtActionToast] = useState({ visible: false, message: '' });
   const [repaymentRecordToastVisible, setRepaymentRecordToastVisible] = useState(false);
   const [repaymentRecordToastMessage, setRepaymentRecordToastMessage] = useState('还款记录已添加');
   const [repaymentRecordToastVariant, setRepaymentRecordToastVariant] = useState<
@@ -1833,9 +1835,17 @@ export function RepaymentManagementPage() {
   function confirmDebtDeletion(): void {
     if (!debtPendingDeletion) return;
     const deletedDebtId = debtPendingDeletion.id;
+    const deletedDebtName = debtPendingDeletion.name;
     removeDebt(deletedDebtId);
     if (selectedDebtId === deletedDebtId) setSelectedDebtId('');
     setDebtPendingDeletion(null);
+    setDebtActionToast({
+      visible: true,
+      message: tf('repayment.deleteDebt.success', '已删除负债记录“{name}”。').replace(
+        '{name}',
+        deletedDebtName
+      )
+    });
   }
 
   /*
@@ -1856,12 +1866,20 @@ export function RepaymentManagementPage() {
 
   function confirmDebtSettlement(): void {
     if (!debtPendingSettlement) return;
+    const settledDebtName = debtPendingSettlement.name;
     updateDebt(debtPendingSettlement.id, {
       ...debtPendingSettlement,
       status: 'settled',
       balance: 0
     });
     setDebtPendingSettlement(null);
+    setDebtActionToast({
+      visible: true,
+      message: tf('repayment.settleDebt.success', '已结清“{name}”。').replace(
+        '{name}',
+        settledDebtName
+      )
+    });
   }
 
   useEffect(() => {
@@ -5111,6 +5129,14 @@ export function RepaymentManagementPage() {
           variant={repaymentRecordToastVariant}
           duration={1600}
           onClose={() => setRepaymentRecordToastVisible(false)}
+        />
+        <Toast
+          visible={debtActionToast.visible}
+          message={debtActionToast.message}
+          variant="success"
+          duration={2600}
+          focusOnShow
+          onClose={() => setDebtActionToast((prev) => ({ ...prev, visible: false }))}
         />
         <ConfirmDialog
           open={quickRepaymentPending !== null}
