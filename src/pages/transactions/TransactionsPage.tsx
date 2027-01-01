@@ -1405,6 +1405,9 @@ export function TransactionsPage() {
     if (!file || !activeSource) {
       return;
     }
+    // 上一次导入完成报告只属于那一次导入;新一次文件一旦开始处理就清掉,
+    // 否则新的预检/失败提示条上仍会出现「复制报告」,复制到的却是旧报告。
+    setImportReportText('');
     setImportPreviewQuery('');
     setImportPreviewSourceFilter('all');
 

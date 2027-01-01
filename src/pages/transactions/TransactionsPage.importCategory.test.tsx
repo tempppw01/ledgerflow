@@ -386,4 +386,31 @@ describe('交易页 · 账单导入分类与来源', () => {
     expect(rows[0].querySelector('.import-confirm-all-index')?.textContent).toBe('205');
     expect(rows[0].textContent).toContain('备注204');
   });
+
+  it('开始新的导入后不再提供复制上一次的成功报告', async () => {
+    renderPage();
+    const importOnce = async () => {
+      fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+      fireEvent.click(screen.getByRole('button', { name: '导入微信' }));
+      const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+      const file = {
+        name: 'wechat-bill.csv',
+        arrayBuffer: async () => new TextEncoder().encode(csv).buffer
+      } as unknown as File;
+      fireEvent.change(fileInput, { target: { files: [file] } });
+      return screen.findByRole('dialog', { name: '第 2 步：导入预检确认' });
+    };
+
+    const firstDialog = await importOnce();
+    fireEvent.click(
+      within(firstDialog).getByRole('button', { name: '确认进入第 3 步（写入账本）' })
+    );
+    await waitFor(() => {
+      expect(useFinanceStore.getState().transactions).toHaveLength(3);
+    });
+    expect(screen.getByRole('button', { name: '复制报告' })).toBeTruthy();
+
+    await importOnce();
+    expect(screen.queryByRole('button', { name: '复制报告' })).toBeNull();
+  });
 });
