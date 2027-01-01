@@ -21,6 +21,8 @@ import {
   PanelLeftOpen,
   Plus,
   ReceiptText,
+  Search,
+  Settings,
   TrendingUp,
   Trash,
   Trash2,
@@ -69,6 +71,8 @@ import { ScrollProgressBar } from './ScrollProgressBar';
 import { NavIcon } from './NavIcon';
 import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog';
 import { resolveGlobalShortcut } from '../../shared/config/keyboardShortcuts';
+import { CommandPalette } from './CommandPalette';
+import { COMMAND_PALETTE_ROUTE_KEYWORDS, type CommandPaletteEntry } from './commandPaletteModel';
 
 type NavItem = { label: string; to: string; icon: LucideIcon; end?: boolean };
 const SIDEBAR_KEY = 'ledgerflow-sidebar-v1';
@@ -129,6 +133,7 @@ export function AppLayout() {
   }, [collapsed, sidebarWidth]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
   const [settingsOverlayOpen, setSettingsOverlayOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'memory' | 'skills' | undefined>();
@@ -483,9 +488,17 @@ export function AppLayout() {
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+
+      // Ctrl/⌘+K:命令面板。在输入框里也生效(搜索页边输边跳),但任何弹层/菜单打开时不叠加。
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        if (document.querySelector('[aria-modal="true"], [role="menu"]')) return;
+        event.preventDefault();
+        setCommandPaletteOpen(true);
+        return;
+      }
+
       if (
-        event.defaultPrevented ||
-        event.isComposing ||
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
@@ -532,7 +545,7 @@ export function AppLayout() {
   }, [isDemo, navigate, location.pathname]);
 
   useEffect(() => {
-    if (mobileNavOpen || settingsOverlayOpen || shortcutsDialogOpen) {
+    if (mobileNavOpen || settingsOverlayOpen || shortcutsDialogOpen || commandPaletteOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -540,11 +553,12 @@ export function AppLayout() {
     return () => {
       document.body.style.overflow = '';
     };
-  }, [mobileNavOpen, settingsOverlayOpen, shortcutsDialogOpen]);
+  }, [mobileNavOpen, settingsOverlayOpen, shortcutsDialogOpen, commandPaletteOpen]);
 
   useEffect(() => {
     setSettingsOverlayOpen(false);
     setAccountMenuOpen(false);
+    setCommandPaletteOpen(false);
   }, [location.pathname]);
 
   /*
@@ -640,6 +654,90 @@ export function AppLayout() {
   const closeSettingsOverlay = () => {
     setSettingsOverlayOpen(false);
   };
+
+  const paletteShortcutLabel =
+    typeof navigator !== 'undefined' &&
+    /Mac|iPhone|iPad|iPod/i.test(`${navigator.platform || ''} ${navigator.userAgent || ''}`)
+      ? '⌘K'
+      : 'Ctrl K';
+
+  /*
+   * 命令面板条目:顶部是快捷操作,下面是侧栏与账号菜单里的全部页面。
+   * 每个页面带上所属分组做副标题,并补充路径、英文名与常见中文别称做检索词。
+   */
+  const commandPaletteEntries: CommandPaletteEntry[] = [
+    {
+      id: 'action-new-transaction',
+      group: 'actions',
+      label: tf('layout.palette.newTransaction', '记一笔'),
+      subtitle: tf('layout.palette.newTransactionHint', '打开快速记账抽屉'),
+      keywords: ['new', 'add', 'quick', 'transaction', '记一笔', '记账', '快速记账'],
+      icon: Plus,
+      shortcut: 'N',
+      action: 'newTransaction'
+    },
+    ...(!isDemo
+      ? [
+          {
+            id: 'action-settings',
+            group: 'actions' as const,
+            label: tf('layout.palette.settings', '账号设置'),
+            subtitle: tf('layout.palette.settingsHint', '个人资料、账户安全与偏好设置'),
+            keywords: [
+              'settings',
+              'preferences',
+              'account',
+              'profile',
+              'security',
+              '设置',
+              '账号',
+              '偏好'
+            ],
+            icon: Settings,
+            action: 'settings' as const
+          }
+        ]
+      : []),
+    {
+      id: 'action-shortcuts',
+      group: 'actions',
+      label: tf('layout.palette.shortcutsAction', '键盘快捷键'),
+      subtitle: tf('layout.palette.shortcutsActionHint', '查看全部快捷键'),
+      keywords: ['shortcuts', 'keyboard', 'keys', '快捷键', '键盘'],
+      icon: Keyboard,
+      shortcut: '?',
+      action: 'showShortcuts'
+    },
+    ...navSections.flatMap((section) =>
+      section.items.map((item) => ({
+        id: `page-${item.to}`,
+        group: 'pages' as const,
+        label: item.label,
+        subtitle: section.title,
+        keywords: [item.to, ...(COMMAND_PALETTE_ROUTE_KEYWORDS[item.to] ?? [])],
+        icon: item.icon,
+        to: item.to
+      }))
+    ),
+    ...accountLinks.map((item) => ({
+      id: `page-${item.to}`,
+      group: 'pages' as const,
+      label: item.label,
+      subtitle: tf('layout.palette.more', '更多'),
+      keywords: [item.to, ...(COMMAND_PALETTE_ROUTE_KEYWORDS[item.to] ?? [])],
+      icon: item.icon,
+      to: item.to
+    })),
+    {
+      id: 'page-/global-memory',
+      group: 'pages',
+      label: tf('nav.globalMemory', '全局记忆'),
+      subtitle: tf('nav.aiTools', 'AI 工具'),
+      keywords: ['/global-memory', ...(COMMAND_PALETTE_ROUTE_KEYWORDS['/global-memory'] ?? [])],
+      icon: Archive,
+      to: '/global-memory'
+    }
+  ];
 
   return (
     <div
@@ -828,6 +926,22 @@ export function AppLayout() {
           </div>
 
           <div className="topbar-right">
+            <button
+              type="button"
+              className="topbar-palette-trigger"
+              onClick={() => setCommandPaletteOpen(true)}
+              aria-label={tf('layout.palette.open', '搜索或跳转')}
+              title={tf('layout.palette.openTitle', '搜索或跳转（Ctrl / ⌘ + K）')}
+              aria-keyshortcuts="Control+K Meta+K"
+            >
+              <Search size={16} aria-hidden="true" />
+              <span className="topbar-palette-label">
+                {tf('layout.palette.open', '搜索或跳转')}
+              </span>
+              <kbd className="topbar-palette-kbd" aria-hidden="true">
+                {paletteShortcutLabel}
+              </kbd>
+            </button>
             {location.pathname !== '/' && !location.pathname.startsWith('/transactions') ? (
               <button
                 type="button"
@@ -1159,6 +1273,30 @@ export function AppLayout() {
         open={shortcutsDialogOpen}
         isDemo={Boolean(isDemo)}
         onClose={() => setShortcutsDialogOpen(false)}
+      />
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        entries={commandPaletteEntries}
+        onClose={() => setCommandPaletteOpen(false)}
+        onSelect={(entry) => {
+          setCommandPaletteOpen(false);
+          if (entry.to) {
+            navigate(entry.to);
+            return;
+          }
+          if (entry.action === 'newTransaction') {
+            navigate('/transactions?quickAdd=1&entry=palette');
+            return;
+          }
+          if (entry.action === 'settings') {
+            openSettingsOverlay();
+            return;
+          }
+          if (entry.action === 'showShortcuts') {
+            setShortcutsDialogOpen(true);
+          }
+        }}
       />
     </div>
   );

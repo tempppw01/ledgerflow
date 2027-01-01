@@ -200,6 +200,27 @@
       "databaseSettings": "备份设置",
       "showShortcuts": "打开本快捷键说明",
       "pauseHint": "在输入框、文本域或下拉框里输入时，这些快捷键会自动停用。"
+    },
+    "palette": {
+      "title": "搜索或跳转",
+      "open": "搜索或跳转",
+      "openTitle": "搜索或跳转（Ctrl / ⌘ + K）",
+      "placeholder": "搜索页面或操作…",
+      "close": "关闭搜索",
+      "groupActions": "快捷操作",
+      "groupPages": "页面",
+      "empty": "没有找到匹配的页面或操作",
+      "emptyHint": "换个关键词试试，或按 Esc 关闭。",
+      "newTransaction": "记一笔",
+      "newTransactionHint": "打开快速记账抽屉",
+      "settings": "账号设置",
+      "settingsHint": "个人资料、账户安全与偏好设置",
+      "shortcutsAction": "键盘快捷键",
+      "shortcutsActionHint": "查看全部快捷键",
+      "more": "更多",
+      "footerNavigate": "选择",
+      "footerSelect": "打开",
+      "footerClose": "关闭"
     }
   },
   "nav": {

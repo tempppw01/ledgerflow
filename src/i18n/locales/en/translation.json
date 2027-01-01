@@ -200,6 +200,27 @@
       "databaseSettings": "Backup settings",
       "showShortcuts": "Open this shortcut guide",
       "pauseHint": "These shortcuts pause while you type in an input, textarea or select."
+    },
+    "palette": {
+      "title": "Search or jump to",
+      "open": "Search or jump to",
+      "openTitle": "Search or jump to (Ctrl / ⌘ + K)",
+      "placeholder": "Search pages or actions…",
+      "close": "Close search",
+      "groupActions": "Quick actions",
+      "groupPages": "Pages",
+      "empty": "No matching pages or actions",
+      "emptyHint": "Try another keyword, or press Esc to close.",
+      "newTransaction": "Add a transaction",
+      "newTransactionHint": "Open the quick-add drawer",
+      "settings": "Account settings",
+      "settingsHint": "Profile, account security and preferences",
+      "shortcutsAction": "Keyboard shortcuts",
+      "shortcutsActionHint": "View all shortcuts",
+      "more": "More",
+      "footerNavigate": "Select",
+      "footerSelect": "Open",
+      "footerClose": "Close"
     }
   },
   "nav": {

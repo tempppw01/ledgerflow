@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Keyboard, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDialogFocus } from '../../shared/lib/useDialogFocus';
-import { listVisibleShortcuts } from '../../shared/config/keyboardShortcuts';
+import { listGuideShortcuts } from '../../shared/config/keyboardShortcuts';
 
 interface KeyboardShortcutsDialogProps {
   open: boolean;
@@ -22,7 +22,7 @@ export function KeyboardShortcutsDialog({ open, isDemo, onClose }: KeyboardShort
 
   if (!open) return null;
 
-  const shortcuts = listVisibleShortcuts({ isDemo });
+  const shortcuts = listGuideShortcuts({ isDemo });
 
   return (
     <div className="shortcuts-overlay" role="presentation" onClick={onClose}>

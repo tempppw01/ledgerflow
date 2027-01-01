@@ -30,6 +30,24 @@ export interface GlobalShortcut {
   demoHidden?: boolean;
 }
 
+/**
+ * 组合键快捷键的展示条目:与单键快捷键共用同一张「快捷键说明」列表,
+ * 但不参与 resolveGlobalShortcut 的单键匹配(由 AppLayout 单独处理 Ctrl/⌘+K)。
+ */
+export interface ShortcutGuideItem {
+  id: string;
+  key: string;
+  labelKey: string;
+  defaultLabel: string;
+}
+
+export const PALETTE_SHORTCUT: ShortcutGuideItem = {
+  id: 'commandPalette',
+  key: 'Ctrl / ⌘ + K',
+  labelKey: 'layout.palette.open',
+  defaultLabel: '搜索或跳转'
+};
+
 export const GLOBAL_SHORTCUTS: readonly GlobalShortcut[] = [
   {
     id: 'newTransaction',
@@ -109,4 +127,9 @@ export function resolveGlobalShortcut(
 /** 说明弹层里实际展示的条目:演示模式隐藏「备份设置」。 */
 export function listVisibleShortcuts(options: { isDemo: boolean }): GlobalShortcut[] {
   return GLOBAL_SHORTCUTS.filter((item) => !(item.demoHidden && options.isDemo));
+}
+
+/** 快捷键说明(帮助页与「?」弹层)展示的完整列表:组合键在前,单键在后。 */
+export function listGuideShortcuts(options: { isDemo: boolean }): ShortcutGuideItem[] {
+  return [PALETTE_SHORTCUT, ...listVisibleShortcuts(options)];
 }

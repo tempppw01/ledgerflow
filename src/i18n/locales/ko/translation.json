@@ -119,6 +119,27 @@
       "databaseSettings": "백업 설정",
       "showShortcuts": "이 단축키 안내 열기",
       "pauseHint": "입력창, 텍스트 영역, 선택 상자에 입력하는 동안에는 단축키가 일시 중지됩니다."
+    },
+    "palette": {
+      "title": "검색 또는 이동",
+      "open": "검색 또는 이동",
+      "openTitle": "검색 또는 이동 (Ctrl / ⌘ + K)",
+      "placeholder": "페이지 또는 작업 검색…",
+      "close": "검색 닫기",
+      "groupActions": "빠른 작업",
+      "groupPages": "페이지",
+      "empty": "일치하는 페이지나 작업이 없습니다",
+      "emptyHint": "다른 키워드를 입력하거나 Esc로 닫으세요.",
+      "newTransaction": "거래 기록",
+      "newTransactionHint": "빠른 기록 열기",
+      "settings": "계정 설정",
+      "settingsHint": "프로필, 계정 보안 및 환경 설정",
+      "shortcutsAction": "키보드 단축키",
+      "shortcutsActionHint": "모든 단축키 보기",
+      "more": "더보기",
+      "footerNavigate": "선택",
+      "footerSelect": "열기",
+      "footerClose": "닫기"
     }
   },
   "nav": {

@@ -24,11 +24,12 @@ describe('KeyboardShortcutsDialog', () => {
 
     const dialog = screen.getByRole('dialog', { name: '键盘快捷键' });
     expect(dialog).toBeTruthy();
+    expect(screen.getByText('搜索或跳转')).toBeTruthy();
     expect(screen.getByText('记一笔')).toBeTruthy();
     expect(screen.getByText('备份设置')).toBeTruthy();
     expect(screen.getByText('打开本快捷键说明')).toBeTruthy();
     const keys = Array.from(dialog.querySelectorAll('kbd')).map((node) => node.textContent);
-    expect(keys).toEqual(['N', 'B', 'A', 'G', '/', 'H', 'D', '?']);
+    expect(keys).toEqual(['Ctrl / ⌘ + K', 'N', 'B', 'A', 'G', '/', 'H', 'D', '?']);
   });
 
   it('演示模式隐藏「备份设置」这一行', () => {

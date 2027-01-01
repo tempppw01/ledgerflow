@@ -114,6 +114,27 @@
       "databaseSettings": "バックアップ設定",
       "showShortcuts": "このショートカット一覧を開く",
       "pauseHint": "入力欄・テキストエリア・選択リストで入力している間は無効になります。"
+    },
+    "palette": {
+      "title": "検索または移動",
+      "open": "検索または移動",
+      "openTitle": "検索または移動（Ctrl / ⌘ + K）",
+      "placeholder": "ページや操作を検索…",
+      "close": "検索を閉じる",
+      "groupActions": "クイック操作",
+      "groupPages": "ページ",
+      "empty": "一致するページや操作はありません",
+      "emptyHint": "別のキーワードを試すか、Esc で閉じてください。",
+      "newTransaction": "取引を記録",
+      "newTransactionHint": "クイック記帳を開く",
+      "settings": "アカウント設定",
+      "settingsHint": "プロフィール・セキュリティ・環境設定",
+      "shortcutsAction": "キーボードショートカット",
+      "shortcutsActionHint": "すべてのショートカットを表示",
+      "more": "その他",
+      "footerNavigate": "選択",
+      "footerSelect": "開く",
+      "footerClose": "閉じる"
     }
   },
   "nav": {

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, DatabaseBackup, ReceiptText, CalendarDays, Wallet } from 'lucide-react';
 import { useDemoMode } from '../../features/auth/ui/demoMode';
-import { listVisibleShortcuts } from '../../shared/config/keyboardShortcuts';
+import { listGuideShortcuts } from '../../shared/config/keyboardShortcuts';
 
 const guideSections = [
   {
@@ -88,7 +88,7 @@ export function HelpPage() {
           <p>{t('layout.shortcuts.subtitle')}</p>
         </header>
         <ul className="shortcuts-list">
-          {listVisibleShortcuts({ isDemo }).map((item) => (
+          {listGuideShortcuts({ isDemo }).map((item) => (
             <li key={item.id} className="shortcuts-row">
               <span className="shortcuts-label">{t(item.labelKey, item.defaultLabel)}</span>
               <kbd className="shortcuts-key">{item.key}</kbd>
