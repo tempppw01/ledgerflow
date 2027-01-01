@@ -490,6 +490,7 @@
       "title": "거래 기록",
       "done": "완료",
       "saveAndNext": "추가 기록",
+      "saveShortcutHint": "저장 (Ctrl / ⌘ + Enter)",
       "typeGroupAria": "거래 유형",
       "expense": "지출",
       "income": "수입",

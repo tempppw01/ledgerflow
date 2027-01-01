@@ -1438,14 +1438,19 @@ export function TransactionsPage() {
     const message =
       uncategorized > 0
         ? tf(
-            'txPage.undo.restoredUncategorized',
+            restored === 1
+              ? 'txPage.undo.restoredUncategorizedOne'
+              : 'txPage.undo.restoredUncategorized',
             '已恢复 {{count}} 条交易，其中 {{uncategorized}} 条因原分类不可用恢复为未分类。'
           )
             .split('{{count}}')
             .join(String(restored))
             .split('{{uncategorized}}')
             .join(String(uncategorized))
-        : tf('txPage.undo.restored', '已恢复 {{count}} 条交易。')
+        : tf(
+            restored === 1 ? 'txPage.undo.restoredOne' : 'txPage.undo.restored',
+            '已恢复 {{count}} 条交易。'
+          )
             .split('{{count}}')
             .join(String(restored));
     showToast(message, uncategorized > 0 ? 'warning' : 'success');

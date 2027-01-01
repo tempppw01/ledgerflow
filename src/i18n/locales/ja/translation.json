@@ -485,6 +485,7 @@
       "title": "記帳",
       "done": "完了",
       "saveAndNext": "続けて記帳",
+      "saveShortcutHint": "保存（Ctrl / ⌘ + Enter）",
       "typeGroupAria": "取引の種類",
       "expense": "支出",
       "income": "収入",

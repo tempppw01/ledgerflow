@@ -4459,8 +4459,10 @@
       "movedPrefix": "Moved ",
       "movedSuffix": " transaction(s) to the recycle bin.",
       "movedSingle": "The transaction was moved to the recycle bin.",
-      "restored": "Restored {{count}} transaction(s).",
-      "restoredUncategorized": "Restored {{count}} transaction(s); {{uncategorized}} of them became uncategorized because the original category is unavailable.",
+      "restored": "Restored {{count}} transactions.",
+      "restoredOne": "Restored {{count}} transaction.",
+      "restoredUncategorized": "Restored {{count}} transactions; {{uncategorized}} of them became uncategorized because the original category is unavailable.",
+      "restoredUncategorizedOne": "Restored {{count}} transaction; {{uncategorized}} became uncategorized because the original category is unavailable.",
       "nothingToRestore": "Nothing to restore — it may no longer be in the recycle bin."
     },
     "import": {
