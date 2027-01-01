@@ -106,6 +106,16 @@ export function GlobalMemoryPage() {
           <div>
             <p className="global-memory-eyebrow">{t('globalMemory.eyebrow')}</p>
             <h2>{t('globalMemory.title')}</h2>
+            {/*
+             * 筛选下拉框一改,列表就即时重排;没有这块常驻状态区,读屏听不到匹配数量
+             * 的变化,也听不到筛选把结果变成了 0 条。数量为 0 时仍保持挂载并播报 0。
+             */}
+            <p role="status" aria-live="polite">
+              {t(
+                filtered.length === 1 ? 'globalMemory.resultCountOne' : 'globalMemory.resultCount',
+                { count: filtered.length }
+              )}
+            </p>
           </div>
           <div className="global-memory-filters">
             <label className="field">

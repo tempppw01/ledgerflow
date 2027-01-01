@@ -1741,6 +1741,8 @@
   "globalMemory": {
     "eyebrow": "Global memory",
     "title": "Your preferences",
+    "resultCount": "Showing {{count}} memories",
+    "resultCountOne": "Showing {{count}} memory",
     "filters": {
       "all": "All",
       "contentLabel": "Filter by content",

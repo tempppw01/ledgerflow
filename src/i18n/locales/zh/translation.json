@@ -1726,6 +1726,8 @@
   "globalMemory": {
     "eyebrow": "全局记忆",
     "title": "你的偏好",
+    "resultCount": "当前显示 {{count}} 条记忆",
+    "resultCountOne": "当前显示 {{count}} 条记忆",
     "filters": {
       "all": "全部",
       "contentLabel": "按内容筛选",

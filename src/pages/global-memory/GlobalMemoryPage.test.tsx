@@ -129,4 +129,21 @@ describe('GlobalMemoryPage', () => {
     expect(toast).not.toHaveFocus();
     expect(screen.getByRole('button', { name: '取消置顶' })).toHaveFocus();
   });
+
+  it('筛选条件变化时在同一状态区播报匹配数量，包括 0 条', async () => {
+    render(<GlobalMemoryPage />);
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toHaveTextContent('当前显示 2 条记忆');
+
+    await userEvent.selectOptions(screen.getByLabelText('按内容筛选'), 'risk_preference');
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('当前显示 0 条记忆');
+    expect(screen.getByText('当前没有符合条件的记忆')).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('按内容筛选'), 'user_preference');
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('当前显示 2 条记忆');
+  });
 });
