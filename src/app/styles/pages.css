@@ -2702,6 +2702,14 @@
   line-height: 1.2;
 }
 
+.financial-analysis-market-bar-item strong.is-positive {
+  color: var(--color-income-text);
+}
+
+.financial-analysis-market-bar-item strong.is-negative {
+  color: var(--color-expense-text);
+}
+
 .financial-analysis-market-bar-track {
   /* 柱子从中线向两侧生长,所以可用高度只有轨道的一半;--bar-max 需要与
      FinancialAnalysisPage.tsx 的 MARKET_BAR_MAX_HEIGHT 保持一致。 */
@@ -2748,27 +2756,6 @@
 
 .financial-analysis-market-bar-track i.is-expense {
   background: var(--color-expense);
-}
-
-.financial-analysis-market-bar-track b {
-  position: absolute;
-  right: 7px;
-  bottom: 7px;
-  left: 7px;
-  z-index: 2;
-  overflow: hidden;
-  font-size: 10px;
-  line-height: 1.1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.financial-analysis-market-bar-track b.is-positive {
-  color: var(--color-income-text);
-}
-
-.financial-analysis-market-bar-track b.is-negative {
-  color: var(--color-expense-text);
 }
 
 .financial-analysis-range-switcher button,
@@ -3455,7 +3442,7 @@
   }
 
   .financial-analysis-market-bar-item span,
-  .financial-analysis-market-bar-track b {
+  .financial-analysis-market-bar-item strong {
     font-size: 11px;
   }
 

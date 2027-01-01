@@ -774,10 +774,10 @@ export function FinancialAnalysisPage() {
                       )}px`
                     }}
                   />
-                  <b className={item.net >= 0 ? 'is-positive' : 'is-negative'}>
-                    {formatCurrency(item.net)}
-                  </b>
                 </div>
+                <strong className={item.net >= 0 ? 'is-positive' : 'is-negative'}>
+                  {formatCurrency(item.net)}
+                </strong>
                 <small>
                   {t('financialAnalysis.market.incomeShort', {
                     amount: formatCurrency(item.income)

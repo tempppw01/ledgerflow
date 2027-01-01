@@ -989,4 +989,48 @@ describe('FinancialAnalysisPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '去 AI 助手' }));
     expect(navigateMock).toHaveBeenCalledWith('/assistant');
   });
+
+  it('月度收支柱状图的净额文字独立于柱子轨道,不与柱子重叠', () => {
+    financeStoreMock.state = {
+      transactions: [
+        {
+          id: 'tx-bar-expense',
+          date: '2026-04-20',
+          type: 'expense',
+          categoryId: 'cat-food',
+          accountId: 'acc-cash',
+          amount: 120,
+          note: '餐饮',
+          tags: []
+        }
+      ],
+      categories: [
+        {
+          id: 'cat-food',
+          name: '餐饮',
+          kind: 'expense',
+          color: '#f97316',
+          icon: '🍜',
+          sortOrder: 1
+        }
+      ],
+      accounts: [{ id: 'acc-cash', name: '现金', type: 'cash', initialBalance: 500, balance: 380 }],
+      subscriptions: []
+    };
+    appPreferencesMock.state = { debts: [], repaymentRecords: [], monthlyIncome: 8000 };
+    renderPage();
+
+    const items = document.querySelectorAll('.financial-analysis-market-bar-item');
+    expect(items.length).toBeGreaterThan(0);
+    items.forEach((item) => {
+      const track = item.querySelector('.financial-analysis-market-bar-track');
+      expect(track).toBeTruthy();
+      // 净额文字不再放在柱子轨道内部,否则会压在从底部生长的柱子上。
+      expect(track?.querySelector('b')).toBeNull();
+      expect(track?.textContent?.trim()).toBe('');
+      const net = item.querySelector('strong');
+      expect(net).toBeTruthy();
+      expect(net?.className).toMatch(/is-(positive|negative)/);
+    });
+  });
 });
