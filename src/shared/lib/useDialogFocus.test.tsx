@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { useDialogFocus } from './useDialogFocus';
@@ -46,6 +46,36 @@ function PlainHarness() {
   );
 }
 
+function NestedHarness() {
+  const [outerOpen, setOuterOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(outerOpen, outerRef, () => setOuterOpen(false));
+  useDialogFocus(innerOpen, innerRef, () => setInnerOpen(false));
+
+  return (
+    <div>
+      <button type="button" onClick={() => setOuterOpen(true)}>
+        打开外层
+      </button>
+      {outerOpen ? (
+        <div ref={outerRef} role="dialog" aria-modal="true" aria-label="外层弹层">
+          <button type="button" onClick={() => setInnerOpen(true)}>
+            打开内层
+          </button>
+          <button type="button">外层按钮</button>
+          {innerOpen ? (
+            <div ref={innerRef} role="dialog" aria-modal="true" aria-label="内层弹层">
+              <button type="button">内层按钮</button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 describe('useDialogFocus', () => {
   it('保留弹层内 autoFocus 的目标,不把焦点抢给第一个按钮', () => {
     render(<AutoFocusHarness />);
@@ -81,6 +111,25 @@ describe('useDialogFocus', () => {
     expect(dialog).toBeTruthy();
 
     // 组词结束后的 Esc 才真正关闭。
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('嵌套弹层只有最上层响应 Esc 与 Tab，一次 Esc 不会关掉两层', () => {
+    render(<NestedHarness />);
+    fireEvent.click(screen.getByRole('button', { name: '打开外层' }));
+    fireEvent.click(screen.getByRole('button', { name: '打开内层' }));
+
+    const inner = screen.getByRole('dialog', { name: '内层弹层' });
+    expect(document.activeElement).toBe(within(inner).getByRole('button', { name: '内层按钮' }));
+
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(inner.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: '内层弹层' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: '外层弹层' })).toBeTruthy();
+
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });

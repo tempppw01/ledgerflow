@@ -10,6 +10,13 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])'
 ].join(',');
 
+/**
+ * 当前打开中的弹层栈。嵌套弹层（例如快速记账抽屉里的日期选择器）打开时，
+ * 只有最上层响应 Esc 与 Tab；否则一次 Esc 会把内外两层一起关掉，
+ * 外层的 Tab 循环也会把焦点从内层抢回去。
+ */
+const openDialogStack: symbol[] = [];
+
 function isFocusable(el: HTMLElement): boolean {
   if (el.hasAttribute('hidden') || el.closest('[aria-hidden="true"]')) return false;
   const style = window.getComputedStyle(el);
@@ -61,6 +68,8 @@ export function useDialogFocus(
   // 打开状态:收拢焦点、Tab 循环。
   useEffect(() => {
     if (!open) return;
+    const dialogToken = Symbol('dialog');
+    openDialogStack.push(dialogToken);
 
     // 打开期间容器不变;先取出来,cleanup 里再读 ref 会拿到已经变成 null 的值。
     const container = containerRef.current;
@@ -87,6 +96,8 @@ export function useDialogFocus(
     const onKeyDown = (event: KeyboardEvent) => {
       // 输入法组词期间按 Esc 是「取消组词」,不应连带关闭整个弹层。
       if (event.isComposing || event.keyCode === 229) return;
+      // 嵌套弹层只由最上层处理键盘，避免一次按键关闭两层。
+      if (openDialogStack[openDialogStack.length - 1] !== dialogToken) return;
       if (event.key === 'Escape') {
         onEscapeRef.current?.();
         return;
@@ -118,6 +129,8 @@ export function useDialogFocus(
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      const stackIndex = openDialogStack.lastIndexOf(dialogToken);
+      if (stackIndex >= 0) openDialogStack.splice(stackIndex, 1);
       const opener = findOrigin();
       // 只在焦点仍留在弹层(或已随弹层被移除)时才拉回,避免打断用户主动的跳转。
       const current = document.activeElement;

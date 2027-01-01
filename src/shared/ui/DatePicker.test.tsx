@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DatePicker } from './DatePicker';
@@ -107,5 +107,19 @@ describe('DatePicker', () => {
     // 再往左就越界了:停在 11-10,而不是失焦或被禁用格吞掉
     await user.keyboard('{ArrowLeft}');
     expect(document.activeElement?.getAttribute('aria-label')).toBe('2026-11-10');
+  });
+
+  it('输入法组词期间按 Escape 不会关闭日期选择器', async () => {
+    const user = userEvent.setup();
+    render(<DatePicker value="2026-11-11" onChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: '选择日期' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+    const focused = document.activeElement as Element;
+
+    fireEvent.keyDown(focused, { key: 'Escape', isComposing: true });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.keyDown(focused, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
