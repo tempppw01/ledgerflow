@@ -1367,6 +1367,7 @@
       "clearLearningTitle": "清空分类学习记录？",
       "clearLearningDescription": "这会删除已保存的分类学习规则，之后需要重新建立。",
       "clearLearningConfirm": "清空记录",
+      "learningCleared": "已清空历史学习记录。",
       "dateTime": "日期时间",
       "tagsLabel": "标签（逗号分隔）",
       "typeAria": "交易类型",

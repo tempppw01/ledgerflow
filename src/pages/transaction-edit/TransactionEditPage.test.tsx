@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -155,6 +155,24 @@ describe('TransactionEditPage 的保存接线', () => {
     fireEvent.click(open);
     fireEvent.click(screen.getByRole('button', { name: '清空记录' }));
     expect(storeSpies.clearCategoryLearning).toHaveBeenCalledTimes(1);
+    const notice = screen.getByText('已清空历史学习记录。');
+    expect(notice).toHaveAttribute('role', 'status');
+  });
+
+  it('金额计算器表达式无效时用 alert 播报并关联显示区', async () => {
+    renderNew();
+    await screen.findByLabelText('交易金额');
+    const keypad = screen.getByRole('group', { name: '金额计算器键盘' });
+    fireEvent.click(within(keypad).getByRole('button', { name: '加' }));
+    fireEvent.click(within(keypad).getByRole('button', { name: '计算结果' }));
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('表达式无效，无法计算');
+    expect(alert).toHaveAttribute('id', 'tx-calculator-error');
+    expect(document.querySelector('.transaction-edit-calculator-screen')).toHaveAttribute(
+      'aria-describedby',
+      'tx-calculator-error'
+    );
   });
 
   it('金额为 0 → 不保存', async () => {

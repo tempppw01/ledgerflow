@@ -1373,6 +1373,7 @@
       "clearLearningTitle": "Clear category learning history?",
       "clearLearningDescription": "Saved category rules will be deleted and need to be learned again.",
       "clearLearningConfirm": "Clear history",
+      "learningCleared": "Category learning history cleared.",
       "dateTime": "Date & time",
       "tagsLabel": "Tags (comma separated)",
       "typeAria": "Transaction type",

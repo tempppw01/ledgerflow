@@ -290,6 +290,7 @@ export function TransactionEditPage() {
     current?.amount ? String(current.amount) : '0'
   );
   const [dateError, setDateError] = useState('');
+  const [learningCleared, setLearningCleared] = useState(false);
   const [formError, setFormError] = useState('');
   const [recognizing, setRecognizing] = useState(false);
   const [suggestion, setSuggestion] = useState<RecognitionSuggestion | null>(null);
@@ -1027,10 +1028,18 @@ export function TransactionEditPage() {
                 <small className="transaction-edit-keypad-title">
                   {tf('transactions.edit.keypadTitle', '金额辅助键盘（加减）')}
                 </small>
-                <div className="transaction-edit-calculator-screen mono-inline" aria-live="polite">
+                <div
+                  className="transaction-edit-calculator-screen mono-inline"
+                  aria-live="polite"
+                  aria-describedby={calculatorError ? 'tx-calculator-error' : undefined}
+                >
                   {calculatorExpression}
                 </div>
-                {calculatorError ? <small className="error">{calculatorError}</small> : null}
+                {calculatorError ? (
+                  <small id="tx-calculator-error" className="error" role="alert">
+                    {calculatorError}
+                  </small>
+                ) : null}
                 <div className="quick-add-amount-display transaction-edit-amount-display">
                   {tf('transactions.edit.currentAmount', '当前金额:')}¥{amount || '0'}
                 </div>
@@ -1069,6 +1078,11 @@ export function TransactionEditPage() {
             '自动推荐已暂停，仍可手动选择分类或使用 AI 重新分类。'
           )}
         </small>
+        {learningCleared ? (
+          <small style={{ color: 'var(--color-text-secondary)', display: 'block' }} role="status">
+            {tf('transactions.edit.learningCleared', '已清空历史学习记录。')}
+          </small>
+        ) : null}
       </section>
       <ConfirmDialog
         open={clearLearningOpen}
@@ -1083,6 +1097,7 @@ export function TransactionEditPage() {
         onConfirm={() => {
           clearCategoryLearning();
           setClearLearningOpen(false);
+          setLearningCleared(true);
         }}
       />
     </section>
