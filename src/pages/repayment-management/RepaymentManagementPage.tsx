@@ -3309,6 +3309,8 @@ export function RepaymentManagementPage() {
                     setPrefillHint('');
                     setShowAddDebtModal(true);
                   }}
+                  aria-haspopup="dialog"
+                  aria-controls={showAddDebtModal ? 'repayment-debt-dialog' : undefined}
                 >
                   {tf('repayment.add.action', '+ 新增')}
                 </button>
@@ -4279,6 +4281,7 @@ export function RepaymentManagementPage() {
           >
             <div
               ref={debtModalRef}
+              id="repayment-debt-dialog"
               className="dialog repayment-debt-modal"
               role="dialog"
               aria-label={

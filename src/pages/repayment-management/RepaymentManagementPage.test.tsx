@@ -130,9 +130,14 @@ describe('RepaymentManagementPage', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '+ 新增' }));
+    const addButton = screen.getByRole('button', { name: '+ 新增' });
+    expect(addButton).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(addButton).not.toHaveAttribute('aria-controls');
+    fireEvent.click(addButton);
 
-    expect(screen.getByRole('dialog', { name: '新增负债' })).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: '新增负债' });
+    expect(dialog).toHaveAttribute('id', 'repayment-debt-dialog');
+    expect(addButton).toHaveAttribute('aria-controls', 'repayment-debt-dialog');
     expect(screen.getByLabelText('负债状态')).toHaveValue('active');
     expect(screen.getByText('进行中')).toBeInTheDocument();
     expect(screen.getByText('已结清')).toBeInTheDocument();
