@@ -1781,7 +1781,7 @@ export function AssistantPage() {
       }
       addDebt(creditDraftToDebt(draft));
       removeCreditDraft(draft.id);
-      wb.setToastState(`已将“${draft.name || '信贷草稿'}”转为正式负债`, 'success');
+      wb.setToastState(`已将“${draft.name || '信贷草稿'}”转为正式负债`, 'success', true);
     },
     [addDebt, creditDrafts, removeCreditDraft, wb]
   );

@@ -850,6 +850,65 @@ describe('AssistantPage', () => {
     expect(toast).toHaveFocus();
   });
 
+  it('信贷草稿转为正式负债后由提示条接管焦点', async () => {
+    appPreferencesMocks.state.creditDrafts = [
+      {
+        id: 'draft-promote',
+        identityKey: 'credit-promote',
+        name: '招联消费贷',
+        balance: 4200,
+        dueAmount: 998,
+        remainingMonths: 5,
+        monthlyAmount: 998,
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-01T00:00:00.000Z',
+        sourceTurns: 1
+      }
+    ];
+    addDebtMock.mockClear();
+    const workbench = {
+      ...createWorkbenchMock(),
+      rawContent: '已识别完成',
+      status: 'ready'
+    };
+    useAssistantWorkbenchMock.mockReturnValue(workbench);
+
+    const view = render(
+      <MemoryRouter>
+        <AssistantPage />
+      </MemoryRouter>
+    );
+
+    await selectAssistantMode('AI 信贷管家');
+    fireEvent.click(screen.getByRole('button', { name: '转为正式负债' }));
+
+    expect(addDebtMock).toHaveBeenCalledWith(expect.objectContaining({ name: '招联消费贷' }));
+    expect(appPreferencesMocks.removeCreditDraftMock).toHaveBeenCalledWith('draft-promote');
+    expect(workbench.setToastState).toHaveBeenCalledWith(
+      '已将“招联消费贷”转为正式负债',
+      'success',
+      true
+    );
+
+    useAssistantWorkbenchMock.mockReturnValue({
+      ...workbench,
+      toast: {
+        visible: true,
+        message: '已将“招联消费贷”转为正式负债',
+        variant: 'success',
+        focus: true
+      }
+    });
+    view.rerender(
+      <MemoryRouter>
+        <AssistantPage />
+      </MemoryRouter>
+    );
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveTextContent('已将“招联消费贷”转为正式负债');
+    expect(toast).toHaveFocus();
+  });
+
   it('只有当前应还时不应把应还金额当作总负债直接保存', async () => {
     addDebtMock.mockClear();
     const workbench = {
