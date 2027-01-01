@@ -63,7 +63,7 @@ export const GLOBAL_SHORTCUTS: readonly GlobalShortcut[] = [
     id: 'transactions',
     key: '/',
     labelKey: 'layout.shortcuts.transactions',
-    defaultLabel: '交易流水',
+    defaultLabel: '搜索交易',
     to: '/transactions'
   },
   {

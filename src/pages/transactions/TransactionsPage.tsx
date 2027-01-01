@@ -1045,6 +1045,21 @@ export function TransactionsPage() {
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.state, location.pathname, location.search, navigate, showToast]);
 
+  /**
+   * 全局快捷键「/」把焦点交给关键词搜索框:跳到交易页只是第一步,
+   * 用户按 / 的意图是立刻输入关键词。消费后清掉 state,避免后退时再次抢焦点。
+   */
+  useEffect(() => {
+    const focusKeyword = (location.state as { focusKeyword?: boolean } | null)?.focusKeyword;
+    if (!focusKeyword) return;
+    const keywordInput = document.getElementById('tx-filter-keyword');
+    if (keywordInput instanceof HTMLInputElement) {
+      keywordInput.focus();
+      keywordInput.select();
+    }
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.state, location.pathname, location.search, navigate]);
+
   const handleAttachmentUploaded = useCallback(
     (attachment: TransactionAttachmentItem) => {
       if (!selected) {

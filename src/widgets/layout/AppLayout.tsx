@@ -509,12 +509,27 @@ export function AppLayout() {
         setShortcutsDialogOpen(true);
         return;
       }
-      if (shortcut.to) navigate(shortcut.to);
+      if (shortcut.to) {
+        // 「/」的意图是搜索。已经在交易页时直接聚焦并全选关键词,保留现有筛选;
+        // 从别的页面过来则带上 state,由交易页挂载后把焦点交给关键词输入框。
+        if (shortcut.id === 'transactions' && location.pathname === '/transactions') {
+          const keywordInput = document.getElementById('tx-filter-keyword');
+          if (keywordInput instanceof HTMLInputElement) {
+            keywordInput.focus();
+            keywordInput.select();
+          }
+          return;
+        }
+        navigate(
+          shortcut.to,
+          shortcut.id === 'transactions' ? { state: { focusKeyword: true } } : undefined
+        );
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isDemo, navigate]);
+  }, [isDemo, navigate, location.pathname]);
 
   useEffect(() => {
     if (mobileNavOpen || settingsOverlayOpen || shortcutsDialogOpen) {
@@ -550,8 +565,13 @@ export function AppLayout() {
     }
     lastFocusedPathRef.current = location.pathname;
     if (workspaceRef.current) workspaceRef.current.scrollTop = 0;
+    // 「/」跳转时目标页会把焦点交给搜索框,这里不要再把焦点抢回正文。
+    const focusRequested = Boolean(
+      (location.state as { focusKeyword?: boolean } | null)?.focusKeyword
+    );
+    if (focusRequested) return;
     document.getElementById('main-content')?.focus({ preventScroll: true });
-  }, [location.pathname]);
+  }, [location.pathname, location.state]);
 
   useEffect(() => {
     if (!accountMenuOpen) {
