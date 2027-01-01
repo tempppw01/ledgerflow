@@ -244,6 +244,14 @@ export function SmartBudgetPage() {
   const aiRequestRef = useRef(0);
   const [actionLogs, setActionLogs] = useState<BudgetActionLog[]>([]);
   const [actionFeedback, setActionFeedback] = useState('');
+  const actionFeedbackRef = useRef<HTMLParagraphElement | null>(null);
+  const focusActionFeedbackRef = useRef(false);
+
+  useEffect(() => {
+    if (mode !== 'management' || !actionFeedback || !focusActionFeedbackRef.current) return;
+    focusActionFeedbackRef.current = false;
+    actionFeedbackRef.current?.focus({ preventScroll: true });
+  }, [mode, actionFeedback]);
 
   const monthOptions = useMemo(
     () => getRecentMonthOptions(transactions, 6, new Date(), tf),
@@ -546,11 +554,16 @@ export function SmartBudgetPage() {
     const synced = syncRecommendationWithExpenseCategories(draftRecommendation, categories);
     confirmPlan({ answers, recommendation: synced });
     clearWizardDraft();
+    setActionFeedback(
+      tf('smartBudget.action.planConfirmed', '预算计划已保存，可在下方按月份与分类调整。')
+    );
+    focusActionFeedbackRef.current = true;
     setMode('management');
   };
 
   const handleRestartWizard = () => {
     clearWizardDraft();
+    setActionFeedback('');
     setDraftRecommendation(null);
     setAnswers(wizardDefaultAnswers);
     setStep(1);
@@ -885,7 +898,7 @@ export function SmartBudgetPage() {
       </section>
 
       {actionFeedback ? (
-        <p className="sb-feedback" aria-live="polite">
+        <p ref={actionFeedbackRef} tabIndex={-1} className="sb-feedback" aria-live="polite">
           {actionFeedback}
         </p>
       ) : null}

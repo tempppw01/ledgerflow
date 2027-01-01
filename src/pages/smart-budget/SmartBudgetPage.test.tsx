@@ -119,6 +119,9 @@ describe('SmartBudgetPage', () => {
 
     expect(screen.getByRole('heading', { name: '分类预算执行' })).toBeInTheDocument();
     expect(useSmartBudgetStore.getState().confirmedPlan).not.toBeNull();
+    const feedback = document.querySelector('.sb-feedback') as HTMLElement;
+    expect(feedback).toHaveTextContent('预算计划已保存，可在下方按月份与分类调整。');
+    expect(feedback).toHaveFocus();
   });
 
   it('re-distributes a legacy plan so no ledger category shows a zero budget', () => {
