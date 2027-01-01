@@ -3843,10 +3843,19 @@ export function TransactionsPage() {
                 </div>
 
                 <div
+                  id="quick-add-category"
                   className="quick-category-picker"
                   role="radiogroup"
+                  tabIndex={-1}
                   aria-label={tf('txPage.quickAdd.category', '分类')}
-                  aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectCategory.key}
+                  aria-invalid={
+                    quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectCategory.key || undefined
+                  }
+                  aria-describedby={
+                    quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectCategory.key
+                      ? 'quick-add-error'
+                      : undefined
+                  }
                 >
                   <div className="quick-category-heading">
                     {tf('txPage.quickAdd.category', '分类')}
@@ -3882,7 +3891,14 @@ export function TransactionsPage() {
                     <select
                       id="quick-add-account"
                       value={quickAddAccountId}
-                      aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectAccount.key}
+                      aria-invalid={
+                        quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectAccount.key || undefined
+                      }
+                      aria-describedby={
+                        quickAddErrorKey === QUICK_ADD_ERROR_KEYS.selectAccount.key
+                          ? 'quick-add-error'
+                          : undefined
+                      }
                       onChange={(event) => {
                         setQuickAddAccountId(event.target.value);
                         setQuickAddErrorKey('');
@@ -3939,7 +3955,7 @@ export function TransactionsPage() {
                 ) : null}
 
                 {quickAddErrorKey ? (
-                  <small className="error" role="alert">
+                  <small id="quick-add-error" className="error" role="alert">
                     {t(quickAddErrorKey)}
                   </small>
                 ) : null}
@@ -3959,7 +3975,9 @@ export function TransactionsPage() {
                     <textarea
                       id="quick-add-expression"
                       ref={quickAddAmountInputRef}
-                      aria-invalid={quickAddErrorKey === QUICK_ADD_ERROR_KEYS.invalidAmount.key}
+                      aria-invalid={
+                        quickAddErrorKey === QUICK_ADD_ERROR_KEYS.invalidAmount.key || undefined
+                      }
                       autoFocus
                       inputMode="decimal"
                       placeholder="0"
@@ -3970,7 +3988,11 @@ export function TransactionsPage() {
                         setQuickAddExpression(event.target.value);
                         setQuickAddErrorKey('');
                       }}
-                      aria-describedby="quick-add-budget-hint"
+                      aria-describedby={
+                        quickAddErrorKey === QUICK_ADD_ERROR_KEYS.invalidAmount.key
+                          ? 'quick-add-error quick-add-budget-hint'
+                          : 'quick-add-budget-hint'
+                      }
                     />
                   </div>
                   {quickAddExpression &&
