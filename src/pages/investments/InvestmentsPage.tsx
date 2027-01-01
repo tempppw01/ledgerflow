@@ -6333,6 +6333,7 @@ export function InvestmentsPage() {
                                     onClick={(event) => event.stopPropagation()}
                                     onKeyDown={(event) => {
                                       event.stopPropagation();
+                                      if (event.nativeEvent.isComposing) return;
                                       if (event.key === 'Enter') {
                                         event.preventDefault();
                                         handleCommitWatchHoldingShares(item);

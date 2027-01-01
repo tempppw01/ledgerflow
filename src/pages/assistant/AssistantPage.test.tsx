@@ -699,6 +699,14 @@ describe('AssistantPage', () => {
     });
     expect(options[1]).toHaveFocus();
 
+    const input = screen.getByRole('textbox', { name: 'AI 助手输入' });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true });
+      fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+    });
+    expect(screen.getByRole('menu', { name: '模型列表' })).toBeInTheDocument();
+    expect(options[1]).toHaveFocus();
+
     await act(async () => {
       fireEvent.keyDown(menu, { key: 'Escape' });
     });

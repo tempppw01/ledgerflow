@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -308,6 +308,30 @@ describe('CategoriesAccountsPage', () => {
       '咖啡奶茶',
       expect.objectContaining({ parentId: 'cat-food', kind: 'expense' })
     );
+  });
+
+  it('内联新增子分类时,输入法组词期间按 Escape 不会关闭输入框', async () => {
+    const user = userEvent.setup();
+    financeStoreMock.state.categories = [
+      { id: 'cat-food', name: '餐饮', kind: 'expense', icon: '🍜' }
+    ] as never;
+    financeStoreMock.state.transactions = [] as never;
+
+    render(
+      <MemoryRouter>
+        <CategoriesAccountsPage />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('button', { name: '新建子分类' }));
+    const inlineInput = screen.getByLabelText('在 餐饮 下新增子分类');
+    await user.type(inlineInput, '咖啡');
+
+    fireEvent.keyDown(inlineInput, { key: 'Escape', isComposing: true });
+    expect(screen.getByLabelText('在 餐饮 下新增子分类')).toBeInTheDocument();
+
+    fireEvent.keyDown(inlineInput, { key: 'Escape' });
+    expect(screen.queryByLabelText('在 餐饮 下新增子分类')).not.toBeInTheDocument();
   });
 
   it('一级分类重名时给出提示,而不是清空输入框假装成功', async () => {

@@ -1068,6 +1068,39 @@ describe('InvestmentsPage', () => {
     expect(screen.getByText(/东方财富公开板块行情/)).toBeInTheDocument();
   });
 
+  it('录入持有份额时,输入法组词期间按 Enter 或 Escape 不会提交或取消', async () => {
+    useAppPreferences.getState().setInvestmentWatchlist([
+      {
+        id: 'watch-ime',
+        name: '输入法份额测试基金',
+        code: '000008',
+        platform: '东方财富',
+        tags: ['指数'],
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-01T00:00:00.000Z'
+      }
+    ]);
+
+    render(
+      <MemoryRouter>
+        <InvestmentsPage />
+      </MemoryRouter>
+    );
+
+    await openInvestmentWorkspace('基金自选');
+    await userEvent.click(screen.getByRole('button', { name: '待填写' }));
+    const input = screen.getByLabelText('输入法份额测试基金持有份额');
+    await userEvent.type(input, '123');
+
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+    expect(screen.getByLabelText('输入法份额测试基金持有份额')).toBeInTheDocument();
+    expect(useAppPreferences.getState().investmentWatchlist[0].holdingShares).toBeUndefined();
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByLabelText('输入法份额测试基金持有份额')).not.toBeInTheDocument();
+  });
+
   it('移除自选前先确认，取消时保留自选', async () => {
     useAppPreferences.getState().setInvestmentWatchlist([
       {

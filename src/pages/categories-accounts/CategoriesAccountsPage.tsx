@@ -1339,6 +1339,7 @@ export function CategoriesAccountsPage() {
                                   if (inlineChildError) setInlineChildError('');
                                 }}
                                 onKeyDown={(event) => {
+                                  if (event.nativeEvent.isComposing) return;
                                   if (event.key === 'Escape') closeInlineChildForm();
                                 }}
                                 maxLength={24}

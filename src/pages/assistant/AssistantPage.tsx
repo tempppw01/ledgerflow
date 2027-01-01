@@ -2026,6 +2026,8 @@ export function AssistantPage() {
   );
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // 输入法组词期间方向键、Esc 和回车都属于候选词操作，不能驱动模型菜单或发送消息。
+    if (event.nativeEvent.isComposing) return;
     if (
       modelOpen &&
       (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Escape')
@@ -2039,7 +2041,7 @@ export function AssistantPage() {
       }
       return;
     }
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
     if (!wb.canRecognize || wb.status === 'recognizing') return;
     submitPrompt(wb.textInput);
