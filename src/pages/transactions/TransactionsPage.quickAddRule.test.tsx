@@ -145,4 +145,27 @@ describe('交易页 · 快速记账规则建议', () => {
     });
     expect(useFinanceStore.getState().categoryLearningRules[0].appliedCount).toBeUndefined();
   });
+
+  it('打开抽屉时焦点落在金额框,保存后「再记一笔」把焦点交回金额框', async () => {
+    resetStore();
+    render(
+      <MemoryRouter initialEntries={['/transactions?quickAdd=1']}>
+        <TransactionsPage />
+      </MemoryRouter>
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: '快速新增账目' });
+    const amount = within(dialog).getByLabelText('金额');
+    expect(document.activeElement).toBe(amount);
+
+    fireEvent.change(amount, { target: { value: '18' } });
+    const saveNext = within(dialog).getByRole('button', { name: '再记一笔' });
+    saveNext.focus();
+    fireEvent.click(saveNext);
+
+    await waitFor(() => {
+      expect(useFinanceStore.getState().transactions).toHaveLength(1);
+    });
+    expect(document.activeElement).toBe(amount);
+  });
 });

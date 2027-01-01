@@ -20,7 +20,9 @@ function isFocusable(el: HTMLElement): boolean {
 function focusableWithin(container: HTMLElement): HTMLElement[] {
   // 不用 offsetParent 判断可见性:jsdom 没有布局,offsetParent 恒为 null,
   // 那样在测试里会把所有元素都过滤掉(焦点于是退回到容器上)。
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(isFocusable);
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    isFocusable
+  );
 }
 
 /**
@@ -64,12 +66,21 @@ export function useDialogFocus(
     const container = containerRef.current;
 
     if (container) {
-      const first = focusableWithin(container)[0];
-      // 没有可聚焦元素时退回容器本身,保证 Tab 起点在弹层里。
-      if (first) first.focus();
-      else {
-        if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
-        container.focus();
+      /*
+       * 弹层里如果有元素已经通过 autoFocus 或自身 effect 拿到了焦点(例如快速记账的
+       * 金额输入框),必须保留它。以前这里无条件聚焦第一个可聚焦元素,结果「取消」按钮
+       * 抢走了焦点:输入金额后按 Enter 触发的是「取消」,抽屉直接关闭、这笔账没保存。
+       */
+      const active = document.activeElement;
+      const alreadyInside = active instanceof HTMLElement && container.contains(active);
+      if (!alreadyInside) {
+        const first = focusableWithin(container)[0];
+        // 没有可聚焦元素时退回容器本身,保证 Tab 起点在弹层里。
+        if (first) first.focus();
+        else {
+          if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
+          container.focus();
+        }
       }
     }
 

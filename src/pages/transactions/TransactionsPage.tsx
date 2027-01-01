@@ -1362,6 +1362,8 @@ export function TransactionsPage() {
       setQuickAddCalculatedAmount(null);
       setQuickAddErrorKey('');
       clearQuickTransactionDraft(user.ledgerUserId);
+      // 焦点回到金额框:键盘用户连记下一笔时可以直接输入金额,不用再次 Tab 回来。
+      quickAddAmountInputRef.current?.focus();
       setToast({
         visible: true,
         message: `${t('transactions.quickAdd.saved')} · ${formatCurrency(amount)}`,
