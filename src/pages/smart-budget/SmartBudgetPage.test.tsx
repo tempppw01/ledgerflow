@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Category } from '../../entities/category/types';
 import type { TransactionItem } from '../../entities/transaction/types';
+import { sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import { useSmartBudgetStore } from '../../shared/store/useSmartBudgetStore';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { SmartBudgetPage } from './SmartBudgetPage';
@@ -227,6 +228,86 @@ describe('SmartBudgetPage', () => {
 
     expect(fixed).toHaveAttribute('aria-invalid', 'true');
     expect(fixed).toHaveAttribute('aria-describedby', 'sb-wizard-error');
-    expect(document.getElementById('sb-wizard-error')?.textContent).toContain('固定支出需要小于月收入');
+    expect(document.getElementById('sb-wizard-error')?.textContent).toContain(
+      '固定支出需要小于月收入'
+    );
+  });
+
+  it('切换月份后清除旧月份 AI 建议并忽略在途旧请求', async () => {
+    const now = new Date();
+    const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const previousDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const previousKey = `${previousDate.getFullYear()}-${String(
+      previousDate.getMonth() + 1
+    ).padStart(2, '0')}`;
+    useFinanceStore.setState({
+      transactions: [
+        { ...monthTransactions[0], id: 'tx-prev', date: `${previousKey}-05` },
+        { ...monthTransactions[0], id: 'tx-current', date: `${currentKey}-05` }
+      ],
+      categories: expenseCategories
+    });
+    useSmartBudgetStore.setState({
+      confirmedPlan: {
+        answers: {
+          identity: 'employee',
+          monthlyIncome: 10000,
+          monthlyFixedExpense: 3000,
+          savingsRatio: 0.3
+        },
+        recommendation: {
+          monthlyIncome: 10000,
+          monthlyFixedExpense: 3000,
+          disposableIncome: 7000,
+          savingsAmount: 2000,
+          flexibleBudget: 5000,
+          categoryBudgets: [
+            { category: '固定支出', amount: 3000, ratio: 0.3 },
+            { category: '储蓄/投资', amount: 2000, ratio: 0.2 },
+            { category: '餐饮', amount: 2000, ratio: 0.2 },
+            { category: '交通', amount: 1200, ratio: 0.12 },
+            { category: '购物日用', amount: 800, ratio: 0.08 },
+            { category: '保险', amount: 1000, ratio: 0.1 }
+          ]
+        },
+        confirmedAt: '2026-10-01T00:00:00.000Z'
+      },
+      history: []
+    });
+    let releaseFirst: ((value: { content: string }) => void) | null = null;
+    vi.mocked(sendAiChat).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        })
+    );
+    renderPage();
+    const monthSelect = document.getElementById('sb-month') as HTMLSelectElement;
+    fireEvent.change(monthSelect, { target: { value: previousKey } });
+    fireEvent.click(screen.getByRole('button', { name: '重新分析' }));
+    expect(screen.getByText('正在看哪几类支出最需要留意...')).toBeInTheDocument();
+
+    // 请求还在途时切换到当前月份:旧请求的结果到达后不能显示在新月份下。
+    fireEvent.change(monthSelect, { target: { value: currentKey } });
+    await act(async () => {
+      releaseFirst?.({
+        content: JSON.stringify({ summary: '旧月份建议', suggestions: ['旧建议'] })
+      });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('旧月份建议')).toBeNull();
+
+    vi.mocked(sendAiChat).mockResolvedValueOnce({
+      content: JSON.stringify({ summary: '当前月份建议', suggestions: ['新建议'] })
+    });
+    fireEvent.click(screen.getByRole('button', { name: '重新分析' }));
+    expect(await screen.findByText('当前月份建议')).toBeInTheDocument();
+
+    // 已完成的建议同样只属于生成时的月份,切换月份后应立即清除。
+    fireEvent.change(monthSelect, { target: { value: previousKey } });
+    expect(screen.queryByText('当前月份建议')).toBeNull();
+    expect(
+      screen.getByText('点击「重新分析」，让 AI 结合本月数据给出调整建议。')
+    ).toBeInTheDocument();
   });
 });

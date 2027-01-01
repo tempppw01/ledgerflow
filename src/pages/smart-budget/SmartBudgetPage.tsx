@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatCurrency, formatDateTime } from '../../shared/lib/format';
 import { useTFallback } from '../../shared/lib/useTFallback';
 import {
@@ -241,6 +241,7 @@ export function SmartBudgetPage() {
   const [aiStatus, setAiStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   const [aiError, setAiError] = useState('');
   const [aiAdvice, setAiAdvice] = useState<BudgetAiAdvice | null>(null);
+  const aiRequestRef = useRef(0);
   const [actionLogs, setActionLogs] = useState<BudgetActionLog[]>([]);
   const [actionFeedback, setActionFeedback] = useState('');
 
@@ -249,6 +250,15 @@ export function SmartBudgetPage() {
     [transactions, tf]
   );
   const activeMonthKey = selectedMonthKey || monthOptions[0]?.key || '';
+
+  // 切换统计月份后,上个月的 AI 建议与在途请求都不再对应当前数据:
+  // 立即清掉旧建议,并让旧请求的结果作废,避免把上个月的分析显示在新月份下。
+  useEffect(() => {
+    aiRequestRef.current += 1;
+    setAiStatus('idle');
+    setAiAdvice(null);
+    setAiError('');
+  }, [activeMonthKey]);
 
   const linkedRecommendation = useMemo(() => {
     if (!confirmedPlan) return null;
@@ -588,6 +598,8 @@ export function SmartBudgetPage() {
 
     setAiStatus('loading');
     setAiError('');
+    const requestId = aiRequestRef.current + 1;
+    aiRequestRef.current = requestId;
 
     try {
       const response = await sendAiChat({
@@ -623,6 +635,7 @@ export function SmartBudgetPage() {
         ]
       });
 
+      if (requestId !== aiRequestRef.current) return;
       setAiAdvice(
         parseAiAdvice(
           response.content,
@@ -631,6 +644,7 @@ export function SmartBudgetPage() {
       );
       setAiStatus('done');
     } catch (error) {
+      if (requestId !== aiRequestRef.current) return;
       setAiStatus('error');
       setAiAdvice(null);
       setAiError(
