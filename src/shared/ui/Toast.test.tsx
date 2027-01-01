@@ -110,4 +110,23 @@ describe('Toast', () => {
     fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('focusOnShow 把焦点收到提示,并在撤销后文案更新时保持焦点', () => {
+    const { rerender } = render(
+      <Toast
+        visible
+        message="“A”已移入回收站。"
+        actionLabel="撤销"
+        onAction={() => {}}
+        onClose={() => {}}
+        focusOnShow
+      />
+    );
+    const toast = screen.getByRole('status');
+    expect(toast).toHaveFocus();
+    expect(toast).toHaveAttribute('tabindex', '-1');
+
+    rerender(<Toast visible message="已恢复“A”。" onClose={() => {}} focusOnShow />);
+    expect(screen.getByRole('status')).toHaveFocus();
+  });
 });

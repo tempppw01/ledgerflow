@@ -733,11 +733,13 @@ it('删除账户后提示已移入回收站,并可在提示消失前撤销恢复
 
   expect(financeStoreMock.state.removeAccount).toHaveBeenCalledWith('acc-alipay');
   expect(document.querySelector('.toast')).toHaveTextContent('“支付宝”已移入回收站。');
+  expect(document.querySelector('.toast')).toHaveFocus();
 
   await user.click(screen.getByRole('button', { name: '撤销' }));
 
   expect(financeStoreMock.state.restoreAccount).toHaveBeenCalledWith('acc-alipay');
   expect(document.querySelector('.toast')).toHaveTextContent('已恢复“支付宝”。');
+  expect(document.querySelector('.toast')).toHaveFocus();
   expect(screen.queryByRole('button', { name: '撤销' })).toBeNull();
 });
 

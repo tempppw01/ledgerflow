@@ -310,6 +310,26 @@ export function SubscriptionsPage() {
     [templateQuery, templateCategory]
   );
   const [error, setError] = useState('');
+  /** 当前校验失败的是哪个字段:用于把 aria-invalid / aria-describedby 精确挂到对应输入框。 */
+  const [errorField, setErrorField] = useState<'name' | 'amount' | 'customCycleDays' | null>(null);
+  const nameFieldRef = useRef<HTMLInputElement | null>(null);
+  const amountFieldRef = useRef<HTMLInputElement | null>(null);
+  const customDaysFieldRef = useRef<HTMLInputElement | null>(null);
+  const showFieldError = (field: 'name' | 'amount' | 'customCycleDays', message: string) => {
+    setError(message);
+    setErrorField(field);
+    const refs = {
+      name: nameFieldRef,
+      amount: amountFieldRef,
+      customCycleDays: customDaysFieldRef
+    };
+    refs[field].current?.focus();
+  };
+  const clearFieldError = (field: 'name' | 'amount' | 'customCycleDays') => {
+    if (errorField !== field) return;
+    setError('');
+    setErrorField(null);
+  };
   /** 「今天已经生成过」这类说明。form 收起时 error 那一行不可见,所以要一个页面级的位置。 */
   const [generateNotice, setGenerateNotice] = useState('');
   const [demoAvailable, setDemoAvailable] = useState(false);
@@ -428,6 +448,7 @@ export function SubscriptionsPage() {
     setForm(DEFAULT_FORM);
     setEditingId(null);
     setError('');
+    setErrorField(null);
     setFormOpen(true);
   };
 
@@ -448,6 +469,7 @@ export function SubscriptionsPage() {
       expireDate: renewalDate
     });
     setError('');
+    setErrorField(null);
   };
 
   const handleDateFieldChange = (field: 'renewalDate' | 'expireDate', value: string) => {
@@ -462,17 +484,18 @@ export function SubscriptionsPage() {
     const name = form.name.trim();
     const amount = Number(form.amount || '0');
     if (!name) {
-      setError(tf('subscriptions.error.nameRequired', '请输入订阅名称。'));
+      showFieldError('name', tf('subscriptions.error.nameRequired', '请输入订阅名称。'));
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
-      setError(tf('subscriptions.error.amountRequired', '订阅金额必须大于 0。'));
+      showFieldError('amount', tf('subscriptions.error.amountRequired', '订阅金额必须大于 0。'));
       return;
     }
     // 自定义周期必须给出天数:否则卡片只会渲染出「每 — 天」这种残句,
     // 而且折算月均会走 fallback 把整笔金额当成「每月」,把月合计放大好几倍。
     if (form.billingCycle === 'custom' && !(Number(form.customCycleDays) > 0)) {
-      setError(
+      showFieldError(
+        'customCycleDays',
         tf('subscriptions.error.customCycleDaysRequired', '选择自定义周期时,请填写大于 0 的天数。')
       );
       return;
@@ -524,6 +547,7 @@ export function SubscriptionsPage() {
       status: item.status
     });
     setError('');
+    setErrorField(null);
   };
 
   const handleGenerateTransaction = (item: SubscriptionItem) => {
@@ -547,6 +571,7 @@ export function SubscriptionsPage() {
       setGenerateNotice('');
       navigate(`/transactions/${result.transactionId}`);
     } catch (error) {
+      setErrorField(null);
       setError(
         error instanceof Error
           ? error.message
@@ -807,8 +832,16 @@ export function SubscriptionsPage() {
                     <label className="subscriptions-field subscriptions-field-wide">
                       <span>{tf('subscriptions.form.name', '名称')}</span>
                       <input
+                        ref={nameFieldRef}
                         value={form.name}
-                        onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                        aria-invalid={errorField === 'name' || undefined}
+                        aria-describedby={
+                          errorField === 'name' ? 'subscription-form-error' : undefined
+                        }
+                        onChange={(e) => {
+                          setForm((prev) => ({ ...prev, name: e.target.value }));
+                          clearFieldError('name');
+                        }}
                         placeholder={tf(
                           'subscriptions.form.namePlaceholder',
                           '例如：Spotify / 中国移动 / 健身月卡'
@@ -838,11 +871,19 @@ export function SubscriptionsPage() {
                     <label className="subscriptions-field">
                       <span>{tf('subscriptions.form.amount', '金额')}</span>
                       <input
+                        ref={amountFieldRef}
                         type="number"
                         min="0"
                         step="0.01"
                         value={form.amount}
-                        onChange={(e) => setForm((prev) => ({ ...prev, amount: e.target.value }))}
+                        aria-invalid={errorField === 'amount' || undefined}
+                        aria-describedby={
+                          errorField === 'amount' ? 'subscription-form-error' : undefined
+                        }
+                        onChange={(e) => {
+                          setForm((prev) => ({ ...prev, amount: e.target.value }));
+                          clearFieldError('amount');
+                        }}
                       />
                     </label>
                     <label className="subscriptions-field">
@@ -859,12 +900,13 @@ export function SubscriptionsPage() {
                       <span>{tf('subscriptions.form.cycle', '计费周期')}</span>
                       <select
                         value={form.billingCycle}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setForm((prev) => ({
                             ...prev,
                             billingCycle: e.target.value as SubscriptionBillingCycle
-                          }))
-                        }
+                          }));
+                          clearFieldError('customCycleDays');
+                        }}
                       >
                         <option value="monthly">{tf('subscriptions.cycle.monthly', '每月')}</option>
                         <option value="quarterly">
@@ -881,13 +923,19 @@ export function SubscriptionsPage() {
                       <label className="subscriptions-field">
                         <span>{tf('subscriptions.form.customDays', '自定义天数')}</span>
                         <input
+                          ref={customDaysFieldRef}
                           type="number"
                           min="1"
                           step="1"
                           value={form.customCycleDays}
-                          onChange={(e) =>
-                            setForm((prev) => ({ ...prev, customCycleDays: e.target.value }))
+                          aria-invalid={errorField === 'customCycleDays' || undefined}
+                          aria-describedby={
+                            errorField === 'customCycleDays' ? 'subscription-form-error' : undefined
                           }
+                          onChange={(e) => {
+                            setForm((prev) => ({ ...prev, customCycleDays: e.target.value }));
+                            clearFieldError('customCycleDays');
+                          }}
                         />
                       </label>
                     ) : null}
@@ -998,7 +1046,13 @@ export function SubscriptionsPage() {
                   />
                 </label>
                 {error ? (
-                  <p className="assistant-wb-issue error subscriptions-form-full">{error}</p>
+                  <p
+                    id="subscription-form-error"
+                    role="alert"
+                    className="assistant-wb-issue error subscriptions-form-full"
+                  >
+                    {error}
+                  </p>
                 ) : null}
                 <div className="subscriptions-actions subscriptions-form-full">
                   <button type="submit" className="primary">
@@ -1304,6 +1358,7 @@ export function SubscriptionsPage() {
       <Toast
         visible={deleteToast.visible}
         message={deleteToast.message}
+        focusOnShow
         duration={deleteToast.undo ? 6000 : 2400}
         actionLabel={deleteToast.undo ? tf('subscriptions.card.undo', '撤销') : undefined}
         onAction={deleteToast.undo ? handleUndoDelete : undefined}

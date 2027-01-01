@@ -181,12 +181,43 @@ describe('SubscriptionsPage', () => {
 
     expect(financeStoreMock.state.removeSubscription).toHaveBeenCalledWith('sub-expired');
     expect(screen.getByRole('status')).toHaveTextContent('“Spotify Premium”已移入回收站。');
+    expect(screen.getByRole('status')).toHaveFocus();
 
     fireEvent.click(screen.getByRole('button', { name: '撤销' }));
 
     expect(financeStoreMock.state.restoreSubscription).toHaveBeenCalledWith('sub-expired');
     expect(screen.getByRole('status')).toHaveTextContent('已恢复“Spotify Premium”。');
+    expect(screen.getByRole('status')).toHaveFocus();
     expect(screen.queryByRole('button', { name: '撤销' })).toBeNull();
+  });
+
+  it('校验失败时用 alert 播报错误,并把焦点和 aria-invalid 落到出错字段', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '新增订阅' }));
+    const form = document.querySelector('form.subscriptions-form') as HTMLFormElement;
+    const nameInput = screen.getByLabelText('名称');
+    const amountInput = screen.getByLabelText('金额');
+
+    fireEvent.submit(form);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('请输入订阅名称。');
+    expect(alert).toHaveAttribute('id', 'subscription-form-error');
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(nameInput).toHaveAttribute('aria-describedby', 'subscription-form-error');
+    expect(nameInput).toHaveFocus();
+
+    // 开始输入后错误提示与 aria-invalid 一起消失,不留下过期报错。
+    fireEvent.change(nameInput, { target: { value: 'Spotify' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(nameInput).not.toHaveAttribute('aria-invalid');
+
+    fireEvent.submit(form);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('订阅金额必须大于 0。');
+    expect(amountInput).toHaveAttribute('aria-invalid', 'true');
+    expect(amountInput).toHaveFocus();
+    expect(nameInput).not.toHaveAttribute('aria-invalid');
   });
 
   it('新增表单默认收起,点开后才出现模板与字段', () => {

@@ -1973,6 +1973,7 @@ export function CategoriesAccountsPage() {
       <Toast
         visible={trashToast.visible}
         message={trashToast.message}
+        focusOnShow
         duration={trashToast.undo ? 6000 : 2800}
         actionLabel={trashToast.undo ? tf('categoriesAccounts.undo', '撤销') : undefined}
         onAction={trashToast.undo ? handleUndoTrash : undefined}

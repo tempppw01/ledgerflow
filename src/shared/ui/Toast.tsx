@@ -13,6 +13,12 @@ interface ToastProps {
   onClose: () => void;
   actionLabel?: string;
   onAction?: () => void;
+  /**
+   * 触发提示的操作把原来的焦点元素移除了(例如删除一张卡片)时打开:
+   * 提示显示/文案更新时把焦点收到提示本身,键盘用户不会掉回 body,
+   * 可直接 Tab 到「撤销」或关闭按钮。
+   */
+  focusOnShow?: boolean;
 }
 
 export function Toast({
@@ -22,9 +28,11 @@ export function Toast({
   duration = 2200,
   onClose,
   actionLabel,
-  onAction
+  onAction,
+  focusOnShow = false
 }: ToastProps) {
   const { t } = useTranslation();
+  const toastRef = useRef<HTMLDivElement | null>(null);
   // Keep the latest handler without letting re-renders restart the countdown.
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -60,6 +68,11 @@ export function Toast({
   }, [visible, duration, message, actionLabel, variant]);
 
   useEffect(() => {
+    if (!visible || !focusOnShow) return;
+    toastRef.current?.focus({ preventScroll: true });
+  }, [visible, focusOnShow, message]);
+
+  useEffect(() => {
     if (!visible || hovered || focusWithin || pageHidden) {
       return;
     }
@@ -90,6 +103,8 @@ export function Toast({
 
   return (
     <div
+      ref={toastRef}
+      tabIndex={focusOnShow ? -1 : undefined}
       className={cn('toast', `toast-${variant}`)}
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
