@@ -602,9 +602,7 @@ export function TransactionsPage() {
   const quickAddAmountInputRef = useRef<HTMLTextAreaElement | null>(null);
   const quickAddDrawerRef = useRef<HTMLElement | null>(null);
   const shareDialogRef = useRef<HTMLElement | null>(null);
-  // 抽屉自己已经处理了 Escape(见下面的 keydown effect),这里只管焦点:
-  // 打开时收进抽屉、Tab 循环、关闭后还给「记一笔」按钮。
-  useDialogFocus(quickAddOpen, quickAddDrawerRef);
+  const saveQuickAddRef = useRef<(keepOpen?: boolean) => void>(() => {});
   const [tablePanelWidth, setTablePanelWidth] = useState(860);
   /* 分栏上限跟着容器宽度变(右侧至少留 SPLIT_MIN_RIGHT_WIDTH),
      键盘调宽时要用它当 aria-valuemax,所以单独记一份。 */
@@ -1211,6 +1209,10 @@ export function TransactionsPage() {
     setQuickAddErrorKey('');
   }, []);
 
+  // 抽屉的焦点与 Escape 都交给 useDialogFocus:焦点收进抽屉、Tab 循环、关闭后还给「记一笔」
+  // 按钮;Escape 也由它统一处理,所以焦点在备注、日期、账户等字段里时同样能退出抽屉。
+  useDialogFocus(quickAddOpen, quickAddDrawerRef, closeQuickAddDrawer);
+
   const handleQuickAddKeypadInput = useCallback((key: string) => {
     setQuickAddExpression((prev) => {
       if (key === 'clear') return '';
@@ -1284,6 +1286,12 @@ export function TransactionsPage() {
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // 焦点在备注/日期/账户里时也允许 Ctrl(⌘)+Enter 直接完成记账,不用一路 Tab 到页脚。
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        saveQuickAddRef.current(false);
+        return;
+      }
       const active = document.activeElement as HTMLElement | null;
       if (
         active?.tagName === 'INPUT' ||
@@ -1311,11 +1319,6 @@ export function TransactionsPage() {
         handleQuickAddKeypadInput('backspace');
         return;
       }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeQuickAddDrawer();
-        return;
-      }
       if (event.key === '=') {
         event.preventDefault();
         handleQuickAddKeypadInput('=');
@@ -1330,7 +1333,7 @@ export function TransactionsPage() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [quickAddOpen, closeQuickAddDrawer, handleQuickAddKeypadInput]);
+  }, [quickAddOpen, handleQuickAddKeypadInput]);
 
   /**
    * 保存快速记账。
@@ -1402,6 +1405,9 @@ export function TransactionsPage() {
       variant: 'success'
     });
   };
+
+  // 快捷键监听在 effect 里注册一次,通过 ref 拿到最新的保存函数(避免闭包里的旧金额/分类)。
+  saveQuickAddRef.current = handleSaveQuickAdd;
 
   const undoLastQuickAdd = () => {
     if (toastUndo?.kind !== 'add') return;
@@ -3754,6 +3760,7 @@ export function TransactionsPage() {
                     onClick={() => {
                       setQuickAddType('expense');
                       setQuickAddRuleAppliedId('');
+                      setQuickAddErrorKey('');
                     }}
                   >
                     {tf('txPage.quickAdd.expense', `支出`)}
@@ -3765,6 +3772,7 @@ export function TransactionsPage() {
                     onClick={() => {
                       setQuickAddType('income');
                       setQuickAddRuleAppliedId('');
+                      setQuickAddErrorKey('');
                     }}
                   >
                     {tf('txPage.quickAdd.income', `收入`)}
@@ -3974,7 +3982,13 @@ export function TransactionsPage() {
               >
                 {tf('txPage.quickAdd.saveAndNext', `再记一笔`)}
               </button>
-              <button type="button" className="primary" onClick={() => handleSaveQuickAdd(false)}>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => handleSaveQuickAdd(false)}
+                title={tf('txPage.quickAdd.saveShortcutHint', '完成记账（Ctrl / ⌘ + Enter）')}
+                aria-keyshortcuts="Control+Enter Meta+Enter"
+              >
                 {tf('txPage.quickAdd.save', `完成记账`)}
               </button>
               <small role="status">{quickAddDraftStatus}</small>

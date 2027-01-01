@@ -4410,6 +4410,7 @@
       "title": "记一笔",
       "done": "完成",
       "saveAndNext": "再记一笔",
+      "saveShortcutHint": "完成记账（Ctrl / ⌘ + Enter）",
       "typeGroupAria": "账目类型",
       "expense": "支出",
       "income": "收入",

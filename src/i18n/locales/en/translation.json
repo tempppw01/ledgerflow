@@ -4425,6 +4425,7 @@
       "title": "New entry",
       "done": "Done",
       "saveAndNext": "Save & next",
+      "saveShortcutHint": "Save (Ctrl / ⌘ + Enter)",
       "typeGroupAria": "Entry type",
       "expense": "Expense",
       "income": "Income",

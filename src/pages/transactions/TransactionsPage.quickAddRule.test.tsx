@@ -168,4 +168,47 @@ describe('交易页 · 快速记账规则建议', () => {
     });
     expect(document.activeElement).toBe(amount);
   });
+
+  it('焦点在备注里按 Escape 也能关闭抽屉', async () => {
+    resetStore();
+    render(
+      <MemoryRouter initialEntries={['/transactions?quickAdd=1']}>
+        <TransactionsPage />
+      </MemoryRouter>
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: '快速新增账目' });
+    const note = within(dialog).getByLabelText('备注') as HTMLTextAreaElement;
+    note.focus();
+    fireEvent.change(note, { target: { value: '写了一半的备注' } });
+    expect(document.activeElement).toBe(note);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(useFinanceStore.getState().transactions).toHaveLength(0);
+  });
+
+  it('焦点在备注里按 Ctrl+Enter 直接完成记账', async () => {
+    resetStore();
+    render(
+      <MemoryRouter initialEntries={['/transactions?quickAdd=1']}>
+        <TransactionsPage />
+      </MemoryRouter>
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: '快速新增账目' });
+    fireEvent.change(within(dialog).getByLabelText('金额'), { target: { value: '18' } });
+    const note = within(dialog).getByLabelText('备注') as HTMLTextAreaElement;
+    note.focus();
+    fireEvent.change(note, { target: { value: '外卖' } });
+
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+
+    await waitFor(() => {
+      expect(useFinanceStore.getState().transactions).toHaveLength(1);
+    });
+    expect(useFinanceStore.getState().transactions[0]).toMatchObject({ amount: 18, note: '外卖' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });
