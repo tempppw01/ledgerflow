@@ -3104,7 +3104,14 @@
       "topHoldingsTitle": "Top holdings",
       "add": "Add to watchlist",
       "analyzeAria": "Ask AI to analyze this watchlist item",
-      "remove": "Remove"
+      "remove": "Remove",
+      "undo": "Undo",
+      "removedToast": "Removed “{name}” from the watchlist.",
+      "restoredToast": "Restored “{name}” to the watchlist.",
+      "removeConfirmTitle": "Remove from watchlist",
+      "removeConfirmDescription": "Remove “{name}” from the watchlist? You can undo this until the notice disappears.",
+      "removeConfirmAction": "Remove",
+      "removeConfirmCancel": "Cancel"
     },
     "api": {
       "fund": {

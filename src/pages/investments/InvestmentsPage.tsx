@@ -105,6 +105,7 @@ import { formatCurrencyAuto } from '../../shared/lib/format';
 import { useAiSettings } from '../../shared/store/useAiSettings';
 import { useAppPreferences } from '../../shared/store/useAppPreferences';
 import { useFinanceStore } from '../../shared/store/useFinanceStore';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { Toast, type ToastVariant } from '../../shared/ui/Toast';
 import {
   INVESTMENT_NEWS_DIGEST_LIMIT,
@@ -4484,6 +4485,7 @@ export function InvestmentsPage() {
   const investmentWatchlist = useAppPreferences((state) => state.investmentWatchlist);
   const monthlyIncome = useAppPreferences((state) => state.monthlyIncome);
   const removeInvestmentWatchItem = useAppPreferences((state) => state.removeInvestmentWatchItem);
+  const setInvestmentWatchlist = useAppPreferences((state) => state.setInvestmentWatchlist);
   const upsertInvestmentWatchItem = useAppPreferences((state) => state.upsertInvestmentWatchItem);
   const { baseUrl, apiKey, model } = useAiSettings();
 
@@ -4512,6 +4514,15 @@ export function InvestmentsPage() {
     message: '',
     variant: 'success'
   });
+  /** 待确认移除的自选卡片；确认后移入提示条，提示消失前可撤销恢复。 */
+  const [pendingRemoveWatchItem, setPendingRemoveWatchItem] = useState<InvestmentWatchItem | null>(
+    null
+  );
+  const [watchRemoveToast, setWatchRemoveToast] = useState<{
+    visible: boolean;
+    message: string;
+    undo: InvestmentWatchItem | null;
+  }>({ visible: false, message: '', undo: null });
   const [aiPromptRequest, setAiPromptRequest] = useState<{
     text: string;
     token: number;
@@ -5194,6 +5205,40 @@ export function InvestmentsPage() {
 
   function setToastState(message: string, variant: ToastVariant = 'success') {
     setToast({ visible: true, message, variant });
+  }
+
+  function confirmWatchItemRemoval() {
+    const target = pendingRemoveWatchItem;
+    setPendingRemoveWatchItem(null);
+    if (!target) return;
+    removeInvestmentWatchItem(target.id);
+    if (expandedWatchItemId === target.id) setExpandedWatchItemId(null);
+    if (editingWatchHoldingId === target.id) {
+      setEditingWatchHoldingId(null);
+      setEditingWatchHoldingValue('');
+    }
+    setWatchRemoveToast({
+      visible: true,
+      message: tf('investments.watch.removedToast', '已移除自选“{name}”。').replace(
+        '{name}',
+        target.name
+      ),
+      undo: target
+    });
+  }
+
+  function handleUndoWatchRemoval() {
+    const undo = watchRemoveToast.undo;
+    if (!undo) return;
+    setInvestmentWatchlist([undo, ...investmentWatchlist.filter((item) => item.id !== undo.id)]);
+    setWatchRemoveToast({
+      visible: true,
+      message: tf('investments.watch.restoredToast', '已恢复自选“{name}”。').replace(
+        '{name}',
+        undo.name
+      ),
+      undo: null
+    });
   }
 
   function askInvestmentAi(
@@ -6233,7 +6278,7 @@ export function InvestmentsPage() {
                                   className="danger investments-watch-card-remove"
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    removeInvestmentWatchItem(item.id);
+                                    setPendingRemoveWatchItem(item);
                                   }}
                                   aria-label={`移除 ${item.name}`}
                                 >
@@ -6529,11 +6574,37 @@ export function InvestmentsPage() {
         requestedPrompt={aiPromptRequest}
       />
 
+      <ConfirmDialog
+        open={pendingRemoveWatchItem !== null}
+        title={tf('investments.watch.removeConfirmTitle', '移除自选')}
+        description={
+          pendingRemoveWatchItem
+            ? tf(
+                'investments.watch.removeConfirmDescription',
+                '确定移除自选“{name}”吗？移除后仍可在提示消失前撤销恢复。'
+              ).replace('{name}', pendingRemoveWatchItem.name)
+            : null
+        }
+        confirmText={tf('investments.watch.removeConfirmAction', '确认移除')}
+        cancelText={tf('investments.watch.removeConfirmCancel', '取消')}
+        danger
+        onConfirm={confirmWatchItemRemoval}
+        onCancel={() => setPendingRemoveWatchItem(null)}
+      />
       <Toast
         visible={toast.visible}
         message={toast.message}
         variant={toast.variant}
         onClose={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
+      <Toast
+        visible={watchRemoveToast.visible}
+        message={watchRemoveToast.message}
+        focusOnShow
+        duration={watchRemoveToast.undo ? 6000 : 2600}
+        actionLabel={watchRemoveToast.undo ? tf('investments.watch.undo', '撤销') : undefined}
+        onAction={watchRemoveToast.undo ? handleUndoWatchRemoval : undefined}
+        onClose={() => setWatchRemoveToast((prev) => ({ ...prev, visible: false, undo: null }))}
       />
     </div>
   );

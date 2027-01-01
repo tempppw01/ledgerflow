@@ -1,4 +1,4 @@
-﻿import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -1066,5 +1066,87 @@ describe('InvestmentsPage', () => {
     expect(await screen.findByText('测试细分行业')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'A 股行业涨跌' })).toBeInTheDocument();
     expect(screen.getByText(/东方财富公开板块行情/)).toBeInTheDocument();
+  });
+
+  it('移除自选前先确认，取消时保留自选', async () => {
+    useAppPreferences.getState().setInvestmentWatchlist([
+      {
+        id: 'watch-keep',
+        name: '保留的自选基金',
+        code: '000006',
+        platform: '东方财富',
+        tags: ['指数'],
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-01T00:00:00.000Z'
+      }
+    ]);
+
+    render(
+      <MemoryRouter>
+        <InvestmentsPage />
+      </MemoryRouter>
+    );
+
+    await openInvestmentWorkspace('基金自选');
+    await userEvent.click(screen.getByRole('button', { name: '移除 保留的自选基金' }));
+
+    const dialog = screen.getByRole('dialog', { name: '移除自选' });
+    expect(dialog).toHaveTextContent('保留的自选基金');
+    expect(useAppPreferences.getState().investmentWatchlist).toHaveLength(1);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog', { name: '移除自选' })).not.toBeInTheDocument();
+    expect(useAppPreferences.getState().investmentWatchlist).toHaveLength(1);
+    expect(screen.getByText('保留的自选基金')).toBeInTheDocument();
+  });
+
+  it('确认移除自选后给出可撤销提示，撤销可恢复原记录', async () => {
+    useAppPreferences.getState().setInvestmentWatchlist([
+      {
+        id: 'watch-undo',
+        name: '可撤销的自选基金',
+        code: '000007',
+        platform: '东方财富',
+        tags: ['指数'],
+        note: '长期观察',
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-02T00:00:00.000Z'
+      }
+    ]);
+
+    render(
+      <MemoryRouter>
+        <InvestmentsPage />
+      </MemoryRouter>
+    );
+
+    await openInvestmentWorkspace('基金自选');
+    await userEvent.click(screen.getByRole('button', { name: '移除 可撤销的自选基金' }));
+    const dialog = screen.getByRole('dialog', { name: '移除自选' });
+    await userEvent.click(within(dialog).getByRole('button', { name: '确认移除' }));
+
+    expect(useAppPreferences.getState().investmentWatchlist).toEqual([]);
+    const removedToast = document.querySelector('.toast') as HTMLElement;
+    expect(removedToast).toHaveTextContent('已移除自选“可撤销的自选基金”。');
+    expect(removedToast).toHaveFocus();
+
+    await userEvent.click(within(removedToast).getByRole('button', { name: '撤销' }));
+
+    expect(useAppPreferences.getState().investmentWatchlist).toEqual([
+      expect.objectContaining({
+        id: 'watch-undo',
+        name: '可撤销的自选基金',
+        code: '000007',
+        platform: '东方财富',
+        tags: ['指数'],
+        note: '长期观察',
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-02T00:00:00.000Z'
+      })
+    ]);
+    const restoredToast = document.querySelector('.toast') as HTMLElement;
+    expect(restoredToast).toHaveTextContent('已恢复自选“可撤销的自选基金”。');
+    expect(restoredToast).toHaveFocus();
+    expect(screen.getByText('可撤销的自选基金')).toBeInTheDocument();
   });
 });

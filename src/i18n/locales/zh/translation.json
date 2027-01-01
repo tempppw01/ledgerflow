@@ -3089,7 +3089,14 @@
       "topHoldingsTitle": "重仓股票",
       "add": "添加关注",
       "analyzeAria": "让 AI 分析这只自选",
-      "remove": "移除"
+      "remove": "移除",
+      "undo": "撤销",
+      "removedToast": "已移除自选“{name}”。",
+      "restoredToast": "已恢复自选“{name}”。",
+      "removeConfirmTitle": "移除自选",
+      "removeConfirmDescription": "确定移除自选“{name}”吗？移除后仍可在提示消失前撤销恢复。",
+      "removeConfirmAction": "确认移除",
+      "removeConfirmCancel": "取消"
     },
     "api": {
       "fund": {
