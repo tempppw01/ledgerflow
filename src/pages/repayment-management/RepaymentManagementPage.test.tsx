@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { DebtItem, RepaymentRecord } from '../../features/debt/model/debtMetrics';
@@ -206,9 +206,7 @@ describe('RepaymentManagementPage', () => {
     expect(screen.getByLabelText('年化利率')).toHaveValue(null);
     expect(screen.getByLabelText('剩余期数')).toHaveValue(null);
     expect(screen.getByText(/微粒贷模板已带入/)).toBeInTheDocument();
-    expect(
-      document.querySelector(`img[src="${WEBANK_ICON_URL}"]`)
-    ).toBeInTheDocument();
+    expect(document.querySelector(`img[src="${WEBANK_ICON_URL}"]`)).toBeInTheDocument();
   });
 
   it('应支持使用抖音放心借预设快速开始录入', () => {
@@ -226,9 +224,7 @@ describe('RepaymentManagementPage', () => {
     expect(screen.getByDisplayValue('抖音放心借')).toBeInTheDocument();
     expect(screen.getByLabelText('负债类型')).toHaveValue('loan');
     expect(screen.getByText(/抖音放心借模板已带入/)).toBeInTheDocument();
-    expect(
-      document.querySelector(`img[src="${FANGXINJIE_ICON_URL}"]`)
-    ).toBeInTheDocument();
+    expect(document.querySelector(`img[src="${FANGXINJIE_ICON_URL}"]`)).toBeInTheDocument();
   });
 
   it('应支持使用奇富借条预设快速开始录入并带入品牌图标', () => {
@@ -1098,5 +1094,57 @@ describe('RepaymentManagementPage', () => {
     expect(document.getElementById('debt-form-error')?.textContent).toContain('负债名称');
     // 关键:校验拦住了,没有把空数据写进去
     expect(appPreferencesMock.state.addDebt.mock.calls.length).toBe(before);
+  });
+
+  it('修改负债后清除旧 AI 还款建议并忽略在途旧请求', async () => {
+    window.localStorage.clear();
+    const debt: DebtItem = {
+      id: 'debt-advice',
+      name: '测试信用卡',
+      type: 'credit-card',
+      status: 'active',
+      balance: 8000,
+      annualRate: 18.25,
+      repaymentDay: 12
+    };
+    appPreferencesMock.state.debts = [debt];
+    appPreferencesMock.state.monthlyIncome = 8000;
+    let releaseFirst: ((value: { content: string; reasoning?: string }) => void) | null = null;
+    vi.mocked(sendAiChat).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        })
+    );
+    const renderTree = () => (
+      <MemoryRouter initialEntries={['/repayment-management']}>
+        <Routes>
+          <Route path="/repayment-management" element={<RepaymentManagementPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(renderTree());
+    fireEvent.click(screen.getByRole('button', { name: '生成建议' }));
+    expect(screen.getByRole('button', { name: '生成中…' })).toBeDisabled();
+
+    // 请求在途时修改负债余额:组件按新状态重渲染,旧请求随之失效。
+    appPreferencesMock.state.debts = [{ ...debt, balance: 5000 }];
+    rerender(renderTree());
+    expect(screen.getByRole('button', { name: '生成建议' })).toBeEnabled();
+    await act(async () => {
+      releaseFirst?.({ content: '旧负债的建议', reasoning: '' });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText(/旧负债的建议/)).toBeNull();
+
+    vi.mocked(sendAiChat).mockResolvedValueOnce({ content: '当前负债的建议', reasoning: '' });
+    fireEvent.click(screen.getByRole('button', { name: '生成建议' }));
+    expect(await screen.findByText(/当前负债的建议/)).toBeInTheDocument();
+
+    // 已生成的建议也只属于当时的负债快照,改动后立即清除。
+    appPreferencesMock.state.debts = [{ ...debt, balance: 4000 }];
+    rerender(renderTree());
+    expect(screen.queryByText(/当前负债的建议/)).toBeNull();
+    expect(screen.getByRole('button', { name: '生成建议' })).toBeEnabled();
   });
 });

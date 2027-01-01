@@ -766,24 +766,14 @@ function getCalendarDayDifference(from: Date, to: Date): number {
 
 function buildRepaymentSnapshotKey(input: {
   monthlyIncome: number;
-  debts: {
-    name: string;
-    type: DebtType;
-    balance: number;
-    annualRate?: number;
-    remainingMonths?: number;
-  }[];
+  debts: DebtItem[];
   model: string;
 }): string {
   const normalizedDebts = [...input.debts]
-    .map((item) => ({
-      name: item.name.trim(),
-      type: item.type,
-      balance: Number(item.balance.toFixed(2)),
-      annualRate: Number((item.annualRate || 0).toFixed(4)),
-      remainingMonths: Math.max(0, Math.floor(item.remainingMonths || 0))
-    }))
-    .sort((a, b) => `${a.type}-${a.name}`.localeCompare(`${b.type}-${b.name}`, 'zh-CN'));
+    .map((item) => ({ ...item, name: item.name.trim() }))
+    .sort((a, b) =>
+      `${a.type}-${a.name}-${a.id}`.localeCompare(`${b.type}-${b.name}-${b.id}`, 'zh-CN')
+    );
 
   return JSON.stringify({
     monthlyIncome: Number(input.monthlyIncome.toFixed(2)),
@@ -1348,6 +1338,20 @@ export function RepaymentManagementPage() {
   const [repaymentReasoning, setRepaymentReasoning] = useState('');
   const [repaymentLoading, setRepaymentLoading] = useState(false);
   const [repaymentCacheHint, setRepaymentCacheHint] = useState('');
+  const repaymentAdviceRequestRef = useRef(0);
+  const repaymentAdviceSnapshotKey = useMemo(
+    () => buildRepaymentSnapshotKey({ debts, monthlyIncome, model }),
+    [debts, monthlyIncome, model]
+  );
+  // 负债/收入/模型任一变化后,旧建议(以及仍在途的旧请求)都不再对应当前数据:
+  // 立即清掉旧建议并让旧请求作废,避免按新负债展示旧方案。
+  useEffect(() => {
+    repaymentAdviceRequestRef.current += 1;
+    setRepaymentAdvice('');
+    setRepaymentReasoning('');
+    setRepaymentCacheHint('');
+    setRepaymentLoading(false);
+  }, [repaymentAdviceSnapshotKey]);
   const [extractLoading, setExtractLoading] = useState(false);
   const [extractSuccess, setExtractSuccess] = useState(false);
   const [incomeSourceTag, setIncomeSourceTag] = useState<'manual' | 'unknown'>(
@@ -1384,9 +1388,7 @@ export function RepaymentManagementPage() {
   >([]);
   const [repaymentDebtId, setRepaymentDebtId] = useState('');
   const [repaymentAmount, setRepaymentAmount] = useState('');
-  const [repaymentPaidAt, setRepaymentPaidAt] = useState(() =>
-    todayLocalDateKey()
-  );
+  const [repaymentPaidAt, setRepaymentPaidAt] = useState(() => todayLocalDateKey());
   const [repaymentNote, setRepaymentNote] = useState('');
   const [editingDebtId, setEditingDebtId] = useState('');
   const [repaymentRecordModeInput, setRepaymentRecordModeInput] =
@@ -1880,21 +1882,30 @@ export function RepaymentManagementPage() {
         issues.push({
           id: `${item.id}-day`,
           tone: 'danger',
-          text: tf('repayment.ai.auditMissingDueDate', '{p0} 未设置还款日，无法进行严谨提醒。').replace('{p0}', String(item.name))
+          text: tf(
+            'repayment.ai.auditMissingDueDate',
+            '{p0} 未设置还款日，无法进行严谨提醒。'
+          ).replace('{p0}', String(item.name))
         });
       }
       if (item.type === 'loan' && item.annualRate <= 0) {
         issues.push({
           id: `${item.id}-formula`,
           tone: 'warning',
-          text: tf('repayment.ai.auditMissingBasis', '{p0} 缺少明确年化/总还款依据，当前计算解释性不足。').replace('{p0}', String(item.name))
+          text: tf(
+            'repayment.ai.auditMissingBasis',
+            '{p0} 缺少明确年化/总还款依据，当前计算解释性不足。'
+          ).replace('{p0}', String(item.name))
         });
       }
       if (!item.repaymentRecordMode) {
         issues.push({
           id: `${item.id}-record`,
           tone: 'info',
-          text: tf('repayment.ai.auditMissingRecordMode', '{p0} 尚未明确还款记录方式。').replace('{p0}', String(item.name))
+          text: tf('repayment.ai.auditMissingRecordMode', '{p0} 尚未明确还款记录方式。').replace(
+            '{p0}',
+            String(item.name)
+          )
         });
       }
       return issues;
@@ -1929,7 +1940,10 @@ export function RepaymentManagementPage() {
         label: tf('repayment.ai.tagClusteredDueDates', '还款日集中'),
         tone: 'warning',
         dimension: 'schedule',
-        explanation: tf('repayment.ai.tagClusteredDueDatesExplanation', '未来 7 天内有 {p0} 笔负债集中到期，建议提前准备账户余额。').replace('{p0}', String(dueSoonItems.length))
+        explanation: tf(
+          'repayment.ai.tagClusteredDueDatesExplanation',
+          '未来 7 天内有 {p0} 笔负债集中到期，建议提前准备账户余额。'
+        ).replace('{p0}', String(dueSoonItems.length))
       });
     }
 
@@ -1943,7 +1957,12 @@ export function RepaymentManagementPage() {
           label: tf('repayment.ai.tagHighRate', '高利率'),
           tone: 'danger',
           dimension: 'rate',
-          explanation: tf('repayment.ai.tagHighRateExplanation', '{p0} 的 APR/年化约 {p1}%，属于优先压降利息成本的对象。').replace('{p0}', String(item.name)).replace('{p1}', String(item.apr.toFixed(2)))
+          explanation: tf(
+            'repayment.ai.tagHighRateExplanation',
+            '{p0} 的 APR/年化约 {p1}%，属于优先压降利息成本的对象。'
+          )
+            .replace('{p0}', String(item.name))
+            .replace('{p1}', String(item.apr.toFixed(2)))
         });
       } else if (item.apr >= 15) {
         tags.push({
@@ -1952,7 +1971,12 @@ export function RepaymentManagementPage() {
           label: tf('repayment.ai.tagRateWatch', '利率偏高'),
           tone: 'warning',
           dimension: 'rate',
-          explanation: tf('repayment.ai.tagRateWatchExplanation', '{p0} 的 APR/年化约 {p1}%，建议和其他负债比较后决定是否提前还。').replace('{p0}', String(item.name)).replace('{p1}', String(item.apr.toFixed(2)))
+          explanation: tf(
+            'repayment.ai.tagRateWatchExplanation',
+            '{p0} 的 APR/年化约 {p1}%，建议和其他负债比较后决定是否提前还。'
+          )
+            .replace('{p0}', String(item.name))
+            .replace('{p1}', String(item.apr.toFixed(2)))
         });
       }
       if (item.lifecycleStatus === 'paused') {
@@ -1962,7 +1986,10 @@ export function RepaymentManagementPage() {
           label: tf('repayment.ai.tagPaused', '已暂缓处理'),
           tone: 'info',
           dimension: 'schedule',
-          explanation: tf('repayment.ai.tagPausedExplanation', '{p0} 当前已标记为暂缓处理，默认不会再参与优先还款推荐。').replace('{p0}', String(item.name))
+          explanation: tf(
+            'repayment.ai.tagPausedExplanation',
+            '{p0} 当前已标记为暂缓处理，默认不会再参与优先还款推荐。'
+          ).replace('{p0}', String(item.name))
         });
       }
       if (!ctx || ctx.actualRepaymentCount === 0) {
@@ -1972,7 +1999,10 @@ export function RepaymentManagementPage() {
           label: tf('repayment.ai.tagMissingActual', '缺少已还流水'),
           tone: 'info',
           dimension: 'actual',
-          explanation: tf('repayment.ai.tagMissingActualExplanation', '{p0} 当前只有计划信息，没有已发生还款流水，后续查询时需区分“计划应还”和“实际已还”。').replace('{p0}', String(item.name))
+          explanation: tf(
+            'repayment.ai.tagMissingActualExplanation',
+            '{p0} 当前只有计划信息，没有已发生还款流水，后续查询时需区分“计划应还”和“实际已还”。'
+          ).replace('{p0}', String(item.name))
         });
       }
       if (item.missingFields.length >= 2) {
@@ -1982,7 +2012,12 @@ export function RepaymentManagementPage() {
           label: tf('repayment.ai.tagMissingFields', '信息缺失'),
           tone: 'warning',
           dimension: 'data',
-          explanation: tf('repayment.ai.tagMissingFieldsExplanation', '{p0} 还缺少 {p1}，当前测算和提醒都偏保守。').replace('{p0}', String(item.name)).replace('{p1}', String(item.missingFields.join('、')))
+          explanation: tf(
+            'repayment.ai.tagMissingFieldsExplanation',
+            '{p0} 还缺少 {p1}，当前测算和提醒都偏保守。'
+          )
+            .replace('{p0}', String(item.name))
+            .replace('{p1}', String(item.missingFields.join('、')))
         });
       }
       if (item.statusTone === 'danger') {
@@ -1992,7 +2027,10 @@ export function RepaymentManagementPage() {
           label: tf('repayment.ai.tagDueToday', '今日到期'),
           tone: 'danger',
           dimension: 'schedule',
-          explanation: tf('repayment.ai.tagDueTodayExplanation', '{p0} 今日应还，若账户余额不足，优先处理这一笔。').replace('{p0}', String(item.name))
+          explanation: tf(
+            'repayment.ai.tagDueTodayExplanation',
+            '{p0} 今日应还，若账户余额不足，优先处理这一笔。'
+          ).replace('{p0}', String(item.name))
         });
       }
     });
@@ -2344,8 +2382,7 @@ export function RepaymentManagementPage() {
         balance: 0,
         entryMode: 'simple' as const,
         simpleDueDate,
-        simpleAmount:
-          simpleAmount.trim().length > 0 ? roundMoney(simpleAmountValue) : undefined
+        simpleAmount: simpleAmount.trim().length > 0 ? roundMoney(simpleAmountValue) : undefined
       };
       if (editingDebtId) {
         updateDebt(editingDebtId, simplePayload);
@@ -2367,7 +2404,7 @@ export function RepaymentManagementPage() {
     if (!trimmedDebtName || (!debtBalance.trim() && calculatedRemainingPrincipal === null)) {
       setDebtFormError('请先填写“负债名称”和“剩余本金(¥)”。');
       /* 这条提示同时点了两个字段,两个都要标。 */
-                              setDebtFormErrorField(['name', 'balance']);
+      setDebtFormErrorField(['name', 'balance']);
       return;
     }
     if (!Number.isFinite(effectiveBalance) || effectiveBalance <= 0) {
@@ -2783,7 +2820,12 @@ export function RepaymentManagementPage() {
     }
 
     if (!strategyReadiness.isReady) {
-      setError(tf('repayment.ai.avalancheNeedsDetails', '暂不生成雪崩/雪球还款方案，请先补齐：{p0}。').replace('{p0}', strategyReadiness.missing.join('；')));
+      setError(
+        tf(
+          'repayment.ai.avalancheNeedsDetails',
+          '暂不生成雪崩/雪球还款方案，请先补齐：{p0}。'
+        ).replace('{p0}', strategyReadiness.missing.join('；'))
+      );
       return;
     }
 
@@ -2793,6 +2835,8 @@ export function RepaymentManagementPage() {
       return;
     }
 
+    const requestId = repaymentAdviceRequestRef.current + 1;
+    repaymentAdviceRequestRef.current = requestId;
     setError('');
     setRepaymentAdvice('');
     setRepaymentReasoning('');
@@ -2852,6 +2896,7 @@ export function RepaymentManagementPage() {
         ]
       });
 
+      if (requestId !== repaymentAdviceRequestRef.current) return;
       setRepaymentAdvice(result.content);
       setRepaymentReasoning(result.reasoning || '');
 
@@ -2866,9 +2911,12 @@ export function RepaymentManagementPage() {
       };
       writeCache(nextCache);
     } catch (err) {
+      if (requestId !== repaymentAdviceRequestRef.current) return;
       setError((err as Error).message || 'AI 还款建议生成失败，请检查模型配置。');
     } finally {
-      setRepaymentLoading(false);
+      if (requestId === repaymentAdviceRequestRef.current) {
+        setRepaymentLoading(false);
+      }
     }
   }
 
@@ -3296,8 +3344,7 @@ export function RepaymentManagementPage() {
                       setRepaymentAmount('');
                       setDebtContextMenu(null);
                       window.setTimeout(
-                        () =>
-                          document.getElementById('repayment-actual-amount')?.focus(),
+                        () => document.getElementById('repayment-actual-amount')?.focus(),
                         0
                       );
                     }}
@@ -3305,10 +3352,7 @@ export function RepaymentManagementPage() {
                     {tf('repayment.card.registerPayment', '登记还款')}
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => requestDebtSettlement(debtContextMenu.id)}
-                >
+                <button type="button" onClick={() => requestDebtSettlement(debtContextMenu.id)}>
                   {tf('repayment.card.settle', '结清')}
                 </button>
                 <button
@@ -3467,7 +3511,9 @@ export function RepaymentManagementPage() {
                         </div>
                       ) : (
                         <div className="repayment-debt-metric">
-                          <span className="repayment-debt-metric-label">{tf('repayment.cost.remainingTerms', '剩余期数')}</span>
+                          <span className="repayment-debt-metric-label">
+                            {tf('repayment.cost.remainingTerms', '剩余期数')}
+                          </span>
                           <span className="repayment-debt-metric-value">
                             {selectedDebt.remainingMonths && selectedDebt.remainingMonths > 0
                               ? `${selectedDebt.remainingMonths} 期`
@@ -3531,12 +3577,12 @@ export function RepaymentManagementPage() {
                         }));
                       }}
                     >
-                      <summary>
-                        {tf('repayment.chart.moreDetails', '更多详情')}{' '}
-                      </summary>
+                      <summary>{tf('repayment.chart.moreDetails', '更多详情')} </summary>
                       <div className="repayment-debt-detail-metrics repayment-debt-detail-metrics-secondary">
                         <div className="repayment-debt-metric">
-                          <span className="repayment-debt-metric-label">{tf('repayment.cost.monthlyRate', '月利率')}</span>
+                          <span className="repayment-debt-metric-label">
+                            {tf('repayment.cost.monthlyRate', '月利率')}
+                          </span>
                           <span className="repayment-debt-metric-value">
                             {selectedDebt.monthlyRate > 0
                               ? `${selectedDebt.monthlyRate.toFixed(3)}%`
@@ -3544,7 +3590,9 @@ export function RepaymentManagementPage() {
                           </span>
                         </div>
                         <div className="repayment-debt-metric">
-                          <span className="repayment-debt-metric-label">{tf('repayment.cost.dailyRate', '日利率')}</span>
+                          <span className="repayment-debt-metric-label">
+                            {tf('repayment.cost.dailyRate', '日利率')}
+                          </span>
                           <span className="repayment-debt-metric-value">
                             {selectedDebt.dailyRate > 0
                               ? `${selectedDebt.dailyRate.toFixed(4)}%`
@@ -3552,7 +3600,9 @@ export function RepaymentManagementPage() {
                           </span>
                         </div>
                         <div className="repayment-debt-metric">
-                          <span className="repayment-debt-metric-label">{tf('repayment.cost.remainingInterest', '剩余利息')}</span>
+                          <span className="repayment-debt-metric-label">
+                            {tf('repayment.cost.remainingInterest', '剩余利息')}
+                          </span>
                           <span className="repayment-debt-metric-value">
                             {selectedDebt.remainingInterestCost !== null
                               ? formatCurrencyFixed2(selectedDebt.remainingInterestCost)
@@ -3560,7 +3610,9 @@ export function RepaymentManagementPage() {
                           </span>
                         </div>
                         <div className="repayment-debt-metric">
-                          <span className="repayment-debt-metric-label">{tf('repayment.cost.remainingTotalCost', '剩余总成本')}</span>
+                          <span className="repayment-debt-metric-label">
+                            {tf('repayment.cost.remainingTotalCost', '剩余总成本')}
+                          </span>
                           <span className="repayment-debt-metric-value">
                             {selectedDebt.remainingTotalCost !== null
                               ? formatCurrencyFixed2(selectedDebt.remainingTotalCost)
@@ -3587,7 +3639,9 @@ export function RepaymentManagementPage() {
                           </span>
                         </div>
                         <div className="repayment-debt-metric">
-                          <span className="repayment-debt-metric-label">{tf('repayment.cost.terms', '期数')}</span>
+                          <span className="repayment-debt-metric-label">
+                            {tf('repayment.cost.terms', '期数')}
+                          </span>
                           <span className="repayment-debt-metric-value">
                             {selectedDebt.totalPeriods
                               ? `${selectedDebt.paidPeriods || 0}/${selectedDebt.totalPeriods}`
@@ -3710,7 +3764,9 @@ export function RepaymentManagementPage() {
                       </div>
                     </form>
                     {repaymentRecordError ? (
-                      <p className="muted finance-debt-form-error" role="alert">{repaymentRecordError}</p>
+                      <p className="muted finance-debt-form-error" role="alert">
+                        {repaymentRecordError}
+                      </p>
                     ) : null}
                   </div>
                 ) : null}
@@ -3774,11 +3830,18 @@ export function RepaymentManagementPage() {
               <h3>{tf('repayment.ai.title', '🤖 AI 还款策略')}</h3>
             </div>
             <button type="button" onClick={onGenerateRepaymentAdvice} disabled={repaymentLoading}>
-              {repaymentLoading ? tf('repayment.ai.generating', '生成中…') : repaymentAdvice ? tf('repayment.ai.updateAdvice', '更新建议') : tf('repayment.ai.generateAdvice', '生成建议')}
+              {repaymentLoading
+                ? tf('repayment.ai.generating', '生成中…')
+                : repaymentAdvice
+                  ? tf('repayment.ai.updateAdvice', '更新建议')
+                  : tf('repayment.ai.generateAdvice', '生成建议')}
             </button>
           </div>
 
-          <div className="repayment-ai-summary" aria-label={tf('repayment.ai.summaryTitle', 'AI 还款策略摘要')}>
+          <div
+            className="repayment-ai-summary"
+            aria-label={tf('repayment.ai.summaryTitle', 'AI 还款策略摘要')}
+          >
             <div className="repayment-ai-summary-item">
               <span>{tf('repayment.ai.priorityHeading', '优先处理')}</span>
               <strong>
@@ -3798,7 +3861,9 @@ export function RepaymentManagementPage() {
               <span>{tf('repayment.ai.burdenHeading', '月供压力')}</span>
               <strong>{(debtSummary.pressureRatio * 100).toFixed(1)}%</strong>
               <small>
-                {tf(pressureLevel.labelKey, pressureLevel.label)} · {tf('repayment.ai.debtToIncome', '负债/年收入')} {(debtToIncomeRatio * 100).toFixed(1)}%
+                {tf(pressureLevel.labelKey, pressureLevel.label)} ·{' '}
+                {tf('repayment.ai.debtToIncome', '负债/年收入')}{' '}
+                {(debtToIncomeRatio * 100).toFixed(1)}%
               </small>
             </div>
             <div className="repayment-ai-summary-item">
@@ -3854,17 +3919,23 @@ export function RepaymentManagementPage() {
                 <h4>{tf('repayment.ai.recommendedOrder', '推荐还款优先级')}</h4>
                 {!strategyReadiness.isReady ? (
                   <p className="muted">
-                    {tf('repayment.ai.priorityNeedsDetails', '当前不使用默认利率推断优先级。请先补齐 {p0}。').replace('{p0}', strategyReadiness.missing.join('；'))}
+                    {tf(
+                      'repayment.ai.priorityNeedsDetails',
+                      '当前不使用默认利率推断优先级。请先补齐 {p0}。'
+                    ).replace('{p0}', strategyReadiness.missing.join('；'))}
                   </p>
                 ) : repaymentPriority.length === 0 ? (
-                  <p className="muted">{tf('repayment.ai.createDebtFirst', '请先创建至少一笔负债。')}</p>
+                  <p className="muted">
+                    {tf('repayment.ai.createDebtFirst', '请先创建至少一笔负债。')}
+                  </p>
                 ) : (
                   <ol className="repayment-ai-priority-list">
                     {repaymentPriority.map((item) => (
                       <li key={item.id}>
                         <strong>{item.name}</strong>
                         <span>
-                          APR {item.annualRate.toFixed(1)}% · 余额 {formatCurrencyFixed2(item.balance)} · 最低
+                          APR {item.annualRate.toFixed(1)}% · 余额{' '}
+                          {formatCurrencyFixed2(item.balance)} · 最低
                           {formatCurrencyFixed2(item.minimumPayment)}
                         </span>
                       </li>
@@ -3876,7 +3947,9 @@ export function RepaymentManagementPage() {
               <section className="repayment-ai-detail-block">
                 <h4>{tf('repayment.ai.comparisonHeading', '策略对比')}</h4>
                 {!strategyReadiness.isReady ? (
-                  <p className="muted">{tf('repayment.ai.incompleteNote', '资料不完整，暂不展示可能误导的节省金额。')}</p>
+                  <p className="muted">
+                    {tf('repayment.ai.incompleteNote', '资料不完整，暂不展示可能误导的节省金额。')}
+                  </p>
                 ) : (
                   <div className="repayment-ai-comparison">
                     {simulatorResult.strategyComparison.map((result) => (
@@ -3884,7 +3957,8 @@ export function RepaymentManagementPage() {
                         <strong>{REPAYMENT_STRATEGY_LABELS[result.strategy]}</strong>
                         <span>加速后 {result.accelerated.months} 个月</span>
                         <span>
-                          省 {result.savedMonths} 个月 / {formatCurrencyFixed2(result.savedInterest)}
+                          省 {result.savedMonths} 个月 /{' '}
+                          {formatCurrencyFixed2(result.savedInterest)}
                         </span>
                       </div>
                     ))}
@@ -3896,7 +3970,10 @@ export function RepaymentManagementPage() {
                 <h4>{tf('repayment.ai.riskHeading', '风险标签与解释')}</h4>
                 {debtRiskTags.length === 0 ? (
                   <p className="muted" style={{ margin: 0 }}>
-                    {tf('repayment.ai.riskNone', '当前未发现明显的高利率、到期集中或已还流水缺口。')}
+                    {tf(
+                      'repayment.ai.riskNone',
+                      '当前未发现明显的高利率、到期集中或已还流水缺口。'
+                    )}
                   </p>
                 ) : (
                   <div className="finance-risk-tag-grid">
@@ -3987,7 +4064,8 @@ export function RepaymentManagementPage() {
                       <li key={item.id}>
                         {item.isSimpleReminder ? (
                           <>
-                            {item.name}：{item.simpleDueDate || tf('repayment.ai.datePending', '日期待补充')}，
+                            {item.name}：
+                            {item.simpleDueDate || tf('repayment.ai.datePending', '日期待补充')}，
                             {Number.isFinite(item.dueInDays)
                               ? item.dueInDays < 0
                                 ? `已逾期 ${Math.abs(item.dueInDays)} 天`
@@ -4042,7 +4120,9 @@ export function RepaymentManagementPage() {
                     }));
                   }}
                 >
-                  <summary style={{ cursor: 'pointer' }}>{tf('repayment.ai.viewReasoning', '查看模型思考摘要')}</summary>
+                  <summary style={{ cursor: 'pointer' }}>
+                    {tf('repayment.ai.viewReasoning', '查看模型思考摘要')}
+                  </summary>
                   <div className="finance-ai-result">
                     {renderAiStructuredText(repaymentReasoning)}
                   </div>
@@ -4329,9 +4409,7 @@ export function RepaymentManagementPage() {
                             }));
                           }}
                         >
-                          <summary>
-                            {tf('repayment.form.moreSettings', '更多设置')}
-                          </summary>
+                          <summary>{tf('repayment.form.moreSettings', '更多设置')}</summary>
                           <div className="debt-form-extra-grid">
                             <label className="debt-form-field">
                               <span className="debt-form-field-label">
@@ -4781,11 +4859,7 @@ export function RepaymentManagementPage() {
                          * 原来它既没有 id 也没被任何字段描述,逐字段 Tab 的读屏用户完全听不到;
                          * role="status" 让它在缺项变化时被播报一次(polite,不打断输入)。
                          */
-                        <p
-                          id={DEBT_FORM_HINT_ID}
-                          className="debt-form-helper"
-                          role="status"
-                        >
+                        <p id={DEBT_FORM_HINT_ID} className="debt-form-helper" role="status">
                           {tf('repayment.form.missingFields', '还差：{fields}').replace(
                             '{fields}',
                             missingDebtFields.join(
@@ -4794,7 +4868,11 @@ export function RepaymentManagementPage() {
                           )}
                         </p>
                       ) : null}
-                      {debtFormError ? <p id={DEBT_FORM_ERROR_ID} className="debt-form-error" role="alert">{debtFormError}</p> : null}
+                      {debtFormError ? (
+                        <p id={DEBT_FORM_ERROR_ID} className="debt-form-error" role="alert">
+                          {debtFormError}
+                        </p>
+                      ) : null}
                       <div className="debt-form-actions">
                         {/*
                          * 按钮**保持可点**。原来这里是 disabled={!canSubmitDebt},
@@ -4905,7 +4983,7 @@ export function RepaymentManagementPage() {
                 ) : (
                   <form onSubmit={onAddDebt} className="debt-form-line debt-simple-form">
                     <small className="debt-simple-draft-status" role="status">
-                      {simpleDebtDraftStatus }
+                      {simpleDebtDraftStatus}
                     </small>
                     <div className="debt-simple-form-fields">
                       <label className="debt-form-field debt-simple-form-project">
@@ -4943,7 +5021,9 @@ export function RepaymentManagementPage() {
                              展开进来的 aria-* 也一样会被丢掉,所以只能显式传。 */
                           ariaLabel={tf('repayment.form.simpleDateAria', '简单还款日期')}
                           ariaInvalid={debtFieldHasError('simple') || undefined}
-                          ariaDescribedBy={debtFieldHasError('simple') ? DEBT_FORM_ERROR_ID : undefined}
+                          ariaDescribedBy={
+                            debtFieldHasError('simple') ? DEBT_FORM_ERROR_ID : undefined
+                          }
                         />
                       </label>
                       <label className="debt-form-field">
@@ -4970,7 +5050,11 @@ export function RepaymentManagementPage() {
                         </span>
                       </label>
                     </div>
-                    {debtFormError ? <p id={DEBT_FORM_ERROR_ID} className="debt-form-error" role="alert">{debtFormError}</p> : null}
+                    {debtFormError ? (
+                      <p id={DEBT_FORM_ERROR_ID} className="debt-form-error" role="alert">
+                        {debtFormError}
+                      </p>
+                    ) : null}
                     <div className="debt-form-actions">
                       <button type="submit" className="primary">
                         {addDebtSuccess
@@ -5076,10 +5160,7 @@ export function RepaymentManagementPage() {
                   '确定把“{name}”标记为已结清吗?剩余本金 {amount} 会清零,且不能撤回。'
                 )
                   .replace('{name}', debtPendingSettlement.name)
-                  .replace(
-                    '{amount}',
-                    formatCurrency(Number(debtPendingSettlement.balance) || 0)
-                  )
+                  .replace('{amount}', formatCurrency(Number(debtPendingSettlement.balance) || 0))
               : null
           }
           confirmText={tf('repayment.settleDebt.confirm', '确认结清')}
