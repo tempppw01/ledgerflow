@@ -233,6 +233,64 @@ describe('RepaymentManagementPage', () => {
     expect(screen.queryByRole('dialog', { name: '负债健康度说明' })).not.toBeInTheDocument();
   });
 
+  it('登记还款时金额与日期错误会标到字段并聚焦', () => {
+    appPreferencesMock.state.debts = [
+      {
+        id: 'debt-record-validation',
+        name: '还款校验贷款',
+        type: 'loan',
+        status: 'active',
+        balance: 1200,
+        annualRate: 7,
+        remainingMonths: 4,
+        repaymentDay: 15
+      }
+    ];
+
+    render(
+      <MemoryRouter initialEntries={['/repayment-management']}>
+        <Routes>
+          <Route path="/repayment-management" element={<RepaymentManagementPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const item = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.repayment-debt-list-item')
+    ).find((node) => node.textContent?.includes('还款校验贷款'));
+    expect(item).toBeTruthy();
+    fireEvent.click(item!);
+    const form = document.querySelector('form.repayment-record-form') as HTMLFormElement;
+    expect(form).toBeTruthy();
+
+    fireEvent.submit(form);
+    let alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('还款金额必须是大于 0 的数字。');
+    expect(alert).toHaveAttribute('id', 'repayment-record-error');
+    const amountInput = document.getElementById('repayment-actual-amount') as HTMLInputElement;
+    expect(amountInput).toHaveAttribute('aria-invalid', 'true');
+    expect(amountInput).toHaveAttribute('aria-describedby', 'repayment-record-error');
+    expect(amountInput).toHaveFocus();
+
+    fireEvent.change(amountInput, { target: { value: '100' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(amountInput).not.toHaveAttribute('aria-invalid');
+
+    fireEvent.click(document.getElementById('repayment-paid-at') as HTMLButtonElement);
+    const clearDateButton =
+      document.querySelectorAll<HTMLButtonElement>('.lf-date-actions button')[1];
+    fireEvent.click(clearDateButton);
+    fireEvent.submit(form);
+
+    alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('请填写实际还款日期。');
+    const dateTrigger = document.getElementById('repayment-paid-at') as HTMLButtonElement;
+    expect(dateTrigger).toHaveAttribute('aria-invalid', 'true');
+    expect(dateTrigger).toHaveAttribute('aria-describedby', 'repayment-record-error');
+    expect(dateTrigger).toHaveFocus();
+    expect(appPreferencesMock.state.addRepaymentRecord).not.toHaveBeenCalled();
+  });
+
   it('应支持使用微粒贷预设快速开始录入', () => {
     render(
       <MemoryRouter initialEntries={['/repayment-management']}>

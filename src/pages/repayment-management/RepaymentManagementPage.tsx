@@ -1208,13 +1208,28 @@ function RepaymentUnitInput(props: {
   unit: string;
   placeholder: string;
   ariaLabel: string;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
   min?: number;
   max?: number;
   step?: string | number;
   inputMode?: 'decimal' | 'numeric';
   disabled?: boolean;
 }) {
-  const { id, value, onChange, unit, ariaLabel, min, max, step, inputMode, disabled } = props;
+  const {
+    id,
+    value,
+    onChange,
+    unit,
+    ariaLabel,
+    ariaInvalid,
+    ariaDescribedBy,
+    min,
+    max,
+    step,
+    inputMode,
+    disabled
+  } = props;
   return (
     <label
       className={`finance-unit-input ${disabled ? 'is-disabled' : ''} ${value.trim() ? 'is-filled' : ''}`}
@@ -1232,6 +1247,8 @@ function RepaymentUnitInput(props: {
         inputMode={inputMode}
         placeholder=""
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid || undefined}
+        aria-describedby={ariaDescribedBy}
         disabled={disabled}
       />
       <span>{unit}</span>
@@ -1274,6 +1291,7 @@ type DebtFormErrorField =
   | 'simple';
 
 const DEBT_FORM_ERROR_ID = 'debt-form-error';
+const REPAYMENT_RECORD_ERROR_ID = 'repayment-record-error';
 const DEBT_FORM_HINT_ID = 'debt-form-hint';
 
 export function RepaymentManagementPage() {
@@ -1399,6 +1417,13 @@ export function RepaymentManagementPage() {
   const [repaymentRecordModeInput, setRepaymentRecordModeInput] =
     useState<DebtRepaymentRecordMode>('manual');
   const [repaymentRecordError, setRepaymentRecordError] = useState('');
+  const [repaymentRecordErrorField, setRepaymentRecordErrorField] = useState<
+    '' | 'debt' | 'amount' | 'date' | 'generic'
+  >('');
+  const clearRepaymentRecordError = () => {
+    setRepaymentRecordError('');
+    setRepaymentRecordErrorField('');
+  };
   const [simulatorExtraPayment, setSimulatorExtraPayment] = useState('1000');
   const [prefillHint, setPrefillHint] = useState('');
   const [selectedDebtId, setSelectedDebtId] = useState('');
@@ -2629,20 +2654,26 @@ export function RepaymentManagementPage() {
 
     const amount = Number(repaymentAmount);
     if (!repaymentDebtId) {
+      setRepaymentRecordErrorField('debt');
       setRepaymentRecordError('请先选择要登记还款的负债。');
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
+      setRepaymentRecordErrorField('amount');
       setRepaymentRecordError('还款金额必须是大于 0 的数字。');
+      document.getElementById('repayment-actual-amount')?.focus();
       return;
     }
     if (!repaymentPaidAt) {
+      setRepaymentRecordErrorField('date');
       setRepaymentRecordError('请填写实际还款日期。');
+      document.getElementById('repayment-paid-at')?.focus();
       return;
     }
 
     const targetDebt = debts.find((item) => item.id === repaymentDebtId);
     if (!targetDebt) {
+      setRepaymentRecordErrorField('generic');
       setRepaymentRecordError('未找到对应负债，请刷新后重试。');
       return;
     }
@@ -2702,7 +2733,7 @@ export function RepaymentManagementPage() {
     setRepaymentPaidAt(todayLocalDateKey());
     setRepaymentNote('');
     setRepaymentRecordModeInput('manual');
-    setRepaymentRecordError('');
+    clearRepaymentRecordError();
     setRepaymentRecordToastVisible(true);
   }
 
@@ -3763,7 +3794,7 @@ export function RepaymentManagementPage() {
                         aria-label={tf('repayment.record.fillPlanned', '带入计划金额')}
                         onClick={() => {
                           setRepaymentAmount(String(selectedDebt.minimumPayment || ''));
-                          setRepaymentRecordError('');
+                          clearRepaymentRecordError();
                         }}
                         disabled={!selectedDebtOriginal || selectedDebt.minimumPayment <= 0}
                       >
@@ -3780,22 +3811,35 @@ export function RepaymentManagementPage() {
                           value={repaymentAmount}
                           onChange={(value) => {
                             setRepaymentAmount(value);
-                            setRepaymentRecordError('');
+                            clearRepaymentRecordError();
                           }}
                           unit="¥"
                           min={0}
                           step="0.01"
                           placeholder={tf('repayment.form.actualAmountAria', '实际还款金额')}
                           ariaLabel={tf('repayment.form.actualAmountAria', '实际还款金额')}
+                          ariaInvalid={repaymentRecordErrorField === 'amount'}
+                          ariaDescribedBy={
+                            repaymentRecordErrorField === 'amount'
+                              ? REPAYMENT_RECORD_ERROR_ID
+                              : undefined
+                          }
                         />
                         <DatePicker
+                          id="repayment-paid-at"
                           className="finance-debt-form-control"
                           value={repaymentPaidAt}
                           onChange={(value) => {
                             setRepaymentPaidAt(value);
-                            setRepaymentRecordError('');
+                            clearRepaymentRecordError();
                           }}
                           aria-label={tf('repayment.record.dateAria', '实际还款日期')}
+                          ariaInvalid={repaymentRecordErrorField === 'date'}
+                          ariaDescribedBy={
+                            repaymentRecordErrorField === 'date'
+                              ? REPAYMENT_RECORD_ERROR_ID
+                              : undefined
+                          }
                         />
                         <button
                           type="button"
@@ -3803,7 +3847,7 @@ export function RepaymentManagementPage() {
                           aria-label={tf('repayment.record.todayAria', '设为今天')}
                           onClick={() => {
                             setRepaymentPaidAt(todayLocalDateKey());
-                            setRepaymentRecordError('');
+                            clearRepaymentRecordError();
                           }}
                         >
                           <span aria-hidden="true">●</span>
@@ -3820,7 +3864,7 @@ export function RepaymentManagementPage() {
                             setRepaymentRecordModeInput(
                               event.target.value as DebtRepaymentRecordMode
                             );
-                            setRepaymentRecordError('');
+                            clearRepaymentRecordError();
                           }}
                           aria-label={tf('repayment.record.modeAria', '还款记录方式')}
                         >
@@ -3839,7 +3883,7 @@ export function RepaymentManagementPage() {
                           value={repaymentNote}
                           onChange={(event) => {
                             setRepaymentNote(event.target.value);
-                            setRepaymentRecordError('');
+                            clearRepaymentRecordError();
                           }}
                           placeholder={tf('repayment.record.notePlaceholder', '备注（可选）')}
                           aria-label={tf('repayment.noteAria', '备注')}
@@ -3854,7 +3898,11 @@ export function RepaymentManagementPage() {
                       </div>
                     </form>
                     {repaymentRecordError ? (
-                      <p className="muted finance-debt-form-error" role="alert">
+                      <p
+                        id={REPAYMENT_RECORD_ERROR_ID}
+                        className="muted finance-debt-form-error"
+                        role="alert"
+                      >
                         {repaymentRecordError}
                       </p>
                     ) : null}
