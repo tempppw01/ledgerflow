@@ -70,6 +70,7 @@ import { useFinanceStore } from '../../shared/store/useFinanceStore';
 import { ScrollProgressBar } from './ScrollProgressBar';
 import { NavIcon } from './NavIcon';
 import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog';
+import { RouteLoadingSkeleton } from '../../shared/ui/RouteLoadingSkeleton';
 import { resolveGlobalShortcut } from '../../shared/config/keyboardShortcuts';
 import { CommandPalette } from './CommandPalette';
 import { COMMAND_PALETTE_ROUTE_KEYWORDS, type CommandPaletteEntry } from './commandPaletteModel';
@@ -1141,7 +1142,7 @@ export function AppLayout() {
           className={isInvestmentsRoute ? 'content content-investments' : 'content'}
         >
           {isDemo ? <div className="workspace-notice" ref={setNoticeHost} /> : null}
-          <Suspense fallback={<p role="status">{t('common.pageLoading')}</p>}>
+          <Suspense fallback={<RouteLoadingSkeleton />}>
             <Outlet />
           </Suspense>
         </main>

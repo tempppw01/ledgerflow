@@ -1,0 +1,111 @@
+/* 懒加载路由的占位骨架:与正文同宽的卡片 + 列表,避免加载完成时整页跳动 */
+
+.route-loading {
+  display: grid;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 1180px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.route-loading-head {
+  display: grid;
+  gap: 10px;
+}
+
+.route-loading-kicker {
+  width: 96px;
+  height: 12px;
+}
+
+.route-loading-title {
+  width: min(280px, 55%);
+  height: 26px;
+}
+
+.route-loading-subtitle {
+  width: min(420px, 80%);
+  height: 14px;
+}
+
+.route-loading-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.route-loading-card {
+  display: grid;
+  gap: 10px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-elevated);
+}
+
+.route-loading-card-label {
+  width: 40%;
+  height: 12px;
+}
+
+.route-loading-card-value {
+  width: 68%;
+  height: 24px;
+}
+
+.route-loading-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-elevated);
+}
+
+.route-loading-panel-head {
+  width: 30%;
+  height: 16px;
+  margin-bottom: 4px;
+}
+
+.route-loading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.route-loading-row > .skeleton:first-child {
+  flex: 1 1 auto;
+  max-width: 46%;
+  height: 14px;
+  margin: 0;
+}
+
+.route-loading-row > .skeleton:last-child {
+  flex: 0 0 84px;
+  height: 14px;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .route-loading {
+    gap: var(--space-4);
+  }
+
+  .route-loading-cards {
+    grid-template-columns: 1fr;
+  }
+
+  /* 窄屏只保留前两张卡片,避免首屏被骨架占满 */
+  .route-loading-card:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-loading .skeleton {
+    animation: none;
+  }
+}

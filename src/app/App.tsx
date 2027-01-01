@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Suspense, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import { RouterProvider } from 'react-router-dom';
 import { router } from './router/router';
+import { RouteLoadingSkeleton } from '../shared/ui/RouteLoadingSkeleton';
 import { useAppPreferences } from '../shared/store/useAppPreferences';
 import { useResolvedTheme } from '../shared/hooks/useResolvedTheme';
 
@@ -16,7 +16,6 @@ const queryClient = new QueryClient({
 });
 
 export function App() {
-  const { t } = useTranslation();
   const theme = useAppPreferences((s) => s.theme);
   const resolvedTheme = useResolvedTheme(theme);
   // 主题色:原来这里写死 'amber',于是设置里的 accentTheme 永远不生效(tokens.css 里
@@ -37,8 +36,8 @@ export function App() {
       <QueryClientProvider client={queryClient}>
         <Suspense
           fallback={
-            <div className="page-skeleton" role="status" aria-live="polite" style={{ padding: 24 }}>
-              {t('common.pageLoading')}
+            <div style={{ padding: 24 }}>
+              <RouteLoadingSkeleton />
             </div>
           }
         >
