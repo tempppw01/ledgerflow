@@ -226,6 +226,7 @@ describe('交易页 · 账单导入分类与来源', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '第 2 步：导入预检确认' });
     expect(within(dialog).getByText('其中 1 条更新会保留原分类，不采用来源分类。')).toBeTruthy();
+    expect(within(dialog).getByText('保留原分类 → 餐饮')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: '确认进入第 3 步（写入账本）' }));
 
     await waitFor(() => {
@@ -249,6 +250,57 @@ describe('交易页 · 账单导入分类与来源', () => {
     const report = String(writeText.mock.calls[0][0]);
     expect(report).toContain('写入分类来源：规则 0 条 · 关键词 1 条 · 默认 1 条');
     expect(report).toContain('保留原分类：1 条');
+  });
+
+  it('预检解析结果可按“保留原分类”来源筛选', async () => {
+    useFinanceStore.setState({
+      transactions: [
+        {
+          id: 'tx-keep-category',
+          type: 'expense',
+          categoryId: 'cat-food',
+          accountId: 'acc-cash',
+          amount: 120,
+          date: '2026-11-24',
+          note: '旧备注',
+          source: 'wechat',
+          orderNo: 'A1',
+          merchantOrderNo: 'B1',
+          tags: ['微信导入'],
+          status: 'completed',
+          adjustmentKind: 'normal'
+        }
+      ]
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+    fireEvent.click(screen.getByRole('button', { name: '导入微信' }));
+
+    const sixRowsCsv = [
+      header,
+      '2026-11-24 18:46:13,商户消费,永辉超市,日用品,支出,120.00,零钱,支付成功,A1,B1,周末采购',
+      ...Array.from(
+        { length: 5 },
+        (_, index) =>
+          `2026-11-${String(23 - index).padStart(2, '0')} 12:10:00,商户消费,商家${index},商品,支出,${10 + index}.00,零钱,支付成功,D${index},E${index},备注${index}`
+      )
+    ].join('\n');
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = {
+      name: 'six-rows.csv',
+      arrayBuffer: async () => new TextEncoder().encode(sixRowsCsv).buffer
+    } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const dialog = await screen.findByRole('dialog', { name: '第 2 步：导入预检确认' });
+    fireEvent.change(within(dialog).getByLabelText('按分类来源筛选'), {
+      target: { value: 'preserved' }
+    });
+    expect(within(dialog).getByText('显示 1 / 6 条')).toBeTruthy();
+    const rows = dialog.querySelectorAll('.import-confirm-all-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].querySelector('.import-confirm-all-index')?.textContent).toBe('1');
+    expect(rows[0].textContent).toContain('保留原分类 → 餐饮');
   });
 
   it('确认时待更新流水已消失则不计更新与规则应用', async () => {

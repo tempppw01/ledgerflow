@@ -510,7 +510,7 @@ export function TransactionsPage() {
   } | null>(null);
   const [importPreviewQuery, setImportPreviewQuery] = useState('');
   const [importPreviewSourceFilter, setImportPreviewSourceFilter] = useState<
-    'all' | 'rule' | 'keyword' | 'default'
+    'all' | 'rule' | 'keyword' | 'default' | 'preserved'
   >('all');
   /*
    * 「检查重复账单」是两步选择,原来靠两个 window.confirm 承担,而且第一个的
@@ -2722,34 +2722,51 @@ export function TransactionsPage() {
     for (const inference of pendingImport.categoryInferences ?? []) {
       inferenceCounts[inference.source] += 1;
     }
+    const categoryAppliedSourceSet = new Set(pendingImport.result.categoryAppliedSourceIndices);
+    const preservedCategoryBySourceIndex = new Map<number, string>();
+    pendingImport.result.updateSourceIndices.forEach((sourceIndex, updateIndex) => {
+      if (categoryAppliedSourceSet.has(sourceIndex)) return;
+      preservedCategoryBySourceIndex.set(
+        sourceIndex,
+        pendingImport.result.update[updateIndex]?.payload.categoryId || ''
+      );
+    });
     // 先为全部解析行建立筛选所需的轻量展示信息,界面渲染时再截断到 200 条,
     // 否则第 201 行之后的关键词会「搜不到」,让用户误以为账单里没有那一行。
     const allRows = pendingImport.normalizedParsed.map((item, index) => {
       const inference = pendingImport.categoryInferences[index];
-      const source = inference?.source ?? 'default';
+      const preservedCategoryId = preservedCategoryBySourceIndex.get(index);
+      const isPreserved = preservedCategoryId !== undefined;
+      const source = isPreserved ? 'preserved' : (inference?.source ?? 'default');
+      const categoryId = isPreserved ? preservedCategoryId : item.categoryId;
       const categoryName =
-        categories.find((category) => category.id === item.categoryId)?.name ||
-        item.categoryId ||
+        categories.find((category) => category.id === categoryId)?.name ||
+        categoryId ||
         tf('txPage.import.uncategorized', '未分类');
       const categoryOriginText =
-        source === 'rule'
-          ? inference?.ruleToken
-            ? tf('txPage.import.categoryOriginRule', '规则命中“{token}” → {category}')
-                .replace('{token}', inference.ruleToken)
-                .replace('{category}', categoryName)
-            : tf('txPage.import.categoryOriginRuleNoToken', '规则命中 → {category}').replace(
-                '{category}',
-                categoryName
-              )
-          : source === 'keyword'
-            ? tf('txPage.import.categoryOriginKeyword', '关键词推断 → {category}').replace(
-                '{category}',
-                categoryName
-              )
-            : tf('txPage.import.categoryOriginDefault', '默认分类 → {category}').replace(
-                '{category}',
-                categoryName
-              );
+        source === 'preserved'
+          ? tf('txPage.import.categoryOriginPreserved', '保留原分类 → {category}').replace(
+              '{category}',
+              categoryName
+            )
+          : source === 'rule'
+            ? inference?.ruleToken
+              ? tf('txPage.import.categoryOriginRule', '规则命中“{token}” → {category}')
+                  .replace('{token}', inference.ruleToken)
+                  .replace('{category}', categoryName)
+              : tf('txPage.import.categoryOriginRuleNoToken', '规则命中 → {category}').replace(
+                  '{category}',
+                  categoryName
+                )
+            : source === 'keyword'
+              ? tf('txPage.import.categoryOriginKeyword', '关键词推断 → {category}').replace(
+                  '{category}',
+                  categoryName
+                )
+              : tf('txPage.import.categoryOriginDefault', '默认分类 → {category}').replace(
+                  '{category}',
+                  categoryName
+                );
       return { ...item, rowNumber: index + 1, categorySource: source, categoryOriginText };
     });
     const previewLines = allRows.slice(0, 5);
@@ -2999,7 +3016,7 @@ export function TransactionsPage() {
                 value={importPreviewSourceFilter}
                 onChange={(event) =>
                   setImportPreviewSourceFilter(
-                    event.target.value as 'all' | 'rule' | 'keyword' | 'default'
+                    event.target.value as 'all' | 'rule' | 'keyword' | 'default' | 'preserved'
                   )
                 }
                 aria-label={tf('txPage.import.filterSourceAria', '按分类来源筛选')}
@@ -3011,6 +3028,9 @@ export function TransactionsPage() {
                 </option>
                 <option value="default">
                   {tf('txPage.import.filterSourceDefault', '默认分类')}
+                </option>
+                <option value="preserved">
+                  {tf('txPage.import.filterSourcePreserved', '保留原分类')}
                 </option>
               </select>
               <span className="import-confirm-all-count">
