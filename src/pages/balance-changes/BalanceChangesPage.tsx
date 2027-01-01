@@ -346,7 +346,11 @@ export function BalanceChangesPage() {
   };
 
   const renderDetailRow = (row: EntryRow) => (
-    <tr className="balance-change-detail-row" key={`${row.id}-detail`}>
+    <tr
+      className="balance-change-detail-row"
+      id={`balance-change-detail-${row.id}`}
+      key={`${row.id}-detail`}
+    >
       <td colSpan={6}>
         <div className="balance-change-detail">
           <div
@@ -570,7 +574,12 @@ export function BalanceChangesPage() {
                           type="button"
                           className="balance-change-summary-toggle"
                           aria-expanded={expanded}
-                          aria-label={`${row.summary} · ${tf('balanceChanges.row.expand', '展开详情')}`}
+                          aria-controls={expanded ? `balance-change-detail-${row.id}` : undefined}
+                          aria-label={`${row.summary} · ${
+                            expanded
+                              ? tf('balanceChanges.row.collapse', '收起详情')
+                              : tf('balanceChanges.row.expand', '展开详情')
+                          }`}
                           onClick={() => toggleRow(row.id)}
                         >
                           <span className="balance-change-summary-text">{row.summary}</span>

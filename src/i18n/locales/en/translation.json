@@ -1933,7 +1933,8 @@
       "weekdaySat": "Sat"
     },
     "row": {
-      "expand": "Show details"
+      "expand": "Show details",
+      "collapse": "Hide details"
     }
   },
   "dataSync": {

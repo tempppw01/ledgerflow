@@ -41,7 +41,15 @@ const account: Account = {
 /** 造一条明细:同一账户上连续变动,保证 before/after 首尾相接。 */
 function entry(
   id: string,
-  options: { at: string; amount: number; before: number; type?: string; note?: string; accountId?: string; relatedTransactionId?: string } = {
+  options: {
+    at: string;
+    amount: number;
+    before: number;
+    type?: string;
+    note?: string;
+    accountId?: string;
+    relatedTransactionId?: string;
+  } = {
     at: '2026-04-25T13:12:35.000Z',
     amount: 0,
     before: 0
@@ -266,12 +274,24 @@ describe('BalanceChangesPage', () => {
 
     expect(screen.queryByText('变动前')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /退款回补/ }));
+    const toggle = screen.getByRole('button', { name: /退款回补/ });
+    expect(toggle).toHaveAttribute('aria-label', '退款回补 · 展开详情');
+    fireEvent.click(toggle);
 
     expect(screen.getByText('变动前')).toBeInTheDocument();
     expect(screen.getByText('变动后')).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-label', '退款回补 · 收起详情');
+    expect(toggle).toHaveAttribute('aria-controls');
+    expect(document.getElementById(toggle.getAttribute('aria-controls') as string)).toBeTruthy();
     // 关联原单只说一次(重构前同一件事在卡片里出现三次)
     expect(screen.getByText(/关联原单:原单:家居小物/)).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-label', '退款回补 · 展开详情');
+    expect(toggle).not.toHaveAttribute('aria-controls');
+    expect(screen.queryByText('变动前')).not.toBeInTheDocument();
   });
 
   it('筛选与页码写进 URL,刷新后仍是同一视图', () => {

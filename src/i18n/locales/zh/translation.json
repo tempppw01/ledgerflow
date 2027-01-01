@@ -1918,7 +1918,8 @@
       "weekdaySat": "周六"
     },
     "row": {
-      "expand": "展开详情"
+      "expand": "展开详情",
+      "collapse": "收起详情"
     }
   },
   "dataSync": {
