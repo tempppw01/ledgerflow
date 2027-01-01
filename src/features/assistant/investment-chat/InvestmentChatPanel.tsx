@@ -261,11 +261,21 @@ export function InvestmentChatComposer({
   const [, setStreamingReasoning] = useState('');
   const [progress, setProgress] = useState<InvestmentChatProgress>('');
   const [composerFocused, setComposerFocused] = useState(false);
-  const [toast, setToast] = useState<{ visible: boolean; message: string; variant: ToastVariant }>({
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    variant: ToastVariant;
+    /** 仅当触发操作让原按钮消失时（例如清空上下文），才把焦点交给提示。 */
+    focus: boolean;
+  }>({
     visible: false,
     message: '',
-    variant: 'success'
+    variant: 'success',
+    focus: false
   });
+  const notify = (message: string, variant: ToastVariant = 'success', focus = false) => {
+    setToast({ visible: true, message, variant, focus });
+  };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const modelSelectorRef = useRef<HTMLDivElement | null>(null);
@@ -406,6 +416,25 @@ export function InvestmentChatComposer({
     setComposerFocused(false);
   }, [clearContextVersion]);
 
+  /**
+   * 清空上下文不可恢复：确认后给一次成功反馈，否则消息、输入和附件同时消失，
+   * 面板看起来像是被静默清空了。用 ref 记住已经提示过的版本，避免切换语言
+   * 或组件重新挂载时把旧提示再弹一次。
+   */
+  const clearedContextVersionRef = useRef(clearContextVersion);
+  useEffect(() => {
+    if (clearContextVersion === 0 || clearContextVersion === clearedContextVersionRef.current) {
+      return;
+    }
+    clearedContextVersionRef.current = clearContextVersion;
+    setToast({
+      visible: true,
+      message: tf('investmentAi.contextCleared', '已清空聊天上下文。'),
+      variant: 'success',
+      focus: true
+    });
+  }, [clearContextVersion, tf]);
+
   useEffect(
     () => () => {
       requestVersionRef.current += 1;
@@ -449,14 +478,13 @@ export function InvestmentChatComposer({
 
     const slots = MAX_INVESTMENT_AI_IMAGES - images.length;
     if (slots <= 0) {
-      setToast({
-        visible: true,
-        message: tf('investmentAi.error.tooManyImages', '最多只能附加 {count} 张截图。').replace(
+      notify(
+        tf('investmentAi.error.tooManyImages', '最多只能附加 {count} 张截图。').replace(
           '{count}',
           String(MAX_INVESTMENT_AI_IMAGES)
         ),
-        variant: 'warning'
-      });
+        'warning'
+      );
       return;
     }
 
@@ -465,14 +493,13 @@ export function InvestmentChatComposer({
       (file) => file.size > MAX_INVESTMENT_AI_IMAGE_SIZE_MB * 1024 * 1024
     );
     if (oversized) {
-      setToast({
-        visible: true,
-        message: tf('investmentAi.error.imageTooLarge', '单张图片不能超过 {size}MB。').replace(
+      notify(
+        tf('investmentAi.error.imageTooLarge', '单张图片不能超过 {size}MB。').replace(
           '{size}',
           String(MAX_INVESTMENT_AI_IMAGE_SIZE_MB)
         ),
-        variant: 'warning'
-      });
+        'warning'
+      );
       return;
     }
 
@@ -480,14 +507,12 @@ export function InvestmentChatComposer({
       const nextImages = await Promise.all(accepted.map((file) => readImageAsDataUrl(file)));
       setImages((prev) => [...prev, ...nextImages].slice(0, MAX_INVESTMENT_AI_IMAGES));
     } catch (err) {
-      setToast({
-        visible: true,
-        message:
-          err instanceof Error
-            ? err.message
-            : tf('investmentAi.error.imageRead', '图片读取失败，请重试。'),
-        variant: 'error'
-      });
+      notify(
+        err instanceof Error
+          ? err.message
+          : tf('investmentAi.error.imageRead', '图片读取失败，请重试。'),
+        'error'
+      );
     }
   }
 
@@ -524,14 +549,10 @@ export function InvestmentChatComposer({
       if (!retrying && requestText) {
         setInput(requestText);
       }
-      setToast({
-        visible: true,
-        message: tf(
-          'investmentAi.error.noKey',
-          '请先在设置中配置可用的 AI Key，问题已保留在输入框。'
-        ),
-        variant: 'warning'
-      });
+      notify(
+        tf('investmentAi.error.noKey', '请先在设置中配置可用的 AI Key，问题已保留在输入框。'),
+        'warning'
+      );
       return;
     }
     const abortController = new AbortController();
@@ -846,11 +867,7 @@ export function InvestmentChatComposer({
         err instanceof Error ? err.message : tf('investmentAi.error.analysisFailed', '投资分析失败')
       );
       setFailedTurn({ messageId: userMessage.id, text: requestText, images: requestImages });
-      setToast({
-        visible: true,
-        message: tf('investmentAi.error.analysisFailed', '投资分析失败'),
-        variant: 'error'
-      });
+      notify(tf('investmentAi.error.analysisFailed', '投资分析失败'), 'error');
     } finally {
       if (requestVersion === requestVersionRef.current) {
         abortControllerRef.current = null;
@@ -1221,6 +1238,7 @@ export function InvestmentChatComposer({
         visible={toast.visible}
         message={toast.message}
         variant={toast.variant}
+        focusOnShow={toast.focus}
         onClose={() => setToast((prev) => ({ ...prev, visible: false }))}
       />
     </>

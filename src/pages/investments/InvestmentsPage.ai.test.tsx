@@ -322,7 +322,9 @@ describe('Investment assistant chat', () => {
   const CHAT_PANEL_FALLBACK = { width: 500, height: 600, left: 100, top: 100 };
   const stubChatPanelRect = () => {
     const original = Element.prototype.getBoundingClientRect;
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
       if (this instanceof HTMLElement && this.classList.contains('chat-investment-panel')) {
         const width = parseFloat(this.style.width) || CHAT_PANEL_FALLBACK.width;
         const height = parseFloat(this.style.height) || CHAT_PANEL_FALLBACK.height;
@@ -698,6 +700,9 @@ describe('Investment assistant chat', () => {
 
     expect(useAppPreferences.getState().investmentAiMessages).toEqual([]);
     expect(screen.queryByText('第一轮问题')).not.toBeInTheDocument();
+    const clearedToast = document.querySelector('.toast') as HTMLElement;
+    expect(clearedToast).toHaveTextContent('已清空聊天上下文。');
+    expect(clearedToast).toHaveFocus();
   });
 
   it('shows a progress stage while the investment answer is being generated', async () => {

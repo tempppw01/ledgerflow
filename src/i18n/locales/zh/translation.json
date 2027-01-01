@@ -3291,6 +3291,7 @@
     "clearDialogTitle": "清空聊天上下文",
     "clearDialogDescription": "确定清空本次投资聊天上下文吗？此操作不可恢复。",
     "clearDialogConfirm": "清空",
+    "contextCleared": "已清空聊天上下文。",
     "historyTurnLabel": "第 {round} 轮",
     "roleAssistant": "助手",
     "agentActionRead": "已读取",

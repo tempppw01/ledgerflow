@@ -3306,6 +3306,7 @@
     "clearDialogTitle": "Clear chat context",
     "clearDialogDescription": "Clear this investment chat context? This cannot be undone.",
     "clearDialogConfirm": "Clear",
+    "contextCleared": "Investment chat context cleared.",
     "historyTurnLabel": "Round {round}",
     "roleAssistant": "Assistant",
     "agentActionRead": "Read",
