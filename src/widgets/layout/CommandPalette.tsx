@@ -73,12 +73,6 @@ function CommandPalettePanel({
       if (visible.length > 0) {
         setActiveIndex((index) => (index - 1 + visible.length) % visible.length);
       }
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      setActiveIndex(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      setActiveIndex(Math.max(0, visible.length - 1));
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (activeEntry) onSelect(activeEntry);

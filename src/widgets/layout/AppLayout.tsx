@@ -671,7 +671,7 @@ export function AppLayout() {
       group: 'actions',
       label: tf('layout.palette.newTransaction', '记一笔'),
       subtitle: tf('layout.palette.newTransactionHint', '打开快速记账抽屉'),
-      keywords: ['new', 'add', 'quick', 'transaction', '记一笔', '记账', '快速记账'],
+      keywords: ['new', 'add', 'quick', 'transaction', 'jizhang', '记一笔', '记账', '快速记账'],
       icon: Plus,
       shortcut: 'N',
       action: 'newTransaction'
@@ -689,6 +689,7 @@ export function AppLayout() {
               'account',
               'profile',
               'security',
+              'shezhi',
               '设置',
               '账号',
               '偏好'
@@ -703,7 +704,7 @@ export function AppLayout() {
       group: 'actions',
       label: tf('layout.palette.shortcutsAction', '键盘快捷键'),
       subtitle: tf('layout.palette.shortcutsActionHint', '查看全部快捷键'),
-      keywords: ['shortcuts', 'keyboard', 'keys', '快捷键', '键盘'],
+      keywords: ['shortcuts', 'keyboard', 'keys', 'kuaijiejian', '快捷键', '键盘'],
       icon: Keyboard,
       shortcut: '?',
       action: 'showShortcuts'

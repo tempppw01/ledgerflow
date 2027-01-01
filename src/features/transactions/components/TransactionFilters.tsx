@@ -182,6 +182,14 @@ export function TransactionFilters({
               placeholder={tf('transactions.filters.keywordPlaceholder', '搜索备注或标签')}
               value={filters.keyword}
               onChange={(event) => onKeywordChange(event.target.value)}
+              onKeyDown={(event) => {
+                // 搜索框里的 Esc 先清空关键词,而不是什么都不做;输入法组词时让输入法自己处理。
+                if (event.nativeEvent.isComposing || event.key !== 'Escape' || !filters.keyword) {
+                  return;
+                }
+                event.preventDefault();
+                onKeywordChange('');
+              }}
             />
             {filters.keyword ? (
               <button

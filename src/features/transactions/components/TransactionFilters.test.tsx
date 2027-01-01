@@ -104,6 +104,31 @@ describe('TransactionFilters', () => {
 
     expect(screen.queryByRole('dialog', { name: '筛选与显示设置' })).not.toBeInTheDocument();
   });
+
+  it('在关键词框按 Esc 清空已有关键词,空关键词时不拦截按键', () => {
+    const onKeywordChange = vi.fn();
+    renderFilters({
+      filters: {
+        keyword: '咖啡',
+        type: 'all',
+        source: 'all',
+        datePreset: 'custom',
+        dateFrom: '',
+        dateTo: '',
+        page: 1
+      },
+      onKeywordChange
+    });
+    const input = screen.getByLabelText('关键词');
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onKeywordChange).toHaveBeenCalledWith('');
+
+    // 输入法组词期间的 Esc 用来取消候选,不该清空搜索词。
+    onKeywordChange.mockClear();
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+    expect(onKeywordChange).not.toHaveBeenCalled();
+  });
 });
 
 /*

@@ -79,4 +79,11 @@ describe('命令面板路由检索词', () => {
       expect.arrayContaining(['transactions', '账单'])
     );
   });
+
+  it('核心页面支持拼音检索', () => {
+    expect(COMMAND_PALETTE_ROUTE_KEYWORDS['/smart-budget']).toContain('yusuan');
+    expect(COMMAND_PALETTE_ROUTE_KEYWORDS['/transactions']).toContain('liushui');
+    expect(COMMAND_PALETTE_ROUTE_KEYWORDS['/investments']).toContain('touzi');
+    expect(COMMAND_PALETTE_ROUTE_KEYWORDS['/help']).toContain('bangzhu');
+  });
 });

@@ -100,7 +100,7 @@ describe('CommandPalette 命令面板', () => {
     });
   });
 
-  it('方向键上下循环移动选中项,Home/End 跳到首尾', () => {
+  it('方向键上下循环移动选中项', () => {
     render(<CommandPalette open entries={entries} onClose={() => {}} onSelect={() => {}} />);
     const input = screen.getByRole('combobox');
 
@@ -114,10 +114,26 @@ describe('CommandPalette 命令面板', () => {
     // 从第一项按 ↑ 回到最后一项
     fireEvent.keyDown(input, { key: 'ArrowUp' });
     expect(input).toHaveAttribute('aria-activedescendant', 'command-option-page-transactions');
-    fireEvent.keyDown(input, { key: 'Home' });
+  });
+
+  it('Home/End 留给输入框移动光标,不改变列表选中项', () => {
+    render(<CommandPalette open entries={entries} onClose={() => {}} onSelect={() => {}} />);
+    const input = screen.getByRole('combobox');
     expect(input).toHaveAttribute('aria-activedescendant', 'command-option-action-new');
-    fireEvent.keyDown(input, { key: 'End' });
-    expect(input).toHaveAttribute('aria-activedescendant', 'command-option-page-transactions');
+
+    const endEvent = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true });
+    input.dispatchEvent(endEvent);
+    expect(endEvent.defaultPrevented).toBe(false);
+    expect(input).toHaveAttribute('aria-activedescendant', 'command-option-action-new');
+
+    const homeEvent = new KeyboardEvent('keydown', {
+      key: 'Home',
+      bubbles: true,
+      cancelable: true
+    });
+    input.dispatchEvent(homeEvent);
+    expect(homeEvent.defaultPrevented).toBe(false);
+    expect(input).toHaveAttribute('aria-activedescendant', 'command-option-action-new');
   });
 
   it('鼠标移入可切换选中项,点击直接执行', () => {
