@@ -664,6 +664,9 @@ describe('FinancialAnalysisPage', () => {
     expect(screen.getByText(/餐饮中的饮品和加餐可优先设限/)).toBeInTheDocument();
     expect(screen.getByText(/样本期较短时应结合近 2~3 周继续观察/)).toBeInTheDocument();
     expect(vi.mocked(sendAiChat)).toHaveBeenCalledTimes(1);
+    const aiStatus = document.querySelector('.financial-analysis-ai-status') as HTMLElement;
+    expect(aiStatus).toHaveAttribute('role', 'status');
+    expect(aiStatus).toHaveAttribute('aria-live', 'polite');
   });
 
   it('切换统计区间后忽略在途的旧 AI 解读结果', async () => {

@@ -672,7 +672,7 @@ export function FinancialAnalysisPage() {
         </div>
 
         <div className="financial-analysis-ai-bar">
-          <p className="financial-analysis-ai-status">
+          <p className="financial-analysis-ai-status" role="status" aria-live="polite">
             {t('financialAnalysis.ai.model', {
               model: model || t('financialAnalysis.ai.defaultModel')
             })}{' '}
