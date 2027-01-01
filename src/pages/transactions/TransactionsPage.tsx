@@ -413,6 +413,7 @@ export function TransactionsPage() {
   const accounts = useFinanceStore((s) => s.accounts);
   const addTransaction = useFinanceStore((s) => s.addTransaction);
   const updateTransaction = useFinanceStore((s) => s.updateTransaction);
+  const recordCategoryCorrection = useFinanceStore((s) => s.recordCategoryCorrection);
   const removeTransaction = useFinanceStore((s) => s.removeTransaction);
   const refundTransaction = useFinanceStore((s) => s.refundTransaction);
   const clearAllAccountBills = useFinanceStore((s) => s.clearAllAccountBills);
@@ -1808,7 +1809,19 @@ export function TransactionsPage() {
       return;
     }
 
-    let changed = 0;
+    const operations: Array<{
+      operation: 'update';
+      id: string;
+      payload: Omit<TransactionItem, 'id'>;
+    }> = [];
+    const corrections: Array<{
+      type: TransactionItem['type'];
+      note: string;
+      merchantOrderNo?: string;
+      orderNo?: string;
+      fromCategoryId: string;
+      toCategoryId: string;
+    }> = [];
     selectedIds.forEach((id) => {
       const tx = transactions.find((item) => item.id === id);
       if (!tx) return;
@@ -1819,13 +1832,34 @@ export function TransactionsPage() {
         return;
       }
 
-      updateTransaction(id, {
-        ...tx,
-        categoryId: nextCategoryId,
-        accountId: nextAccountId
+      operations.push({
+        operation: 'update',
+        id,
+        payload: {
+          ...tx,
+          categoryId: nextCategoryId,
+          accountId: nextAccountId
+        }
       });
-      changed += 1;
+      if (nextCategoryId !== tx.categoryId) {
+        corrections.push({
+          type: tx.type,
+          note: tx.note || '',
+          merchantOrderNo: tx.merchantOrderNo,
+          orderNo: tx.orderNo,
+          fromCategoryId: tx.categoryId,
+          toCategoryId: nextCategoryId
+        });
+      }
     });
+
+    const changed = operations.length;
+    if (changed > 0) {
+      // 一次批量写只重算一次全部账户余额(逐条 updateTransaction 在 1 万条存量下
+      // 每条约 80ms,批量改几百条会明显卡顿);分类变化仍按原语义逐条学习。
+      addTransaction(operations);
+      corrections.forEach((correction) => recordCategoryCorrection(correction));
+    }
 
     if (changed > 0) {
       const changedLabel = [
