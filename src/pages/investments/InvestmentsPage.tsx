@@ -3999,6 +3999,7 @@ function MarketBoardsPanel({
           <div className="investments-market-board-grid">
             {visibleBoards.map((board, index) => {
               const boardConstituents = constituents[board.code] || [];
+              const boardDetailId = `investments-board-constituents-${board.code || index}`;
               const health = getBoardHealth(board.changePercent, tf);
               return (
                 <article
@@ -4011,6 +4012,7 @@ function MarketBoardsPanel({
                     className="investments-market-board-card-head"
                     type="button"
                     aria-expanded={expandedBoardCode === board.code}
+                    aria-controls={expandedBoardCode === board.code ? boardDetailId : undefined}
                     onClick={() => {
                       const nextExpanded = expandedBoardCode === board.code ? '' : board.code;
                       setExpandedBoardCode(nextExpanded);
@@ -4035,7 +4037,11 @@ function MarketBoardsPanel({
                     </em>
                   </div>
                   {expandedBoardCode === board.code ? (
-                    <div className="investments-market-board-card-stocks" aria-live="polite">
+                    <div
+                      id={boardDetailId}
+                      className="investments-market-board-card-stocks"
+                      aria-live="polite"
+                    >
                       <small>{tf('investments.boards.topMovers', '领涨公司')}</small>
                       {constituentStatus[board.code] === 'loading' ? (
                         <span className="investments-market-board-card-loading">
@@ -4157,6 +4163,7 @@ function MarketBoardsPanel({
           <div className="investments-market-board-grid">
             {visibleBoards.map((board, index) => {
               const boardConstituents = constituents[board.code] || [];
+              const boardDetailId = `investments-board-constituents-${board.code || index}`;
               if (board.code.startsWith('sina:'))
                 return (
                   <article key={board.code} className="sector-sina">
@@ -4175,6 +4182,7 @@ function MarketBoardsPanel({
                     className="investments-market-board-card-head"
                     type="button"
                     aria-expanded={expandedBoardCode === board.code}
+                    aria-controls={expandedBoardCode === board.code ? boardDetailId : undefined}
                     onClick={() => {
                       const nextExpanded = expandedBoardCode === board.code ? '' : board.code;
                       setExpandedBoardCode(nextExpanded);
@@ -4200,7 +4208,11 @@ function MarketBoardsPanel({
                     <IndustrySparkline board={board} />
                   </div>
                   {expandedBoardCode === board.code ? (
-                    <div className="investments-market-board-card-stocks" aria-live="polite">
+                    <div
+                      id={boardDetailId}
+                      className="investments-market-board-card-stocks"
+                      aria-live="polite"
+                    >
                       <small>{tf('investments.boards.topMovers', '领涨公司')}</small>
                       {constituentStatus[board.code] === 'loading' ? (
                         <span className="investments-market-board-card-loading">

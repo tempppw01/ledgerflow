@@ -1113,6 +1113,20 @@ describe('InvestmentsPage', () => {
     expect(await screen.findByText('测试细分行业')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'A 股行业涨跌' })).toBeInTheDocument();
     expect(screen.getByText(/东方财富公开板块行情/)).toBeInTheDocument();
+
+    const boardHead = document.querySelector(
+      '.investments-market-board-card-head'
+    ) as HTMLButtonElement;
+    expect(boardHead).toBeTruthy();
+    expect(boardHead).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(boardHead);
+    expect(boardHead).toHaveAttribute('aria-expanded', 'true');
+    const controls = boardHead.getAttribute('aria-controls');
+    expect(controls).toBeTruthy();
+    expect(document.getElementById(controls as string)).toBeTruthy();
+    fireEvent.click(boardHead);
+    expect(boardHead).toHaveAttribute('aria-expanded', 'false');
+    expect(boardHead).not.toHaveAttribute('aria-controls');
   });
 
   it('录入持有份额时,输入法组词期间按 Enter 或 Escape 不会提交或取消', async () => {
