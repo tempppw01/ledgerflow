@@ -1551,6 +1551,7 @@ function GlobalMarketClock({ onChinaFirst }: { onChinaFirst: (first: boolean) =>
           <button
             type="button"
             aria-expanded={timelineExpanded}
+            aria-controls="investments-global-timeline"
             onClick={() => setTimelineExpanded((current) => !current)}
           >
             {timelineExpanded
@@ -1597,6 +1598,7 @@ function GlobalMarketClock({ onChinaFirst }: { onChinaFirst: (first: boolean) =>
 
       {timelineExpanded ? (
         <div
+          id="investments-global-timeline"
           className="investments-global-timeline"
           aria-label={tf('investments.clock.timelineAria', '按当前时区显示的全球市场时间轴')}
         >
@@ -1653,6 +1655,7 @@ function GlobalMarketClock({ onChinaFirst }: { onChinaFirst: (first: boolean) =>
         </div>
       ) : (
         <div
+          id="investments-global-timeline"
           className="investments-global-timeline-summary"
           aria-label={tf('investments.clock.summaryAria', '折叠的全球市场时间轴')}
         >
