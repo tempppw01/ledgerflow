@@ -1739,6 +1739,9 @@ export function SettingsPage({
                   type="button"
                   className="settings-subpanel-title-button"
                   aria-expanded={embeddingPanelExpanded}
+                  aria-controls={
+                    embeddingPanelExpanded ? 'settings-embedding-panel-body' : undefined
+                  }
                   onClick={() => setEmbeddingPanelExpanded((current) => !current)}
                 >
                   <span className="settings-subpanel-copy">
@@ -1768,6 +1771,9 @@ export function SettingsPage({
                     type="button"
                     className="settings-subpanel-arrow"
                     aria-expanded={embeddingPanelExpanded}
+                    aria-controls={
+                      embeddingPanelExpanded ? 'settings-embedding-panel-body' : undefined
+                    }
                     onClick={() => setEmbeddingPanelExpanded((current) => !current)}
                   >
                     {embeddingPanelToggleText}
@@ -1831,7 +1837,7 @@ export function SettingsPage({
               </div>
 
               {embeddingPanelExpanded ? (
-                <div className="settings-subpanel-body">
+                <div id="settings-embedding-panel-body" className="settings-subpanel-body">
                   <div className="settings-inline-grid settings-inline-grid--double">
                     <div className="field">
                       <label>{t('settings.embeddingChannel.modelLabel')}</label>

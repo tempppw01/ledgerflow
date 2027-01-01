@@ -468,4 +468,40 @@ describe('SettingsPage AI 模型设置', () => {
     const status = await screen.findByText('settings.embeddingChannel.test.success');
     expect(status).toHaveAttribute('role', 'status');
   });
+
+  it('嵌入服务子面板的展开与收起按钮关联被折叠的内容区', () => {
+    useAiSettings.setState({
+      embedding: { enabled: false, baseUrl: '', apiKey: '', model: '' },
+      enableEmbeddingModel: false,
+      enableRerankModel: false
+    });
+    openAiSettings();
+    fireEvent.click(screen.getByRole('tab', { name: 'settings.workspaces.embedding' }));
+
+    const titleToggle = screen.getByRole('button', { name: 'settings.embeddingChannel.title' });
+    const expandToggle = screen.getByRole('button', { name: 'settings.embeddingChannel.expand' });
+    expect(titleToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(expandToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(titleToggle).not.toHaveAttribute('aria-controls');
+    expect(expandToggle).not.toHaveAttribute('aria-controls');
+    expect(document.getElementById('settings-embedding-panel-body')).toBeNull();
+
+    fireEvent.click(expandToggle);
+    const collapseToggle = screen.getByRole('button', {
+      name: 'settings.embeddingChannel.collapse'
+    });
+    const body = document.getElementById('settings-embedding-panel-body');
+    expect(body).toHaveClass('settings-subpanel-body');
+    expect(titleToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(titleToggle).toHaveAttribute('aria-controls', 'settings-embedding-panel-body');
+    expect(collapseToggle).toHaveAttribute('aria-controls', 'settings-embedding-panel-body');
+
+    fireEvent.click(titleToggle);
+    expect(titleToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(titleToggle).not.toHaveAttribute('aria-controls');
+    expect(
+      screen.getByRole('button', { name: 'settings.embeddingChannel.expand' })
+    ).not.toHaveAttribute('aria-controls');
+    expect(document.getElementById('settings-embedding-panel-body')).toBeNull();
+  });
 });
