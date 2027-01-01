@@ -47,6 +47,8 @@ export function useMenuKeyboard(
     focusAt(0);
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // 输入法组词期间不响应方向键 / Esc,避免按键被菜单接管。
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current?.();

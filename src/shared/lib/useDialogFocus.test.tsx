@@ -70,4 +70,18 @@ describe('useDialogFocus', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+
+  it('输入法组词期间按 Esc 不关闭弹层', () => {
+    render(<AutoFocusHarness />);
+    fireEvent.click(screen.getByRole('button', { name: '记一笔' }));
+    const dialog = screen.getByRole('dialog', { name: '快速记账' });
+
+    // 组词中的 Esc 是取消输入法候选,弹层必须留着。
+    fireEvent.keyDown(window, { key: 'Escape', isComposing: true });
+    expect(dialog).toBeTruthy();
+
+    // 组词结束后的 Esc 才真正关闭。
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

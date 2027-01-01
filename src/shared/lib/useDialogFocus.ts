@@ -85,6 +85,8 @@ export function useDialogFocus(
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // 输入法组词期间按 Esc 是「取消组词」,不应连带关闭整个弹层。
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape') {
         onEscapeRef.current?.();
         return;
