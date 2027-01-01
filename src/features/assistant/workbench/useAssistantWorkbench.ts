@@ -1072,6 +1072,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     });
     const controller = new AbortController();
     recognizeAbortRef.current = controller;
+    const isStaleRequest = () => recognizeAbortRef.current !== controller;
 
     try {
       // 只有显式声明为 bill 的任务才走 JSON 记账解析,其余都按对话/Agent 处理。
@@ -1147,6 +1148,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
             signal: controller.signal
           })
             .then((semanticRecallResult) => {
+              if (isStaleRequest()) return semanticRecallResult;
               const semanticRecallDebug = semanticRecallResult.debug;
               setEmbeddingDebug(semanticRecallDebug);
 
@@ -1186,6 +1188,9 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
               return semanticRecallResult;
             })
             .catch((error) => {
+              if (isStaleRequest()) {
+                return createEmptyBlockingSemanticRecallResult(effectiveEmbeddingModel.trim());
+              }
               if (error instanceof DOMException && error.name === 'AbortError') {
                 return createEmptyBlockingSemanticRecallResult(effectiveEmbeddingModel.trim());
               }
@@ -1194,6 +1199,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
         : Promise.resolve(createEmptyBlockingSemanticRecallResult());
 
       const semanticRecallResult = await semanticRecallTask;
+      if (isStaleRequest()) return;
       const skills = agentEnabled
         ? createAssistantSkills(input.sceneMode ?? 'assistant', options?.userQuestion ?? '')
         : null;
@@ -1243,6 +1249,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
           tools: [...runtime.tools, ...(skills?.tools ?? [])],
           executeTool: (call) => skills?.execute(call) ?? runtime.executeTool(call)
         });
+        if (isStaleRequest()) return;
         // 模型可能被历史对话带偏;当前用户原文是这一轮字段的最终事实来源。
         if (currentCreditFragment) {
           input.upsertCreditDraft?.(currentCreditFragment);
@@ -1270,10 +1277,12 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
           {
             onDelta: (delta) => {
               streamedContent += delta;
+              if (isStaleRequest()) return;
               setRawContent(streamedContent);
             },
             onReasoningDelta: (delta) => {
               streamedReasoning += delta;
+              if (isStaleRequest()) return;
               setRawReasoning(streamedReasoning);
             },
             onDone: (content, reasoning) => {
@@ -1287,6 +1296,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
           reasoning: streamedReply.reasoning || streamedReasoning
         };
       }
+      if (isStaleRequest()) return;
       setRawContent(reply.content);
       setRawReasoning(reply.reasoning || '');
       setLastUsage(null);
@@ -1343,6 +1353,7 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
         });
       }
     } catch (err) {
+      if (isStaleRequest()) return;
       if (err instanceof DOMException && err.name === 'AbortError') {
         setStatus(hasInput ? 'ready' : 'idle');
         addLog({ action: 'assistant.recognize', status: 'info', message: '用户已停止本次回答' });
@@ -1360,8 +1371,8 @@ export function useAssistantWorkbench(input: UseAssistantWorkbenchInput) {
     } finally {
       if (recognizeAbortRef.current === controller) {
         recognizeAbortRef.current = null;
+        recognizeInFlightRef.current = false;
       }
-      recognizeInFlightRef.current = false;
     }
   };
 

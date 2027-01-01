@@ -1029,3 +1029,82 @@ describe('useAssistantWorkbench Agent 工具', () => {
     fetchMock.mockRestore();
   });
 });
+
+describe('useAssistantWorkbench 请求竞态', () => {
+  it('重置后旧请求晚到不覆盖新请求的回答与状态', async () => {
+    mockAiSettings();
+    let resolveFirst: ((response: Response) => void) | null = null;
+    let chatCalls = 0;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/chat/completions')) {
+        chatCalls += 1;
+        if (chatCalls === 1) {
+          return new Promise<Response>((resolve) => {
+            resolveFirst = resolve;
+          });
+        }
+        return Promise.resolve(
+          createSseResponse([
+            'data: {"choices":[{"delta":{"content":"第二次回答"}}]}',
+            '',
+            'data: [DONE]',
+            ''
+          ])
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
+    const { result } = renderHook(() =>
+      useAssistantWorkbench({
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'test-key',
+        model: 'test-model',
+        categories,
+        accounts,
+        transactions: [],
+        addCategory: vi.fn(),
+        addAccount: vi.fn(),
+        addTransaction: vi.fn() as unknown as AddTransactionAction,
+        updateTransaction: vi.fn(),
+        removeTransaction: vi.fn(),
+        restoreTransaction: vi.fn()
+      })
+    );
+    try {
+      let firstPromise: Promise<void> | null = null;
+      await act(async () => {
+        firstPromise = result.current.handleRecognizeWithPrompt('第一次', undefined, {
+          task: 'chat'
+        });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(chatCalls).toBe(1);
+      expect(resolveFirst).not.toBeNull();
+
+      act(() => {
+        result.current.resetWorkbench();
+      });
+      await act(async () => {
+        await result.current.handleRecognizeWithPrompt('第二次', undefined, { task: 'chat' });
+      });
+      expect(result.current.rawContent).toBe('第二次回答');
+
+      await act(async () => {
+        resolveFirst?.(
+          createSseResponse([
+            'data: {"choices":[{"delta":{"content":"第一次回答"}}]}',
+            '',
+            'data: [DONE]',
+            ''
+          ])
+        );
+        await firstPromise;
+      });
+      expect(result.current.rawContent).toBe('第二次回答');
+      expect(result.current.status).toBe('idle');
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+});
