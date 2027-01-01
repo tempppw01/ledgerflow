@@ -491,7 +491,8 @@ export function TransactionFilters({
             type="button"
             className={`transaction-filter-trigger ${menuOpen || hasActiveFilters ? 'active' : ''}`}
             onClick={() => setMenuOpen((prev) => !prev)}
-            aria-haspopup="true"
+            aria-haspopup="dialog"
+            aria-controls={menuOpen ? 'tx-filter-dialog' : undefined}
             aria-expanded={menuOpen}
             aria-label={
               hasActiveFilters
@@ -525,6 +526,7 @@ export function TransactionFilters({
                 >
                   <div
                     ref={filterDialogRef}
+                    id="tx-filter-dialog"
                     className="transaction-filter-popover-panel"
                     role="dialog"
                     aria-modal="true"

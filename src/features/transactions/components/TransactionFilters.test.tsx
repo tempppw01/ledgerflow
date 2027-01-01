@@ -178,9 +178,14 @@ describe('TransactionFilters', () => {
   it('打开高级筛选对话框后只展示筛选与表格设置', () => {
     renderFilters();
 
-    fireEvent.click(screen.getByRole('button', { name: '筛选设置' }));
+    const trigger = screen.getByRole('button', { name: '筛选设置' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+    fireEvent.click(trigger);
 
-    expect(screen.getByRole('dialog', { name: '筛选与显示设置' })).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: '筛选与显示设置' });
+    expect(dialog).toHaveAttribute('id', 'tx-filter-dialog');
+    expect(trigger).toHaveAttribute('aria-controls', 'tx-filter-dialog');
     expect(screen.getByRole('heading', { name: '来源筛选' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '表格显示' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: '导入与整理' })).not.toBeInTheDocument();
