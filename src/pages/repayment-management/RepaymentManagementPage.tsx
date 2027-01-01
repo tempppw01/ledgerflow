@@ -3,6 +3,7 @@ import { todayLocalDateKey } from '../../shared/lib/localDate';
 import { useTranslation } from 'react-i18next';
 import { useMenuKeyboard } from '../../shared/lib/useMenuKeyboard';
 import { useDialogFocus } from '../../shared/lib/useDialogFocus';
+import { useRovingTabNavigation } from '../../shared/hooks/useRovingTabNavigation';
 import { useStatusTimers } from '../../shared/lib/useStatusTimers';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
 import { useLocation } from 'react-router-dom';
@@ -128,6 +129,8 @@ type RepaymentStrategyType = 'avalanche' | 'snowball' | 'ladder';
 
 type DebtPlanMode = 'structured' | 'manual';
 type DebtEntryMode = 'standard' | 'simple';
+const DEBT_ENTRY_MODE_TABS = ['simple', 'standard'] as const;
+const DEBT_PLAN_MODE_TABS = ['structured', 'manual'] as const;
 
 type DebtPreset = {
   id: string;
@@ -2142,6 +2145,41 @@ export function RepaymentManagementPage() {
     ]);
     setDebtFormError('');
   }
+
+  /*
+   * 负债弹窗里的两组标签页(录入方式 / 还款计划方式):
+   * 与全站其它 tablist 一致支持 ←/→/Home/End,只有选中项占 Tab 停靠点。
+   */
+  const selectDebtEntryMode = (mode: DebtEntryMode) => {
+    if (mode === 'simple') {
+      setDebtEntryMode('simple');
+      setDebtFormError('');
+      return;
+    }
+    setDebtEntryMode('standard');
+    if (editingDebtId && simpleAmount.trim().length > 0) {
+      setDebtBalance(getDebtAmountInputValue(simpleAmount));
+    }
+    if (editingDebtId && /^\d{4}-\d{2}-\d{2}$/.test(simpleDueDate)) {
+      setDebtRepaymentDay(String(Number(simpleDueDate.slice(-2))));
+    }
+    setDebtFormError('');
+  };
+  const selectDebtPlanMode = (mode: DebtPlanMode) => {
+    setDebtPlanMode(mode);
+    if (mode === 'manual' && debtManualRepayments.length === 0) addManualRepaymentRow();
+    setDebtFormError('');
+  };
+  const debtEntryModeTabs = useRovingTabNavigation<DebtEntryMode>({
+    values: DEBT_ENTRY_MODE_TABS,
+    activeValue: debtEntryMode,
+    onSelect: selectDebtEntryMode
+  });
+  const debtPlanModeTabs = useRovingTabNavigation<DebtPlanMode>({
+    values: DEBT_PLAN_MODE_TABS,
+    activeValue: debtPlanMode,
+    onSelect: selectDebtPlanMode
+  });
 
   function updateManualRepaymentRow(index: number, patch: Partial<ManualRepaymentItem>): void {
     setDebtManualRepayments((current) =>
@@ -4175,11 +4213,10 @@ export function RepaymentManagementPage() {
                       type="button"
                       role="tab"
                       aria-selected={debtEntryMode === 'simple'}
+                      tabIndex={debtEntryModeTabs.tabIndexFor('simple')}
                       className={debtEntryMode === 'simple' ? 'is-active' : ''}
-                      onClick={() => {
-                        setDebtEntryMode('simple');
-                        setDebtFormError('');
-                      }}
+                      onKeyDown={(event) => debtEntryModeTabs.onTabKeyDown(event, 'simple')}
+                      onClick={() => selectDebtEntryMode('simple')}
                     >
                       {tf('repayment.form.modeSimple', '简单录入')}
                     </button>
@@ -4187,17 +4224,10 @@ export function RepaymentManagementPage() {
                       type="button"
                       role="tab"
                       aria-selected={debtEntryMode === 'standard'}
+                      tabIndex={debtEntryModeTabs.tabIndexFor('standard')}
                       className={debtEntryMode === 'standard' ? 'is-active' : ''}
-                      onClick={() => {
-                        setDebtEntryMode('standard');
-                        if (editingDebtId && simpleAmount.trim().length > 0) {
-                          setDebtBalance(getDebtAmountInputValue(simpleAmount));
-                        }
-                        if (editingDebtId && /^\d{4}-\d{2}-\d{2}$/.test(simpleDueDate)) {
-                          setDebtRepaymentDay(String(Number(simpleDueDate.slice(-2))));
-                        }
-                        setDebtFormError('');
-                      }}
+                      onKeyDown={(event) => debtEntryModeTabs.onTabKeyDown(event, 'standard')}
+                      onClick={() => selectDebtEntryMode('standard')}
                     >
                       {tf('repayment.form.modeFull', '完整录入')}
                     </button>
@@ -4372,11 +4402,12 @@ export function RepaymentManagementPage() {
                               type="button"
                               role="tab"
                               aria-selected={debtPlanMode === 'structured'}
+                              tabIndex={debtPlanModeTabs.tabIndexFor('structured')}
                               className={`debt-plan-mode-option ${debtPlanMode === 'structured' ? 'is-active' : ''}`}
-                              onClick={() => {
-                                setDebtPlanMode('structured');
-                                setDebtFormError('');
-                              }}
+                              onKeyDown={(event) =>
+                                debtPlanModeTabs.onTabKeyDown(event, 'structured')
+                              }
+                              onClick={() => selectDebtPlanMode('structured')}
                             >
                               {tf('repayment.form.planStructured', '按总期数')}
                             </button>
@@ -4384,12 +4415,10 @@ export function RepaymentManagementPage() {
                               type="button"
                               role="tab"
                               aria-selected={debtPlanMode === 'manual'}
+                              tabIndex={debtPlanModeTabs.tabIndexFor('manual')}
                               className={`debt-plan-mode-option ${debtPlanMode === 'manual' ? 'is-active' : ''}`}
-                              onClick={() => {
-                                setDebtPlanMode('manual');
-                                if (debtManualRepayments.length === 0) addManualRepaymentRow();
-                                setDebtFormError('');
-                              }}
+                              onKeyDown={(event) => debtPlanModeTabs.onTabKeyDown(event, 'manual')}
+                              onClick={() => selectDebtPlanMode('manual')}
                             >
                               {tf('repayment.form.planManual', '手动逐期')}
                             </button>
@@ -5001,7 +5030,6 @@ export function RepaymentManagementPage() {
                             'repayment.form.simpleProjectPlaceholder',
                             '例如：9 月信用卡账单'
                           )}
-                          autoFocus
                           aria-label={tf('repayment.form.simpleProject', '还款项目')}
                           {...debtErrorProps('simple')}
                         />

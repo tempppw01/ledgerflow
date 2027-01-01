@@ -23,11 +23,13 @@ import type {
   ForecastBillRepeat
 } from '../../../entities/forecast/types';
 import { toLocalDateKey } from '../../../shared/lib/localDate';
+import { useRovingTabNavigation } from '../../../shared/hooks/useRovingTabNavigation';
 
 const SimulationChart = lazy(() => import('./SimulationChart'));
 
 /** 预测账单表单的错误消息 id —— 字段用 aria-describedby 指过来,而不是只在底部报一句。 */
 const FORECAST_BILL_ERROR_ID = 'forecast-bill-error';
+const SIMULATION_HORIZON_TABS = ['1', '3', '6', '12'] as const;
 
 export function AssetLiabilitySimulationPanel({
   rows,
@@ -69,6 +71,11 @@ export function AssetLiabilitySimulationPanel({
 }) {
   const { t, i18n } = useTranslation();
   const [calendarMode, setCalendarMode] = useState<'balance' | 'assets'>('balance');
+  const horizonTabs = useRovingTabNavigation<(typeof SIMULATION_HORIZON_TABS)[number]>({
+    values: SIMULATION_HORIZON_TABS,
+    activeValue: String(horizonMonths) as (typeof SIMULATION_HORIZON_TABS)[number],
+    onSelect: (value) => onHorizonChange(Number(value) as 1 | 3 | 6 | 12)
+  });
   const [formOpen, setFormOpen] = useState(false);
   const [billName, setBillName] = useState('');
   const [billAmount, setBillAmount] = useState('');
@@ -226,7 +233,16 @@ export function AssetLiabilitySimulationPanel({
                 type="button"
                 role="tab"
                 aria-selected={horizonMonths === months}
+                tabIndex={horizonTabs.tabIndexFor(
+                  String(months) as (typeof SIMULATION_HORIZON_TABS)[number]
+                )}
                 className={horizonMonths === months ? 'is-active' : ''}
+                onKeyDown={(event) =>
+                  horizonTabs.onTabKeyDown(
+                    event,
+                    String(months) as (typeof SIMULATION_HORIZON_TABS)[number]
+                  )
+                }
                 onClick={() => onHorizonChange(months as 1 | 3 | 6 | 12)}
               >
                 {months === 1
