@@ -4457,7 +4457,10 @@
       "single": "This entry was undone. You can restore it from the recycle bin.",
       "movedPrefix": "Moved ",
       "movedSuffix": " transaction(s) to the recycle bin.",
-      "movedSingle": "The transaction was moved to the recycle bin."
+      "movedSingle": "The transaction was moved to the recycle bin.",
+      "restored": "Restored {{count}} transaction(s).",
+      "restoredUncategorized": "Restored {{count}} transaction(s); {{uncategorized}} of them became uncategorized because the original category is unavailable.",
+      "nothingToRestore": "Nothing to restore — it may no longer be in the recycle bin."
     },
     "import": {
       "noReport": "There is no import report to copy.",

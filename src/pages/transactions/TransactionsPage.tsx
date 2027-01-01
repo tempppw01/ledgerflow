@@ -415,6 +415,7 @@ export function TransactionsPage() {
   const updateTransaction = useFinanceStore((s) => s.updateTransaction);
   const recordCategoryCorrection = useFinanceStore((s) => s.recordCategoryCorrection);
   const removeTransaction = useFinanceStore((s) => s.removeTransaction);
+  const restoreTransaction = useFinanceStore((s) => s.restoreTransaction);
   const refundTransaction = useFinanceStore((s) => s.refundTransaction);
   const clearAllAccountBills = useFinanceStore((s) => s.clearAllAccountBills);
   const recordCategoryRuleApplications = useFinanceStore((s) => s.recordCategoryRuleApplications);
@@ -498,7 +499,13 @@ export function TransactionsPage() {
     message: '',
     variant: 'success'
   });
-  const [lastAddedTransactionId, setLastAddedTransactionId] = useState<string | null>(null);
+  /*
+   * 提示条上的「撤销」到底撤销什么。以前只记了「刚新增的那一笔」,
+   * 删除交易只弹一句「已移入回收站」,想反悔只能自己去回收站翻。
+   */
+  const [toastUndo, setToastUndo] = useState<
+    { kind: 'add'; transactionId: string } | { kind: 'delete'; transactionIds: string[] } | null
+  >(null);
   const [pendingImport, setPendingImport] = useState<{
     fileName: string;
     source: BillSource;
@@ -1026,7 +1033,7 @@ export function TransactionsPage() {
   };
 
   const showToast = useCallback((message: string, variant: ToastVariant) => {
-    setLastAddedTransactionId(null);
+    setToastUndo(null);
     setToast({ visible: true, message, variant });
   }, []);
 
@@ -1366,7 +1373,7 @@ export function TransactionsPage() {
     }
 
     setPage(1);
-    setLastAddedTransactionId(transactionId);
+    setToastUndo({ kind: 'add', transactionId });
 
     if (keepOpen) {
       // 再记一笔:保留类型/分类/账户/日期,只清金额、备注与错误提示
@@ -1397,9 +1404,45 @@ export function TransactionsPage() {
   };
 
   const undoLastQuickAdd = () => {
-    if (!lastAddedTransactionId) return;
-    removeTransaction(lastAddedTransactionId);
+    if (toastUndo?.kind !== 'add') return;
+    removeTransaction(toastUndo.transactionId);
     showToast(tf('txPage.undo.single', '已撤销这笔记账，可在回收站恢复。'), 'warning');
+  };
+
+  /**
+   * 删除后的「撤销」:把刚才移入回收站的交易逐条恢复。
+   * 恢复的是删除操作本身(含随原交易一起进回收站的退款/冲正),不是重新记一笔。
+   */
+  const undoLastDelete = () => {
+    if (toastUndo?.kind !== 'delete') return;
+    let restored = 0;
+    let uncategorized = 0;
+    toastUndo.transactionIds.forEach((id) => {
+      const result = restoreTransaction(id);
+      restored += result.restoredCount;
+      uncategorized += result.uncategorizedCount;
+    });
+    if (restored === 0) {
+      showToast(
+        tf('txPage.undo.nothingToRestore', '没有可恢复的交易，可能已不在回收站。'),
+        'warning'
+      );
+      return;
+    }
+    const message =
+      uncategorized > 0
+        ? tf(
+            'txPage.undo.restoredUncategorized',
+            '已恢复 {{count}} 条交易，其中 {{uncategorized}} 条因原分类不可用恢复为未分类。'
+          )
+            .split('{{count}}')
+            .join(String(restored))
+            .split('{{uncategorized}}')
+            .join(String(uncategorized))
+        : tf('txPage.undo.restored', '已恢复 {{count}} 条交易。')
+            .split('{{count}}')
+            .join(String(restored));
+    showToast(message, uncategorized > 0 ? 'warning' : 'success');
   };
 
   const showImportNotice = (message: string, variant: ToastVariant) => {
@@ -1683,19 +1726,23 @@ export function TransactionsPage() {
       return;
     }
 
-    pendingDeleteIds.forEach((id) => removeTransaction(id));
+    const deletedIds = [...pendingDeleteIds];
+    deletedIds.forEach((id) => removeTransaction(id));
 
     if (selectedId && pendingDeleteIds.includes(selectedId)) {
       setSelectedId(null);
     }
 
     setSelectedIds((prev) => prev.filter((id) => !pendingDeleteIds.includes(id)));
-    showToast(
-      pendingDeleteIds.length > 1
-        ? `${tf('txPage.undo.movedPrefix', `已将 `)}${pendingDeleteIds.length}${tf('txPage.undo.movedSuffix', ` 条交易移入回收站。`)}`
-        : tf('txPage.undo.movedSingle', '交易已移入回收站。'),
-      'success'
-    );
+    setToastUndo({ kind: 'delete', transactionIds: deletedIds });
+    setToast({
+      visible: true,
+      variant: 'success',
+      message:
+        deletedIds.length > 1
+          ? `${tf('txPage.undo.movedPrefix', `已将 `)}${deletedIds.length}${tf('txPage.undo.movedSuffix', ` 条交易移入回收站。`)}`
+          : tf('txPage.undo.movedSingle', '交易已移入回收站。')
+    });
     setPendingDeleteIds([]);
   };
 
@@ -4243,16 +4290,14 @@ export function TransactionsPage() {
         visible={toast.visible}
         message={toast.message}
         variant={toast.variant}
-        duration={lastAddedTransactionId && toast.variant === 'success' ? 6000 : 2200}
+        duration={toastUndo && toast.variant === 'success' ? 6000 : 2200}
         actionLabel={
-          lastAddedTransactionId && toast.variant === 'success'
-            ? tf('txPage.toast.undo', '撤销')
-            : undefined
+          toastUndo && toast.variant === 'success' ? tf('txPage.toast.undo', '撤销') : undefined
         }
-        onAction={undoLastQuickAdd}
+        onAction={toastUndo?.kind === 'delete' ? undoLastDelete : undoLastQuickAdd}
         onClose={() => {
           setToast((prev) => ({ ...prev, visible: false }));
-          setLastAddedTransactionId(null);
+          setToastUndo(null);
         }}
       />
     </div>

@@ -4442,7 +4442,10 @@
       "single": "已撤销这笔记账，可在回收站恢复。",
       "movedPrefix": "已将 ",
       "movedSuffix": " 条交易移入回收站。",
-      "movedSingle": "交易已移入回收站。"
+      "movedSingle": "交易已移入回收站。",
+      "restored": "已恢复 {{count}} 条交易。",
+      "restoredUncategorized": "已恢复 {{count}} 条交易，其中 {{uncategorized}} 条因原分类不可用恢复为未分类。",
+      "nothingToRestore": "没有可恢复的交易，可能已不在回收站。"
     },
     "import": {
       "noReport": "暂无可复制的导入报告。",
