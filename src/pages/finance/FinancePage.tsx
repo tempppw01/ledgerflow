@@ -276,7 +276,11 @@ export function FinancePage() {
           </button>
         </div>
 
-        {loading ? <p className="muted">{t('finance.ui.loading')}</p> : null}
+        {loading ? (
+          <p className="finance-news-loading muted" role="status" aria-live="polite">
+            {t('finance.ui.loading')}
+          </p>
+        ) : null}
         {errorKey ? (
           <div className="finance-news-status" role="status" aria-live="polite">
             <span>{t(errorKey)}</span>

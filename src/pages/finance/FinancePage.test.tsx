@@ -95,4 +95,13 @@ describe('FinancePage', () => {
     expect(screen.getByRole('heading', { name: '市场快讯一' })).toBeInTheDocument();
     expect(screen.queryByText(/AI 速览/)).toBeNull();
   });
+
+  it('加载新闻时以状态区播报加载中', () => {
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => undefined));
+    render(<FinancePage />);
+
+    const loading = screen.getByText('正在获取市场资讯…');
+    expect(loading).toHaveAttribute('role', 'status');
+    expect(loading).toHaveAttribute('aria-live', 'polite');
+  });
 });
