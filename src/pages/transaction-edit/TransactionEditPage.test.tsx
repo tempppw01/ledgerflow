@@ -35,7 +35,9 @@ vi.mock('../../shared/store/useFinanceStore', () => ({
     selector({
       categories: [
         { id: 'cat-food', name: '餐饮', kind: 'expense' },
-        { id: 'cat-shopping', name: '购物', kind: 'expense' }
+        { id: 'cat-food-other', name: '其他', kind: 'expense', parentId: 'cat-food' },
+        { id: 'cat-shopping', name: '购物', kind: 'expense' },
+        { id: 'cat-shopping-other', name: '其他', kind: 'expense', parentId: 'cat-shopping' }
       ],
       accounts: [{ id: 'acc-cash', name: '现金', type: 'cash' }],
       transactions: storeState.transactions,
@@ -365,5 +367,24 @@ describe('TransactionEditPage 的保存接线', () => {
       await Promise.resolve();
     });
     expect(screen.queryByText(/建议:商户/)).toBeNull();
+  });
+
+  it('AI 返回重名分类“其他”时不随意套用第一个同名分类', async () => {
+    vi.mocked(sendAiChat).mockResolvedValue({
+      content: '{"merchant":"","category":"其他","reason":"test"}'
+    });
+    renderNew();
+
+    const noteInput = await screen.findByLabelText('交易备注');
+    const categorySelect = screen.getByLabelText('交易分类') as HTMLSelectElement;
+    fireEvent.change(noteInput, { target: { value: '星巴克' } });
+    fireEvent.click(screen.getByRole('button', { name: 'AI 识别商户与分类' }));
+    expect(await screen.findByText(/建议:商户/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '应用建议' }));
+
+    expect(categorySelect.value).toBe('cat-food');
+    const prompt = String(vi.mocked(sendAiChat).mock.calls[0][0].messages[0].text);
+    expect(prompt).toContain('餐饮 / 其他');
+    expect(prompt).toContain('购物 / 其他');
   });
 });

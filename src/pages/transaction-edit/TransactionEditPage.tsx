@@ -15,6 +15,7 @@ import {
   type TransactionDraft
 } from './transactionDraft';
 import { roundMoney } from '../../shared/lib/money';
+import { buildCategoryLabelIndex } from '../../shared/lib/categoryLabels';
 import { isBalanceAffectingStatus } from '../../shared/lib/localDate';
 import { suggestCategoryFromRules } from '../../shared/lib/categoryLearning';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
@@ -366,6 +367,10 @@ export function TransactionEditPage() {
       suggestTags(note, merchantOrderNo, orderNo).filter((tag) => !parseTags(tags).includes(tag)),
     [note, merchantOrderNo, orderNo, tags]
   );
+  const aiCategoryLabelIndex = useMemo(
+    () => buildCategoryLabelIndex(categories, tf('txExport.value.uncategorized', '未分类')),
+    [categories, tf]
+  );
   const ruleCategorySuggestion = useMemo(() => {
     if (!note.trim()) return null;
     const numericAmount = Number(amount);
@@ -401,7 +406,7 @@ export function TransactionEditPage() {
     recognizeRequestRef.current = requestId;
     setRecognizing(true);
     try {
-      const prompt = `请识别交易备注中的商户名称与分类，只返回 JSON：{"merchant":"", "category":"", "reason":""}。备注：${text}`;
+      const prompt = `请识别交易备注中的商户名称与分类，只返回 JSON：{"merchant":"", "category":"", "reason":""}。可选分类：${JSON.stringify(aiCategoryLabelIndex.labels)}。备注：${text}`;
       const res = await sendAiChat({
         baseUrl: aiBaseUrl,
         apiKey: aiApiKey,
@@ -422,7 +427,7 @@ export function TransactionEditPage() {
         setRecognizing(false);
       }
     }
-  }, [aiApiKey, aiBaseUrl, aiModel, note]);
+  }, [aiApiKey, aiBaseUrl, aiCategoryLabelIndex.labels, aiModel, note]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -952,11 +957,13 @@ export function TransactionEditPage() {
                           );
                         }
                         if (suggestion.category) {
-                          const matched = categories.find((item) =>
-                            item.name.includes(suggestion.category)
-                          );
-                          if (matched) {
-                            setCategoryId(matched.id);
+                          const rawCategory = suggestion.category.trim();
+                          const normalizedCategory = rawCategory.replace(/\s*\/\s*/g, ' / ');
+                          const matchedId =
+                            aiCategoryLabelIndex.labelToId.get(rawCategory) ??
+                            aiCategoryLabelIndex.labelToId.get(normalizedCategory);
+                          if (matchedId) {
+                            setCategoryId(matchedId);
                             setCategoryFromSuggestion(true);
                           }
                         }
