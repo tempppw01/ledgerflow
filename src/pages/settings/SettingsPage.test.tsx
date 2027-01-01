@@ -15,6 +15,7 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 const settingsDemoState = vi.hoisted(() => ({ isDemo: false }));
+const authMocks = vi.hoisted(() => ({ updateProfile: vi.fn() }));
 const aiMocks = vi.hoisted(() => ({
   fetchAiModels: vi.fn(),
   sendAiChat: vi.fn()
@@ -48,7 +49,7 @@ vi.mock('../../features/auth/ui/authContext', () => ({
       email: 'owner@example.com',
       displayName: 'Owner'
     },
-    updateProfile: vi.fn()
+    updateProfile: authMocks.updateProfile
   })
 }));
 
@@ -89,6 +90,7 @@ describe('SettingsPage data reset', () => {
 
   beforeEach(() => {
     settingsDemoState.isDemo = false;
+    authMocks.updateProfile.mockReset().mockImplementation(async (payload) => payload);
     window.localStorage.clear();
     apiMocks.getAccountSessions.mockReset().mockResolvedValue({ sessions: [] });
     apiMocks.getRelationalDataStatus.mockReset().mockResolvedValue({
@@ -163,6 +165,26 @@ describe('SettingsPage 在演示模式下藏起账号与数据两栏', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('保存个人资料后状态提示可被读屏播报', async () => {
+    settingsDemoState.isDemo = false;
+    authMocks.updateProfile.mockResolvedValue({ displayName: '新昵称' });
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    );
+
+    const input = screen.getByLabelText('settings.account.displayName');
+    fireEvent.change(input, { target: { value: '新昵称' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+
+    await waitFor(() =>
+      expect(authMocks.updateProfile).toHaveBeenCalledWith({ displayName: '新昵称' })
+    );
+    const status = await screen.findByText('settings.account.profileSaved');
+    expect(status).toHaveAttribute('role', 'status');
   });
 
   it('只留本机与 AI 相关的栏,默认落在偏好栏', () => {

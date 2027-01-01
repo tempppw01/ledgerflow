@@ -1210,7 +1210,7 @@ export function SettingsPage({
                   {profileSaving ? t('settings.account.saving') : t('settings.account.save')}
                 </button>
                 {profileStatus ? (
-                  <small className="settings-account-status">
+                  <small className="settings-account-status" role="status">
                     {resolveStatusMessage(profileStatus, t)}
                   </small>
                 ) : null}
@@ -1401,7 +1401,7 @@ export function SettingsPage({
                   ))}
                 </div>
                 {sessionStatus ? (
-                  <small className="settings-account-status">
+                  <small className="settings-account-status" role="status">
                     {resolveStatusMessage(sessionStatus, t)}
                   </small>
                 ) : null}
