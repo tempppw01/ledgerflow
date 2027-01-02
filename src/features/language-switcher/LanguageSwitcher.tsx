@@ -90,7 +90,7 @@ export function LanguageSwitcher() {
         aria-label={`${title}：${current.shortLabel}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-controls={menuId}
+        aria-controls={open ? menuId : undefined}
         data-language={activeLanguage}
       >
         <span className="language-switcher-icon-shell" aria-hidden="true">

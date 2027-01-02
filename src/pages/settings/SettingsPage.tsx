@@ -995,7 +995,11 @@ export function SettingsPage({
               role="tab"
               className={activeWorkspace === workspace.value ? 'is-active' : ''}
               aria-selected={activeWorkspace === workspace.value}
-              aria-controls={`settings-panel-${workspace.value}`}
+              aria-controls={
+                activeWorkspace === workspace.value
+                  ? `settings-panel-${workspace.value}`
+                  : undefined
+              }
               tabIndex={activeWorkspace === workspace.value ? 0 : -1}
               onClick={() => setActiveWorkspace(workspace.value)}
               onKeyDown={(event: ReactKeyboardEvent<HTMLButtonElement>) =>

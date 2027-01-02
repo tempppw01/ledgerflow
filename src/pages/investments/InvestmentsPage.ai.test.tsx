@@ -881,6 +881,56 @@ describe('Investment assistant chat', () => {
     expect(fileInput).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('没有追问建议时不渲染无效的建议开关', () => {
+    render(
+      <MemoryRouter>
+        <InvestmentChatPanel />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.queryByRole('button', { name: /收起追问建议|展开追问建议/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it('追问建议开关只在列表展开时声明 aria-controls', () => {
+    useAppPreferences.setState({
+      investmentAiMessages: [
+        {
+          id: 'assistant-follow-up-toggle',
+          role: 'assistant',
+          text: '可以继续看基金持仓。',
+          createdAt: '2026-05-20T00:00:00.000Z',
+          followUpPrompts: ['这只基金的行业集中度怎么样?']
+        }
+      ]
+    });
+    render(
+      <MemoryRouter>
+        <InvestmentChatPanel />
+      </MemoryRouter>
+    );
+
+    const toggle = screen.getByRole('button', { name: '收起追问建议' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-controls', 'investments-ai-suggestions');
+    expect(document.getElementById('investments-ai-suggestions')).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAccessibleName('展开追问建议');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).not.toHaveAttribute('aria-controls');
+    expect(document.getElementById('investments-ai-suggestions')).toBeNull();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAccessibleName('收起追问建议');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-controls', 'investments-ai-suggestions');
+    expect(document.getElementById('investments-ai-suggestions')).toBeInTheDocument();
+  });
+
   it('keeps attached screenshots when sending a follow-up prompt', async () => {
     sendAiChatStreamMock.mockResolvedValue({ content: '先观察。', reasoning: '' });
     useAppPreferences.setState({

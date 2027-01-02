@@ -185,14 +185,21 @@ describe('RepaymentManagementPage', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '负债健康度说明' }));
+    const healthTrigger = screen.getByRole('button', { name: '负债健康度说明' });
+    expect(healthTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(healthTrigger).not.toHaveAttribute('aria-controls');
+    fireEvent.click(healthTrigger);
 
     expect(screen.getByRole('dialog', { name: '负债健康度说明' })).toBeInTheDocument();
+    expect(healthTrigger).toHaveAttribute('aria-expanded', 'true');
+    expect(healthTrigger).toHaveAttribute('aria-controls', 'debt-health-explanation');
+    expect(document.getElementById('debt-health-explanation')).toBeInTheDocument();
     expect(screen.getByText(/尚未设置月收入/)).toBeInTheDocument();
     expect(screen.getByText(/不是征信评分/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '关闭负债健康度说明' }));
     expect(screen.queryByRole('dialog', { name: '负债健康度说明' })).not.toBeInTheDocument();
+    expect(healthTrigger).not.toHaveAttribute('aria-controls');
   });
 
   it('负债健康度说明支持 Escape 与点击外部关闭,并把焦点还给触发按钮', () => {

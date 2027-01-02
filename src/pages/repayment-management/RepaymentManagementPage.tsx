@@ -3131,7 +3131,7 @@ export function RepaymentManagementPage() {
                   className="finance-metric-help"
                   aria-label={tf('repayment.health.aria', '负债健康度说明')}
                   aria-expanded={showDebtHealthInfo}
-                  aria-controls="debt-health-explanation"
+                  aria-controls={showDebtHealthInfo ? 'debt-health-explanation' : undefined}
                   title={tf('repayment.health.show', '查看负债健康度说明')}
                   onClick={() => setShowDebtHealthInfo((visible) => !visible)}
                 >

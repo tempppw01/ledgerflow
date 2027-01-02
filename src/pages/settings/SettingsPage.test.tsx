@@ -373,9 +373,13 @@ describe('SettingsPage AI 模型设置', () => {
     const preferencesTab = screen.getByRole('tab', { name: 'settings.workspaces.preferences' });
     expect(preferencesTab).toHaveAttribute('aria-selected', 'true');
     expect(preferencesTab).toHaveAttribute('tabindex', '0');
+    expect(preferencesTab).toHaveAttribute('aria-controls', 'settings-panel-preferences');
     expect(screen.getByRole('tab', { name: 'settings.workspaces.advanced' })).toHaveAttribute(
       'tabindex',
       '-1'
+    );
+    expect(screen.getByRole('tab', { name: 'settings.workspaces.advanced' })).not.toHaveAttribute(
+      'aria-controls'
     );
 
     // ← 从第一项循环到最后一项(advanced)
@@ -384,6 +388,8 @@ describe('SettingsPage AI 模型设置', () => {
     const advancedTab = screen.getByRole('tab', { name: 'settings.workspaces.advanced' });
     expect(advancedTab).toHaveAttribute('aria-selected', 'true');
     expect(advancedTab).toHaveAttribute('tabindex', '0');
+    expect(advancedTab).toHaveAttribute('aria-controls', 'settings-panel-advanced');
+    expect(preferencesTab).not.toHaveAttribute('aria-controls');
     expect(document.activeElement).toBe(advancedTab);
     expect(document.getElementById('settings-panel-advanced')).toHaveAttribute('role', 'tabpanel');
     expect(document.getElementById('settings-panel-advanced')).toHaveAttribute(

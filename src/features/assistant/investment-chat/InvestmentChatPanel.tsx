@@ -1082,29 +1082,31 @@ export function InvestmentChatComposer({
                     <ChatGlobeOffIcon className="chat-svg-icon" />
                   )}
                 </button>
-                <button
-                  type="button"
-                  className="chat-upload-btn investments-ai-suggestions-toggle"
-                  onClick={() => setSuggestionsCollapsed((value) => !value)}
-                  aria-expanded={!suggestionsCollapsed}
-                  aria-controls="investments-ai-suggestions"
-                  aria-label={
-                    suggestionsCollapsed
-                      ? tf('investmentAi.expandSuggestions', '展开追问建议')
-                      : tf('investmentAi.collapseSuggestions', '收起追问建议')
-                  }
-                  title={
-                    suggestionsCollapsed
-                      ? tf('investmentAi.expandSuggestions', '展开追问建议')
-                      : tf('investmentAi.collapseSuggestions', '收起追问建议')
-                  }
-                >
-                  {suggestionsCollapsed ? (
-                    <ChatChevronsUpDownIcon className="chat-svg-icon" />
-                  ) : (
-                    <ChatChevronsDownUpIcon className="chat-svg-icon" />
-                  )}
-                </button>
+                {followUps.length > 0 ? (
+                  <button
+                    type="button"
+                    className="chat-upload-btn investments-ai-suggestions-toggle"
+                    onClick={() => setSuggestionsCollapsed((value) => !value)}
+                    aria-expanded={!suggestionsCollapsed}
+                    aria-controls={!suggestionsCollapsed ? 'investments-ai-suggestions' : undefined}
+                    aria-label={
+                      suggestionsCollapsed
+                        ? tf('investmentAi.expandSuggestions', '展开追问建议')
+                        : tf('investmentAi.collapseSuggestions', '收起追问建议')
+                    }
+                    title={
+                      suggestionsCollapsed
+                        ? tf('investmentAi.expandSuggestions', '展开追问建议')
+                        : tf('investmentAi.collapseSuggestions', '收起追问建议')
+                    }
+                  >
+                    {suggestionsCollapsed ? (
+                      <ChatChevronsUpDownIcon className="chat-svg-icon" />
+                    ) : (
+                      <ChatChevronsDownUpIcon className="chat-svg-icon" />
+                    )}
+                  </button>
+                ) : null}
                 <div
                   className="chat-model-selector chat-model-selector-inline investments-ai-model-selector"
                   ref={modelSelectorRef}
