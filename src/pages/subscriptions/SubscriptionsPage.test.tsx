@@ -92,8 +92,11 @@ describe('SubscriptionsPage', () => {
     expect(status).toHaveAttribute('aria-live', 'polite');
     expect(status).toHaveTextContent('当前显示 3 条订阅');
 
-    const expiredPill = screen.getByRole('button', { name: /已到期/ });
+    const summaryGroup = screen.getByRole('group', { name: '订阅概览' });
+    const expiredPill = within(summaryGroup).getByRole('button', { name: /已到期/ });
     expect(expiredPill).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('region', { name: '订阅快速概览' })).toBeInTheDocument();
+    expect(screen.getAllByRole('group', { name: '订阅摘要' })).toHaveLength(3);
     expect(screen.getByText('Spotify Premium')).toBeInTheDocument();
     expect(screen.getByText('Netflix 标准版')).toBeInTheDocument();
 
@@ -293,6 +296,7 @@ describe('SubscriptionsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '新增订阅' }));
     expect(screen.getByText(/价格核对：2027-01-01/)).toBeInTheDocument();
     const catalog = screen.getByLabelText('订阅预设模板');
+    expect(catalog).toHaveAttribute('role', 'group');
 
     const search = screen.getByLabelText('搜索订阅服务');
     fireEvent.change(search, { target: { value: 'ChatGPT' } });

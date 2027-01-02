@@ -611,6 +611,7 @@ export function SubscriptionsPage() {
             <h2>{tf('subscriptions.title', '订阅管理')}</h2>
             <div
               className="subscriptions-summary-strip"
+              role="group"
               aria-label={tf('subscriptions.summaryAria', '订阅概览')}
             >
               {(
@@ -648,6 +649,7 @@ export function SubscriptionsPage() {
           {monthlySummaryByCurrency.length > 0 || attentionItems.length > 0 ? (
             <div
               className="subscriptions-overview-stack"
+              role="region"
               aria-label={tf('subscriptions.overviewAria', '订阅快速概览')}
             >
               {monthlySummaryByCurrency.length > 0 ? (
@@ -748,6 +750,7 @@ export function SubscriptionsPage() {
             <div id="subscription-form-region" className="subscriptions-form-region">
               <div
                 className="subscriptions-template-panel"
+                role="group"
                 aria-label={tf('subscriptions.form.templatesAria', '订阅预设模板')}
               >
                 <div className="subscriptions-template-copy">
@@ -1255,6 +1258,7 @@ export function SubscriptionsPage() {
 
                     <div
                       className="subscriptions-card-summary"
+                      role="group"
                       aria-label={tf('subscriptions.card.summaryAria', '订阅摘要')}
                     >
                       <span className="subscriptions-card-amount">
