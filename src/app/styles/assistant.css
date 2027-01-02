@@ -4205,7 +4205,7 @@
   border-color: var(--color-primary-text);
   background: var(--color-bg-elevated);
   box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--color-primary-text) 24%, transparent),
+    0 0 0 2px var(--color-primary-text),
     inset 0 1px 0 color-mix(in srgb, white 48%, transparent);
 }
 
@@ -4285,6 +4285,24 @@
     0 18px 42px color-mix(in srgb, black 10%, transparent),
     0 0 0 3px color-mix(in srgb, var(--color-primary) 8%, transparent);
   transform: translateY(-2px);
+}
+
+/*
+ * 紧凑/展开态的装饰投影规则特异性高于 .chat-input-main:focus-within,
+ * 会把焦点环盖掉(或换成 8% 透明度的低对比光环)。聚焦时必须由实色 2px 环胜出。
+ */
+.chat-input-form-collapsible.is-compact .chat-input-main:focus-within {
+  border-color: var(--color-primary-text);
+  box-shadow:
+    0 0 0 2px var(--color-primary-text),
+    0 8px 24px color-mix(in srgb, black 8%, transparent);
+}
+
+.chat-input-form-collapsible.is-expanded .chat-input-main:focus-within {
+  border-color: var(--color-primary-text);
+  box-shadow:
+    0 0 0 2px var(--color-primary-text),
+    0 18px 42px color-mix(in srgb, black 10%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -396,7 +396,12 @@
   --vi-surface-bg-active: color-mix(in srgb, var(--color-primary-bg) 62%, var(--color-bg-elevated));
   --vi-surface-shadow: var(--shadow-xs);
   --vi-surface-shadow-hover: var(--shadow-sm);
-  --vi-focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  /*
+   * 焦点环:原来 18% 透明度的琥珀对白底只有约 1.2:1,键盘用户几乎看不见。
+   * 统一用 --color-primary-text 实色:浅色主题 #8a4a00 对白底 6.86:1,
+   * 深色与各强调色主题该 token 会自动切回高对比亮色。
+   */
+  --vi-focus-ring: 0 0 0 2px var(--color-primary-text);
   --vi-grid-min: 240px;
   --vi-grid-min-wide: 320px;
 

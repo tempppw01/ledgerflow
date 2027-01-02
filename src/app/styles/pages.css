@@ -1376,8 +1376,8 @@
 
 .transaction-filters-panel input:focus,
 .transaction-filters-panel select:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 16%, transparent);
+  border-color: var(--color-primary-text);
+  box-shadow: 0 0 0 2px var(--color-primary-text);
 }
 
 .transaction-filters-primary-cta button.primary {

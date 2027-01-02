@@ -2005,8 +2005,9 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-bg);
+  border-color: var(--color-primary-text);
+  /* 实色 2px 焦点环:原来的 14% 琥珀光环对白底只有约 1.1:1,键盘用户看不见。 */
+  box-shadow: 0 0 0 2px var(--color-primary-text);
 }
 
 /* ============================================================
@@ -6628,8 +6629,9 @@ small.mono {
 
 .chat-input-textarea:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-bg);
+  border-color: var(--color-primary-text);
+  /* 焦点环由外层 .chat-input-main:focus-within 统一绘制,避免框内再叠一圈低对比光环。 */
+  box-shadow: none;
 }
 
 .chat-file-input-hidden {
@@ -8230,8 +8232,8 @@ input[type='date']::-webkit-calendar-picker-indicator {
 
 input[type='date']:focus,
 input[type='date']:focus {
-  border-color: var(--color-primary-border);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-color: var(--color-primary-text);
+  box-shadow: 0 0 0 2px var(--color-primary-text);
 }
 
 .quick-add-overlay {
@@ -17901,7 +17903,7 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 
 .finance-debt-form-control:focus {
   border-color: var(--color-primary-text);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-text) 24%, transparent);
+  box-shadow: 0 0 0 2px var(--color-primary-text);
   outline: none;
 }
 
@@ -18617,7 +18619,7 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 
 .finance-debt-form-control:focus {
   border-color: var(--color-primary-text);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-text) 24%, transparent);
+  box-shadow: 0 0 0 2px var(--color-primary-text);
   outline: none;
 }
 
@@ -22209,7 +22211,7 @@ select.debt-form-input {
 
 .repayment-income-field:focus-within {
   border-color: var(--color-primary-text);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-text) 24%, transparent);
+  box-shadow: 0 0 0 2px var(--color-primary-text);
 }
 
 .repayment-income-currency {

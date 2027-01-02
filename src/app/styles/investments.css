@@ -1165,6 +1165,13 @@
   outline: 0;
 }
 
+/* 行情卡片自身带 overflow:hidden,用内嵌 2px 实色焦点环,选中态聚焦也保持可见。 */
+.investments-global-quote-card:focus-visible,
+.investments-global-quote-card.is-selected:focus-visible {
+  outline: 2px solid var(--color-primary-text);
+  outline-offset: -2px;
+}
+
 .investments-global-quote-card.is-positive,
 .investments-market-tab.is-positive {
   --market-quote-tone: var(--color-danger);

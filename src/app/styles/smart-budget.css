@@ -619,7 +619,7 @@
 
 .sb-amount-input:focus-within {
   border-color: var(--color-primary-text);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-text) 24%, transparent);
+  box-shadow: 0 0 0 2px var(--color-primary-text);
 }
 
 /* ---- 向导 ---- */

@@ -1,6 +1,8 @@
+import { useRef } from 'react';
 import { formatExecutionRatePercent } from '../model/rateDisplay';
 import { formatCurrency, formatDate } from '../../../shared/lib/format';
 import { useTFallback } from '../../../shared/lib/useTFallback';
+import { useDialogFocus } from '../../../shared/lib/useDialogFocus';
 import { BudgetTrackingRow } from '../model/budgetInsights';
 import { BudgetCategoryDetail } from '../model/budgetDetail';
 import { resolveBudgetCategoryLabel } from '../model/budgetCategoryLabels';
@@ -15,10 +17,20 @@ export type BudgetDetailDrawerProps = {
 
 export function BudgetDetailDrawer({ row, detail, onClose }: BudgetDetailDrawerProps) {
   const tf = useTFallback();
+  const drawerRef = useRef<HTMLElement | null>(null);
+  /*
+   * 分类详情是带全屏遮罩的模态抽屉:只写 aria-label 不够,键盘焦点仍会落在
+   * 被遮住的预算列表上。打开时把焦点收进抽屉、Tab 循环留在抽屉内、Esc 关闭,
+   * 关闭后把焦点还给打开它的分类行。
+   */
+  useDialogFocus(true, drawerRef, onClose);
   const maxSpent = Math.max(...(detail?.monthlyPoints.map((point) => point.spent) || [1]), 1);
 
   return (
     <aside
+      ref={drawerRef}
+      role="dialog"
+      aria-modal="true"
       className="sb-drawer"
       aria-label={tf('smartBudget.detail.aria', '{category}预算详情').replace(
         '{category}',
@@ -66,7 +78,8 @@ export function BudgetDetailDrawer({ row, detail, onClose }: BudgetDetailDrawerP
             />
           </div>
           <p className="sb-drawer-rate">
-            {tf('smartBudget.common.executionRate', '执行率')} {formatExecutionRatePercent(row.ratio)}
+            {tf('smartBudget.common.executionRate', '执行率')}{' '}
+            {formatExecutionRatePercent(row.ratio)}
           </p>
 
           {detail ? (
@@ -110,7 +123,9 @@ export function BudgetDetailDrawer({ row, detail, onClose }: BudgetDetailDrawerP
                     {detail.recentTransactions.map((item) => (
                       <li key={item.id}>
                         <div>
-                          <strong>{item.note || resolveBudgetCategoryLabel(row.category, tf)}</strong>
+                          <strong>
+                            {item.note || resolveBudgetCategoryLabel(row.category, tf)}
+                          </strong>
                           {/* 直接把 date 印出来会渲染成 2026-11-15T00:00:00.000Z,和别处一样走 formatDate。 */}
                           <span>{formatDate(item.date)}</span>
                         </div>
