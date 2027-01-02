@@ -27,6 +27,14 @@ describe('ExchangeRateTable', () => {
     fireEvent.click(open);
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveAttribute('id', 'exchange-mini-dialog');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    const close = within(dialog).getByRole('button', { name: '关闭' });
+    expect(close).toHaveFocus();
+    // 浮窗是模态的：Tab / Shift+Tab 都不能把焦点带到被遮住的汇率表上。
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(close).toHaveFocus();
     expect(within(dialog).getByText('0.140000')).toBeInTheDocument();
     expect(dialog).toHaveTextContent('缓存');
     fireEvent.keyDown(window, { key: 'Escape' });

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { Table2, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import {
@@ -11,6 +11,7 @@ import {
 import type { ExchangeRate } from '../model/types';
 import { getCurrencyFlag, getCurrencyName, getCurrencyNameKey } from '../model/types';
 import { useTFallback } from '../../../shared/lib/useTFallback';
+import { useDialogFocus } from '../../../shared/lib/useDialogFocus';
 
 interface ExchangeRateTableProps {
   rates: ExchangeRate[];
@@ -88,22 +89,13 @@ export function ExchangeRateTable({
   const [showAll, setShowAll] = useState(false);
   const [floating, setFloating] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
+  const miniDialogRef = useRef<HTMLElement | null>(null);
   function closeTable() {
     setFloating(false);
     launcher.current?.focus({ preventScroll: true });
   }
-  useEffect(() => {
-    if (!floating) return;
-    close.current?.focus();
-    function escape(event: KeyboardEvent) {
-      // 输入法组词期间按 Esc 是取消候选词，不应顺手关掉浮窗（keyCode 229 兼容旧浏览器）。
-      if (event.isComposing || event.keyCode === 229) return;
-      if (event.key === 'Escape') closeTable();
-    }
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
-  }, [floating]);
+  // 汇率浮窗是带 aria-haspopup="dialog" 的模态浮层：焦点收进浮窗、Tab 留在浮窗内、Esc 关闭并归还焦点。
+  useDialogFocus(floating, miniDialogRef, closeTable);
 
   const toggleFavorite = (code: string) => {
     setFavorites((prev) => {
@@ -172,8 +164,10 @@ export function ExchangeRateTable({
         {floating &&
           createPortal(
             <aside
+              ref={miniDialogRef}
               id="exchange-mini-dialog"
               role="dialog"
+              aria-modal="true"
               aria-label={miniTitle}
               className="exchange-mini"
             >
@@ -181,12 +175,7 @@ export function ExchangeRateTable({
                 <strong>
                   {miniTitle} · 1 {base}
                 </strong>
-                <button
-                  type="button"
-                  ref={close}
-                  aria-label={tf('common.close', '关闭')}
-                  onClick={closeTable}
-                >
+                <button type="button" aria-label={tf('common.close', '关闭')} onClick={closeTable}>
                   <X size={16} />
                 </button>
               </header>

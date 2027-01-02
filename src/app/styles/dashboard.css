@@ -549,7 +549,8 @@
    整列与上下行错位,格内金额也被挤掉。改用 inset 阴影画强调条,尺寸与其它格一致;
    em 的「12月」标签居中放在顶部,配合 padding-top 把日期/金额整体下移,避免压住日期数字。 */
 .dashboard-calendar-day.is-month-start {
-  padding-top: 8px;
+  /* 11px 月份标签需要同高的顶部留白，避免压住日期数字。 */
+  padding-top: 11px;
   box-shadow:
     inset 2px 0 0 var(--color-primary),
     inset 5px 0 0 color-mix(in srgb, var(--color-primary) 12%, transparent);
@@ -559,12 +560,13 @@
   top: 0;
   right: 0;
   left: 0;
-  height: 8px;
+  height: 11px;
   color: var(--color-primary-text);
-  font-size: 8px;
+  /* HIG 最小可读字号下限 11px：原来 8px 的「12月」几乎无法辨认。 */
+  font-size: 11px;
   font-style: normal;
   font-weight: 700;
-  line-height: 8px;
+  line-height: 11px;
   text-align: center;
 }
 .dashboard-calendar-day b {
