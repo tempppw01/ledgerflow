@@ -1095,7 +1095,15 @@ it('删除没有子分类和交易的分类可直接撤销恢复', async () => {
       </MemoryRouter>
     );
 
-    await user.click(screen.getByRole('button', { name: '出行 的更多操作' }));
+    const moreToggle = screen.getByRole('button', { name: '出行 的更多操作' });
+    expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(moreToggle).not.toHaveAttribute('aria-controls');
+    await user.click(moreToggle);
+    expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(moreToggle).toHaveAttribute('aria-controls', 'category-secondary-actions-cat-travel');
+    expect(
+      screen.getByRole('button', { name: '删除' }).closest('.category-secondary-actions')
+    ).toHaveAttribute('id', 'category-secondary-actions-cat-travel');
     await user.click(screen.getByRole('button', { name: '删除' }));
     const dialog = screen.getByRole('dialog', { name: '确认移入回收站' });
     await user.click(within(dialog).getByRole('button', { name: '移入回收站' }));

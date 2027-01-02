@@ -1176,6 +1176,7 @@ export function CategoriesAccountsPage() {
             type="button"
             className={`category-icon-action category-more-toggle${isActionOpen ? ' is-open' : ''}`}
             aria-expanded={isActionOpen}
+            aria-controls={isActionOpen ? `category-secondary-actions-${item.id}` : undefined}
             title={tf('categoriesAccounts.moreActionsAria', '{name} 的更多操作').replace(
               '{name}',
               item.name
@@ -1190,7 +1191,7 @@ export function CategoriesAccountsPage() {
           </button>
         </span>
         {isActionOpen ? (
-          <div className="category-secondary-actions">
+          <div id={`category-secondary-actions-${item.id}`} className="category-secondary-actions">
             <button
               type="button"
               className="category-action"
