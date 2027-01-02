@@ -198,6 +198,49 @@ describe('SmartBudgetPage', () => {
     expect(plan?.recommendation.categoryBudgets.every((item) => item.amount > 0)).toBe(true);
   });
 
+  it('状态筛选药丸用 aria-pressed 表达当前筛选条件', () => {
+    useSmartBudgetStore.setState({ confirmedPlan: createConfirmedPlan(), history: [] });
+    useFinanceStore.setState({
+      transactions: [
+        ...monthTransactions,
+        {
+          id: 'tx-overspent',
+          type: 'expense',
+          categoryId: 'cat-1',
+          accountId: 'acc-1',
+          amount: 1800,
+          date: '2026-10-06',
+          note: '聚餐',
+          tags: []
+        } as TransactionItem
+      ],
+      categories: expenseCategories
+    });
+
+    renderPage();
+
+    const group = screen.getByRole('group', { name: '预算状态过滤' });
+    const all = within(group).getByRole('button', { name: /全部/ });
+    const overspent = within(group).getByRole('button', { name: /已超支/ });
+    const safe = within(group).getByRole('button', { name: /正常/ });
+
+    expect(all).toHaveAttribute('aria-pressed', 'true');
+    expect(overspent).toHaveAttribute('aria-pressed', 'false');
+    expect(safe).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(overspent);
+
+    expect(overspent).toHaveAttribute('aria-pressed', 'true');
+    expect(overspent).toHaveClass('is-active');
+    expect(all).toHaveAttribute('aria-pressed', 'false');
+    expect(safe).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(safe);
+
+    expect(safe).toHaveAttribute('aria-pressed', 'true');
+    expect(overspent).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('persists a manual budget adjustment to the confirmed plan', () => {
     useSmartBudgetStore.setState({
       confirmedPlan: {

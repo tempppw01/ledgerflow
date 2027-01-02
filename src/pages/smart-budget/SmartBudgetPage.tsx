@@ -857,6 +857,7 @@ export function SmartBudgetPage() {
             <button
               type="button"
               className={statusFilter === 'all' ? 'is-active' : ''}
+              aria-pressed={statusFilter === 'all'}
               onClick={() => setStatusFilter('all')}
             >
               {tf('smartBudget.filterAll', '全部')} {trackingRows.length}
@@ -864,6 +865,7 @@ export function SmartBudgetPage() {
             <button
               type="button"
               className={statusFilter === 'overspent' ? 'is-active' : ''}
+              aria-pressed={statusFilter === 'overspent'}
               onClick={() => setStatusFilter('overspent')}
             >
               {tf('smartBudget.filterOverspent', '已超支')} {overview.overspentCount}
@@ -871,6 +873,7 @@ export function SmartBudgetPage() {
             <button
               type="button"
               className={statusFilter === 'safe' ? 'is-active' : ''}
+              aria-pressed={statusFilter === 'safe'}
               onClick={() => setStatusFilter('safe')}
             >
               {tf('smartBudget.filterSafe', '正常')} {overview.safeCount}
