@@ -124,6 +124,40 @@ describe('SmartBudgetPage', () => {
     expect(feedback).toHaveFocus();
   });
 
+  it('快捷选择按钮用 aria-pressed 表达当前收入、固定支出与储蓄比例', () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /下一步/ }));
+    const incomeGroup = screen.getByRole('group', { name: '收入快捷选择' });
+    const income10000 = within(incomeGroup).getByRole('button', { name: /10,000/ });
+    const income8000 = within(incomeGroup).getByRole('button', { name: /8,000/ });
+    expect(income10000).toHaveAttribute('aria-pressed', 'true');
+    expect(income8000).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(income8000);
+    expect(income8000).toHaveAttribute('aria-pressed', 'true');
+    expect(income10000).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: /下一步/ }));
+    const fixedGroup = screen.getByRole('group', { name: '固定支出快捷选择' });
+    const fixed3000 = within(fixedGroup).getByRole('button', { name: /3,000/ });
+    const fixed1500 = within(fixedGroup).getByRole('button', { name: /1,500/ });
+    expect(fixed3000).toHaveAttribute('aria-pressed', 'true');
+    expect(fixed1500).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(fixed1500);
+    expect(fixed1500).toHaveAttribute('aria-pressed', 'true');
+    expect(fixed3000).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: /下一步/ }));
+    const ratioGroup = screen.getByRole('group', { name: '储蓄比例快捷选择' });
+    const ratio30 = within(ratioGroup).getByRole('button', { name: '30%' });
+    const ratio40 = within(ratioGroup).getByRole('button', { name: '40%' });
+    expect(ratio30).toHaveAttribute('aria-pressed', 'true');
+    expect(ratio40).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(ratio40);
+    expect(ratio40).toHaveAttribute('aria-pressed', 'true');
+    expect(ratio30).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('re-distributes a legacy plan so no ledger category shows a zero budget', () => {
     useSmartBudgetStore.setState({
       confirmedPlan: {

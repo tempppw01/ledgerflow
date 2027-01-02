@@ -208,6 +208,7 @@ export function BudgetWizard(props: BudgetWizardProps) {
                 key={value}
                 type="button"
                 className={answers.monthlyIncome === value ? 'is-active' : ''}
+                aria-pressed={answers.monthlyIncome === value}
                 onClick={() => setAmount('monthlyIncome', value)}
               >
                 {formatCurrency(value)}
@@ -248,6 +249,7 @@ export function BudgetWizard(props: BudgetWizardProps) {
                 key={value}
                 type="button"
                 className={answers.monthlyFixedExpense === value ? 'is-active' : ''}
+                aria-pressed={answers.monthlyFixedExpense === value}
                 onClick={() => setAmount('monthlyFixedExpense', value)}
               >
                 {value === 0 ? tf('smartBudget.wizard.fixedNone', '没有') : formatCurrency(value)}
@@ -290,6 +292,7 @@ export function BudgetWizard(props: BudgetWizardProps) {
                 key={ratio}
                 type="button"
                 className={Math.abs(answers.savingsRatio - ratio) < 0.005 ? 'is-active' : ''}
+                aria-pressed={Math.abs(answers.savingsRatio - ratio) < 0.005}
                 onClick={() => onAnswersChange({ ...answers, savingsRatio: ratio })}
               >
                 {Math.round(ratio * 100)}%
