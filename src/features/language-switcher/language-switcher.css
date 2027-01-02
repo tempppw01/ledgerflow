@@ -209,9 +209,11 @@
 @media (max-width: 768px) {
   .language-switcher-trigger {
     gap: 6px;
+    min-width: 44px;
     height: 44px;
     min-height: 44px;
     padding: 0 9px 0 6px;
+    justify-content: center;
   }
 
   .language-switcher-icon-shell {

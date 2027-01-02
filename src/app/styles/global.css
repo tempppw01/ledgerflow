@@ -3372,11 +3372,12 @@ tr:last-child td {
 }
 
 .transaction-mobile-more {
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
-  min-height: 32px;
-  flex: 0 0 32px;
+  /* HIG: 触屏默认命中尺寸 44×44(原 32px)。 */
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
   padding: 0;
   border-radius: 999px;
   border-color: transparent;

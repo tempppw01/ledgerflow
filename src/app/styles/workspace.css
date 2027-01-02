@@ -770,14 +770,15 @@ body:has(.workspace-notice) .workspace {
   }
   .workspace-topbar .workspace-add {
     padding: 0;
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
   }
   .workspace-topbar .topbar-right {
     gap: 4px;
   }
   .workspace-topbar .language-switcher-trigger {
-    width: 40px;
+    width: 44px;
+    min-width: 44px;
     justify-content: center;
   }
 }
@@ -798,8 +799,8 @@ body:has(.workspace-notice) .workspace {
     gap: 0;
   }
   .workspace-topbar .workspace-add {
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
   }
   .workspace .content:not(:has(.chat-fullscreen)) {
     padding: 16px;
@@ -896,6 +897,6 @@ body:has(.workspace-notice) .workspace {
     width: auto;
     flex: 1 0 auto;
     padding-inline: 6px;
-    min-height: 40px;
+    min-height: 44px;
   }
 }

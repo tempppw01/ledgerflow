@@ -300,8 +300,8 @@
 
 @media (max-width: 768px) {
   .topbar-palette-trigger {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 
   .command-palette-overlay {
