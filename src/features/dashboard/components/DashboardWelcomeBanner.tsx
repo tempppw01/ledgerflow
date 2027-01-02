@@ -47,6 +47,7 @@ export function DashboardWelcomeBanner({
           title={toggleLabel}
           aria-label={toggleLabel}
           aria-expanded={isExpanded}
+          aria-controls={isExpanded ? 'dashboard-welcome-summary' : undefined}
         >
           <ToggleIcon size={18} aria-hidden="true" />
         </button>
@@ -65,6 +66,7 @@ export function DashboardWelcomeBanner({
       )}
       {isExpanded && (
         <div
+          id="dashboard-welcome-summary"
           className="dashboard-monthly"
           role="group"
           aria-label={t('dashboard.ui.welcomeSummaryAria')}
