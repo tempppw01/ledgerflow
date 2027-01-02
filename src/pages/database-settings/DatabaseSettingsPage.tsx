@@ -1612,6 +1612,7 @@ export function DatabaseSettingsPage() {
                 type="button"
                 className="database-remote-backup-toggle"
                 aria-expanded={webdavBackupOpen}
+                aria-controls={webdavBackupOpen ? 'database-webdav-backup-body' : undefined}
                 onClick={() => setWebdavBackupOpen((prev) => !prev)}
               >
                 {webdavBackupOpen
@@ -1622,7 +1623,7 @@ export function DatabaseSettingsPage() {
           </div>
 
           {webdavBackupOpen ? (
-            <div className="database-remote-backup-body">
+            <div id="database-webdav-backup-body" className="database-remote-backup-body">
               <div className="grid grid-2" style={{ gap: 10 }}>
                 <div className="field" style={{ marginBottom: 0 }}>
                   <label>
@@ -1675,7 +1676,14 @@ export function DatabaseSettingsPage() {
               </div>
 
               <div style={{ marginTop: 10 }}>
-                <button type="button" onClick={() => setWebdavAdvancedOpen((prev) => !prev)}>
+                <button
+                  type="button"
+                  aria-expanded={webdavAdvancedOpen}
+                  aria-controls={
+                    webdavAdvancedOpen ? 'database-webdav-advanced-options' : undefined
+                  }
+                  onClick={() => setWebdavAdvancedOpen((prev) => !prev)}
+                >
                   {webdavAdvancedOpen
                     ? tf('dataBackup.toggle.collapseAdvanced', '收起高级选项')
                     : tf('dataBackup.toggle.expandAdvanced', '展开高级选项')}
@@ -1683,7 +1691,11 @@ export function DatabaseSettingsPage() {
               </div>
 
               {webdavAdvancedOpen ? (
-                <div className="grid grid-2" style={{ gap: 10, marginTop: 10 }}>
+                <div
+                  id="database-webdav-advanced-options"
+                  className="grid grid-2"
+                  style={{ gap: 10, marginTop: 10 }}
+                >
                   <div className="field" style={{ marginBottom: 0 }}>
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                       <input
@@ -1808,6 +1820,9 @@ export function DatabaseSettingsPage() {
                 type="button"
                 className="database-remote-backup-toggle"
                 aria-expanded={objectStorageBackupOpen}
+                aria-controls={
+                  objectStorageBackupOpen ? 'database-object-storage-backup-body' : undefined
+                }
                 onClick={() => setObjectStorageBackupOpen((prev) => !prev)}
               >
                 {objectStorageBackupOpen
@@ -1818,7 +1833,7 @@ export function DatabaseSettingsPage() {
           </div>
 
           {objectStorageBackupOpen ? (
-            <div className="database-remote-backup-body">
+            <div id="database-object-storage-backup-body" className="database-remote-backup-body">
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {OBJECT_STORAGE_OPTIONS.map((item) => (
                   <button
@@ -1894,7 +1909,16 @@ export function DatabaseSettingsPage() {
               </div>
 
               <div style={{ marginTop: 10 }}>
-                <button type="button" onClick={() => setObjectStorageAdvancedOpen((prev) => !prev)}>
+                <button
+                  type="button"
+                  aria-expanded={objectStorageAdvancedOpen}
+                  aria-controls={
+                    objectStorageAdvancedOpen
+                      ? 'database-object-storage-advanced-options'
+                      : undefined
+                  }
+                  onClick={() => setObjectStorageAdvancedOpen((prev) => !prev)}
+                >
                   {objectStorageAdvancedOpen
                     ? tf('dataBackup.toggle.collapseAdvanced', '收起高级选项')
                     : tf('dataBackup.toggle.expandAdvanced', '展开高级选项')}
@@ -1902,7 +1926,11 @@ export function DatabaseSettingsPage() {
               </div>
 
               {objectStorageAdvancedOpen ? (
-                <div className="grid grid-2" style={{ gap: 10, marginTop: 10 }}>
+                <div
+                  id="database-object-storage-advanced-options"
+                  className="grid grid-2"
+                  style={{ gap: 10, marginTop: 10 }}
+                >
                   <div className="field" style={{ marginBottom: 0 }}>
                     <label>{tf('dataBackup.objectStorage.region', '地域')}</label>
                     <input
