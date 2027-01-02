@@ -478,6 +478,7 @@ export function TransactionFilters({
             type="button"
             className={`transaction-filter-trigger tx-column-toggle ${columnFiltersOpen || columnFiltersActive ? 'active' : ''}`}
             aria-expanded={columnFiltersOpen}
+            aria-controls="transaction-column-filter-row"
             onClick={onToggleColumnFilters}
           >
             <ListFilter size={16} aria-hidden="true" />

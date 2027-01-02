@@ -926,7 +926,11 @@ export function TransactionTable({
                     );
                   })}
                 </tr>
-                <tr className="transaction-filter-row" hidden={!showColumnFilters}>
+                <tr
+                  id="transaction-column-filter-row"
+                  className="transaction-filter-row"
+                  hidden={!showColumnFilters}
+                >
                   {bulkSelectionEnabled ? <th className="transaction-select-col" /> : null}
                   {orderedColumns.map((column) => {
                     if (!visibleColumns[column.key]) return null;

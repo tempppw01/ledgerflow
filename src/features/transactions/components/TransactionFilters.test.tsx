@@ -58,6 +58,31 @@ function renderFilters(overrides: Partial<ComponentProps<typeof TransactionFilte
 }
 
 describe('TransactionFilters', () => {
+  it('按列筛选按钮关联表格列筛选行', () => {
+    renderFilters({
+      columnFiltersOpen: false,
+      columnFiltersActive: false,
+      onToggleColumnFilters: vi.fn()
+    });
+
+    const toggle = screen.getByRole('button', { name: '按列筛选' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'transaction-column-filter-row');
+  });
+
+  it('列筛选开启且有激活条件时按钮保持展开并标注激活', () => {
+    renderFilters({
+      columnFiltersOpen: true,
+      columnFiltersActive: true,
+      onToggleColumnFilters: vi.fn()
+    });
+
+    const toggle = screen.getByRole('button', { name: '列筛选中' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-controls', 'transaction-column-filter-row');
+    expect(toggle).toHaveClass('active');
+  });
+
   it('在自定义日期模式下展示开始和结束日期选择器', () => {
     renderFilters();
 
