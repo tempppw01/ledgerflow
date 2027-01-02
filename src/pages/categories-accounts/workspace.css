@@ -52,6 +52,10 @@
   align-items: center;
   color: var(--color-text-secondary);
 }
+.ledger-search-status {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
 .ledger-search svg {
   position: absolute;
   left: 10px;

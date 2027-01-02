@@ -87,10 +87,18 @@ describe('CategoriesAccountsPage', () => {
       );
       await user.click(screen.getByRole('button', { name: /资金账户 9/ }));
       expect(screen.queryByText('Bank8')).toBeNull();
+      expect(screen.queryByRole('status')).toBeNull();
       expect(screen.getByText('¥79.00')).toBeInTheDocument();
       await user.type(screen.getByRole('searchbox'), 'Bank8');
       expect(screen.getByText('Bank8')).toBeInTheDocument();
       expect(screen.getByText('¥79.00')).toBeInTheDocument();
+      const status = screen.getByRole('status');
+      expect(status).toHaveAttribute('aria-live', 'polite');
+      expect(status).toHaveTextContent('找到 1 个匹配结果');
+      await user.clear(screen.getByRole('searchbox'));
+      await user.type(screen.getByRole('searchbox'), 'zzzz-no-match');
+      expect(screen.getByRole('status')).toHaveTextContent('找到 0 个匹配结果');
+      expect(screen.getByText(/没有匹配结果/)).toBeInTheDocument();
     } finally {
       financeStoreMock.state.accounts = previous;
     }
@@ -874,8 +882,10 @@ describe('CategoriesAccountsPage', () => {
       await user.type(screen.getByRole('searchbox'), '外卖');
       expect(container.querySelectorAll('.category-group')).toHaveLength(1);
       expect(screen.getByText('午餐外卖')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('找到 1 个匹配结果');
       await user.click(screen.getByRole('button', { name: '分栏视图' }));
       await user.clear(screen.getByRole('searchbox'));
+      expect(screen.queryByRole('status')).toBeNull();
       expect(container.querySelectorAll('.category-group')).toHaveLength(21);
       expect(screen.queryByText('午餐外卖')).toBeNull();
     });

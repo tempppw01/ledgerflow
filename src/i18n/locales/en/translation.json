@@ -3751,6 +3751,8 @@
     "searchCategory": "Search categories",
     "searchAccount": "Search accounts or types",
     "searchTag": "Search tags",
+    "searchResultCount": "Found {count} matches",
+    "searchResultCountOne": "Found {count} match",
     "noMatch": "No matches",
     "clear": "Clear search",
     "categoryTab": "Categories",

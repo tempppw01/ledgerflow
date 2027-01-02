@@ -851,6 +851,18 @@ export function CategoriesAccountsPage() {
     ? filteredAccounts
     : filteredAccounts.slice(0, ACCOUNT_COLLAPSE_THRESHOLD);
   const hiddenAccountCount = filteredAccounts.length - displayAccounts.length;
+  const searchResultCount =
+    workspace === 'categories'
+      ? visibleTree.reduce(
+          (sum, { root, children }) =>
+            sum +
+            (matches(root.name) ? 1 : 0) +
+            children.filter((child) => matches(child.name)).length,
+          0
+        )
+      : workspace === 'accounts'
+        ? filteredAccounts.length
+        : visibleTags.length;
 
   const removeTagFromAllTransactions = (tagLabel: string) => {
     const normalized = tagLabel.trim().toLowerCase();
@@ -1238,7 +1250,8 @@ export function CategoriesAccountsPage() {
     setQuery('');
   }
   const noResults = (
-    <div className="ledger-empty" role="status">
+    /* 零结果的播报交给搜索框旁的常驻状态区,这里不再作为 live region 重复播报。 */
+    <div className="ledger-empty">
       {tf('categoriesAccounts.noMatch', '没有匹配结果')}{' '}
       <button type="button" onClick={() => setQuery('')}>
         {tf('categoriesAccounts.clear', '清除搜索')}
@@ -1290,6 +1303,14 @@ export function CategoriesAccountsPage() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
+        {keyword ? (
+          <span className="ledger-search-status" role="status" aria-live="polite">
+            {(searchResultCount === 1
+              ? tf('categoriesAccounts.searchResultCountOne', '找到 {count} 个匹配结果')
+              : tf('categoriesAccounts.searchResultCount', '找到 {count} 个匹配结果')
+            ).replace('{count}', String(searchResultCount))}
+          </span>
+        ) : null}
       </div>
       {workspace === 'categories' ? (
         <section className="categories-console-workspace">
