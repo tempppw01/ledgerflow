@@ -63,7 +63,9 @@ vi.mock('react-i18next', () => ({
         'assistant.placeholders.saving': '保存中',
         'assistant.placeholders.saved': '已保存',
         'assistant.placeholders.error': '出错了',
-        'assistant.placeholders.needApiKey': '缺少 Key'
+        'assistant.placeholders.needApiKey': '缺少 Key',
+        'assistant.chatActions.like': '点赞这条回复',
+        'assistant.chatActions.dislike': '点踩这条回复'
       };
       return map[key] || key;
     }
@@ -1682,6 +1684,25 @@ describe('AssistantPage', () => {
     const actionIcons = container.querySelectorAll('.chat-icon-action-svg');
     expect(actionIcons.length).toBeGreaterThan(0);
     expect(container.querySelectorAll('.chat-icon-action-btn img')).toHaveLength(0);
+
+    const like = screen.getByRole('button', { name: '点赞这条回复' });
+    const dislike = screen.getByRole('button', { name: '点踩这条回复' });
+    expect(like).toHaveAttribute('aria-pressed', 'false');
+    expect(dislike).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(like);
+    expect(like).toHaveAttribute('aria-pressed', 'true');
+    expect(like).toHaveClass('is-active');
+    expect(dislike).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(dislike);
+    expect(dislike).toHaveAttribute('aria-pressed', 'true');
+    expect(dislike).toHaveClass('is-active');
+    expect(like).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(dislike);
+    expect(dislike).toHaveAttribute('aria-pressed', 'false');
+    expect(dislike).not.toHaveClass('is-active');
 
     sessionStorageGetItemSpy.mockRestore();
   });

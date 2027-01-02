@@ -3511,6 +3511,7 @@ export function AssistantPage() {
                             type="button"
                             className={`chat-icon-action-btn${item.feedback === 'up' ? ' is-active' : ''}`}
                             onClick={() => setMessageFeedback(item.id, 'up')}
+                            aria-pressed={item.feedback === 'up'}
                             aria-label={tf('assistant.chatActions.like', '点赞这条回复')}
                             title={tf('assistant.chatActions.like', '点赞这条回复')}
                           >
@@ -3520,6 +3521,7 @@ export function AssistantPage() {
                             type="button"
                             className={`chat-icon-action-btn${item.feedback === 'down' ? ' is-active' : ''}`}
                             onClick={() => setMessageFeedback(item.id, 'down')}
+                            aria-pressed={item.feedback === 'down'}
                             aria-label={tf('assistant.chatActions.dislike', '点踩这条回复')}
                             title={tf('assistant.chatActions.dislike', '点踩这条回复')}
                           >
