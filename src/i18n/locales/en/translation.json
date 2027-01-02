@@ -2078,6 +2078,8 @@
     "list": {
       "title": "Subscriptions",
       "count": "Recorded",
+      "visibleCount": "Showing {count} subscriptions",
+      "visibleCountOne": "Showing {count} subscription",
       "emptyTitle": "No subscriptions yet",
       "emptyDesc": "Add your first digital subscription, mobile plan or membership; costs and expiry will be tracked together.",
       "loadDemo": "Load sample subscriptions",

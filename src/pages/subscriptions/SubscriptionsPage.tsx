@@ -1098,6 +1098,16 @@ export function SubscriptionsPage() {
           <div className="subscriptions-panel-head vi-section-head">
             <div className="vi-section-title">
               <h3>{tf('subscriptions.list.title', '订阅清单')}</h3>
+              {/*
+               * 状态药丸一改,清单就即时重排;这块常驻状态区把当前可见条数播报出来,
+               * 筛选到 0 条时同样保持挂载并读成 0。
+               */}
+              <p role="status" aria-live="polite">
+                {(visibleRows.length === 1
+                  ? tf('subscriptions.list.visibleCountOne', '当前显示 {count} 条订阅')
+                  : tf('subscriptions.list.visibleCount', '当前显示 {count} 条订阅')
+                ).replace('{count}', String(visibleRows.length))}
+              </p>
             </div>
             <button type="button" onClick={findCandidatesFromLedger}>
               {tf('subscriptions.candidates.find', '从账单里找没登记的订阅')}

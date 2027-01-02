@@ -88,6 +88,10 @@ describe('SubscriptionsPage', () => {
   it('概览药丸是可点的筛选按钮,点击后只显示该状态的订阅', () => {
     renderPage();
 
+    const status = screen.getByRole('status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toHaveTextContent('当前显示 3 条订阅');
+
     const expiredPill = screen.getByRole('button', { name: /已到期/ });
     expect(expiredPill).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('Spotify Premium')).toBeInTheDocument();
@@ -95,6 +99,8 @@ describe('SubscriptionsPage', () => {
 
     fireEvent.click(expiredPill);
 
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('当前显示 1 条订阅');
     expect(screen.getByRole('button', { name: /已到期/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Spotify Premium')).toBeInTheDocument();
     expect(screen.queryByText('Netflix 标准版')).not.toBeInTheDocument();
@@ -116,6 +122,7 @@ describe('SubscriptionsPage', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /已到期/ }));
 
+    expect(screen.getByRole('status')).toHaveTextContent('当前显示 0 条订阅');
     expect(screen.getByText('这个状态暂时没有订阅')).toBeInTheDocument();
     expect(screen.queryByText('还没有订阅项目')).not.toBeInTheDocument();
 
@@ -180,14 +187,17 @@ describe('SubscriptionsPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '移入回收站' }));
 
     expect(financeStoreMock.state.removeSubscription).toHaveBeenCalledWith('sub-expired');
-    expect(screen.getByRole('status')).toHaveTextContent('“Spotify Premium”已移入回收站。');
-    expect(screen.getByRole('status')).toHaveFocus();
+    // 清单标题下常驻结果计数状态区,提示条的断言需要限定到 .toast 节点。
+    const toast = document.querySelector('.toast') as HTMLElement;
+    expect(toast).toHaveAttribute('role', 'status');
+    expect(toast).toHaveTextContent('“Spotify Premium”已移入回收站。');
+    expect(toast).toHaveFocus();
 
     fireEvent.click(screen.getByRole('button', { name: '撤销' }));
 
     expect(financeStoreMock.state.restoreSubscription).toHaveBeenCalledWith('sub-expired');
-    expect(screen.getByRole('status')).toHaveTextContent('已恢复“Spotify Premium”。');
-    expect(screen.getByRole('status')).toHaveFocus();
+    expect(toast).toHaveTextContent('已恢复“Spotify Premium”。');
+    expect(toast).toHaveFocus();
     expect(screen.queryByRole('button', { name: '撤销' })).toBeNull();
   });
 
