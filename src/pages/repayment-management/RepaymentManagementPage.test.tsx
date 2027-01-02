@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { DebtItem, RepaymentRecord } from '../../features/debt/model/debtMetrics';
@@ -945,6 +945,55 @@ describe('RepaymentManagementPage', () => {
     // 期数文案现在由 tf('repayment.chart.futurePeriods', '未来 {count} 期') 组合出两个文本节点。
     expect(document.querySelector('.repayment-debt-trend-header')).toHaveTextContent('未来 12 期');
     expect(document.querySelector('.repayment-debt-trend-next')).toHaveTextContent('首期');
+  });
+
+  it('负债列表用命名分组与 aria-pressed 表达当前选中的负债', async () => {
+    appPreferencesMock.state.debts = [
+      {
+        id: 'debt-select-one',
+        name: '选中测试一',
+        type: 'loan',
+        status: 'active',
+        balance: 1200,
+        annualRate: 6,
+        remainingMonths: 6,
+        repaymentDay: 10,
+        repaymentMethod: 'equal-installment'
+      },
+      {
+        id: 'debt-select-two',
+        name: '选中测试二',
+        type: 'loan',
+        status: 'active',
+        balance: 2400,
+        annualRate: 8,
+        remainingMonths: 12,
+        repaymentDay: 12,
+        repaymentMethod: 'equal-installment'
+      }
+    ];
+
+    render(
+      <MemoryRouter initialEntries={['/repayment-management']}>
+        <Routes>
+          <Route path="/repayment-management" element={<RepaymentManagementPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('group', { name: '负债筛选和排序' })).toBeInTheDocument();
+    const list = screen.getByRole('group', { name: '负债列表' });
+    const first = within(list).getByRole('button', { name: /选中测试一/ });
+    const second = within(list).getByRole('button', { name: /选中测试二/ });
+
+    await waitFor(() => expect(first).toHaveAttribute('aria-pressed', 'true'));
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(second);
+
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expect(second).toHaveClass('is-selected');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('在还款走势底部显示计划对应的年月', () => {

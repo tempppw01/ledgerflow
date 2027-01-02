@@ -3319,6 +3319,7 @@ export function RepaymentManagementPage() {
 
             <div
               className="repayment-debt-list-tools"
+              role="group"
               aria-label={tf('repayment.list.toolsAria', '负债筛选和排序')}
             >
               <label>
@@ -3365,12 +3366,17 @@ export function RepaymentManagementPage() {
                 </p>
               </div>
             ) : (
-              <div className="repayment-debt-list">
+              <div
+                className="repayment-debt-list"
+                role="group"
+                aria-label={tf('repayment.list.title', '负债列表')}
+              >
                 {visibleRepaymentLedgerPreview.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     className={`repayment-debt-list-item${selectedDebtId === item.id ? ' is-selected' : ''}${item.iconUrl ? ' has-brand-icon' : ''}`}
+                    aria-pressed={selectedDebtId === item.id}
                     onClick={() => setSelectedDebtId(item.id)}
                     onContextMenu={(event) => {
                       event.preventDefault();
