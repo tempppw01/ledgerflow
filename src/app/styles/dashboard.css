@@ -348,6 +348,11 @@
   border: 1px solid var(--color-border-light);
   background: var(--gradient-surface);
 }
+.dashboard-simulation-panel {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
 .dashboard-asset-liability-panel .dashboard-section-header {
   align-items: center;
   margin: 0;

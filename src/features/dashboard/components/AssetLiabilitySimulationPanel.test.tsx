@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AssetLiabilitySimulationPanel } from './AssetLiabilitySimulationPanel';
 import { formatCalendarAmount } from '../model/assetLiabilitySimulationFormat';
 import { describeSimulationEvent } from '../model/assetLiabilitySimulationFormat';
@@ -180,5 +180,54 @@ describe('AssetLiabilitySimulationPanel 的日历模式切换', () => {
     const placeholders = Array.from(container.querySelectorAll('.dashboard-calendar-empty'));
     expect(placeholders.length).toBeGreaterThan(0);
     expect(placeholders.every((node) => node.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+
+  it('期限标签通过 id 关联模拟内容面板,切换后标签选中态与面板名称同步', () => {
+    const onHorizonChange = vi.fn();
+    const baseProps = {
+      rows: [],
+      initialAssets: 1000,
+      initialLiabilities: 0,
+      onHorizonChange,
+      forecastBills: [],
+      onAddForecastBill: () => 'forecast-bill-test',
+      onUpdateForecastBill: () => undefined,
+      onRemoveForecastBill: () => undefined
+    };
+    const { container, rerender } = render(
+      <AssetLiabilitySimulationPanel {...baseProps} horizonMonths={1} />
+    );
+
+    const tablist = container.querySelector('.dashboard-simulation-pills') as HTMLElement;
+    expect(tablist).toHaveAttribute('role', 'tablist');
+    const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+    expect(tabs).toHaveLength(4);
+    expect(tabs[0]).toHaveAttribute('id', 'dashboard-simulation-horizon-tab-1');
+    expect(tabs[0]).toHaveAttribute('aria-controls', 'dashboard-simulation-horizon-panel');
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[0]).toHaveAttribute('tabindex', '0');
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'false');
+    expect(tabs[1]).toHaveAttribute('tabindex', '-1');
+
+    const panel = container.querySelector('#dashboard-simulation-horizon-panel') as HTMLElement;
+    expect(panel).toHaveAttribute('role', 'tabpanel');
+    expect(panel).toHaveAttribute('aria-labelledby', 'dashboard-simulation-horizon-tab-1');
+    expect(panel).toHaveAttribute('tabindex', '0');
+    expect(panel.querySelector('.dashboard-simulation-insights')).toBeTruthy();
+    expect(panel.querySelector('.dashboard-asset-liability-layout')).toBeTruthy();
+    expect(panel.querySelector('.dashboard-forecast-bills')).toBeTruthy();
+    expect(panel.contains(container.querySelector('.dashboard-asset-liability-calendar'))).toBe(
+      true
+    );
+
+    fireEvent.click(tabs[1]);
+    expect(onHorizonChange).toHaveBeenCalledWith(3);
+
+    rerender(<AssetLiabilitySimulationPanel {...baseProps} horizonMonths={3} />);
+
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'false');
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[1]).toHaveAttribute('tabindex', '0');
+    expect(panel).toHaveAttribute('aria-labelledby', 'dashboard-simulation-horizon-tab-3');
   });
 });

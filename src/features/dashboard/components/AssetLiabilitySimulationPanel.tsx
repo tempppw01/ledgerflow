@@ -232,6 +232,8 @@ export function AssetLiabilitySimulationPanel({
                 key={months}
                 type="button"
                 role="tab"
+                id={`dashboard-simulation-horizon-tab-${months}`}
+                aria-controls="dashboard-simulation-horizon-panel"
                 aria-selected={horizonMonths === months}
                 tabIndex={horizonTabs.tabIndexFor(
                   String(months) as (typeof SIMULATION_HORIZON_TABS)[number]
@@ -254,403 +256,417 @@ export function AssetLiabilitySimulationPanel({
         </div>
       </div>
 
-      <div className="dashboard-simulation-insights">
-        <div>
-          <span>{t('dashboard.ui.simulation.lowestBalanceDate')}</span>
-          <strong>
-            {lowestBalance
-              ? formatDayMonth(lowestBalance.date, locale)
-              : t('dashboard.ui.simulation.noData')}
-          </strong>
-          <small>
-            {lowestBalance
-              ? formatCurrencyAuto(lowestBalance.netWorth)
-              : t('dashboard.ui.simulation.registerAccounts')}
-          </small>
-        </div>
-        <div>
-          <span>{t('dashboard.ui.simulation.fastestDebtDrop')}</span>
-          <strong>
-            {fastestDebtDrop
-              ? formatMonthKey(fastestDebtDrop.key, locale)
-              : t('dashboard.ui.simulation.noRepayment')}
-          </strong>
-          <small>
-            {fastestDebtDrop
-              ? t('dashboard.ui.simulation.debtReduced', {
-                  amount: formatCurrencyAuto(Math.abs(fastestDebtDrop.amount))
-                })
-              : t('dashboard.ui.simulation.addPlan')}
-          </small>
-        </div>
-      </div>
-
-      <div className="dashboard-asset-liability-layout">
-        <div className="dashboard-asset-liability-chart-wrap">
-          <div className="dashboard-asset-liability-summary">
-            <span>
-              <i className="is-asset" />
-              {t('dashboard.ui.simulation.assets')}{' '}
-              <strong>{formatCurrencyAuto(initialAssets)}</strong>
-            </span>
-            <span>
-              <i className="is-liability" />
-              {t('dashboard.ui.simulation.liabilities')}{' '}
-              <strong>{formatCurrencyAuto(initialLiabilities)}</strong>
-            </span>
-          </div>
-          <Suspense fallback={<div aria-busy="true" />}>
-            <SimulationChart
-              rows={rows}
-              horizon={horizonMonths}
-              label={t('dashboard.ui.simulation.chartAria', { horizon: horizonLabel })}
-              title={t('dashboard.ui.simulation.chartTitle', { horizon: horizonLabel })}
-            />
-          </Suspense>
-        </div>
-
-        <div
-          className="dashboard-asset-liability-calendar"
-          role="group"
-          aria-label={t('dashboard.ui.simulation.calendarAria', { horizon: horizonLabel })}
-        >
-          <div className="dashboard-calendar-head">
+      <div
+        id="dashboard-simulation-horizon-panel"
+        className="dashboard-simulation-panel"
+        role="tabpanel"
+        aria-labelledby={`dashboard-simulation-horizon-tab-${horizonMonths}`}
+        tabIndex={0}
+      >
+        <div className="dashboard-simulation-insights">
+          <div>
+            <span>{t('dashboard.ui.simulation.lowestBalanceDate')}</span>
             <strong>
-              {horizonMonths === 1
-                ? t('dashboard.ui.simulation.oneMonth')
-                : t('dashboard.ui.simulation.monthsOverview', { count: horizonMonths })}
+              {lowestBalance
+                ? formatDayMonth(lowestBalance.date, locale)
+                : t('dashboard.ui.simulation.noData')}
             </strong>
-            <div
-              className="dashboard-calendar-modes"
-              role="group"
-              aria-label={t('dashboard.ui.simulation.calendarModeAria')}
-            >
-              <button
-                type="button"
-                className={calendarMode === 'balance' ? 'is-active' : ''}
-                aria-pressed={calendarMode === 'balance'}
-                onClick={() => setCalendarMode('balance')}
-              >
-                {t('dashboard.ui.simulation.balance')}
-              </button>
-              <button
-                type="button"
-                className={calendarMode === 'assets' ? 'is-active' : ''}
-                aria-pressed={calendarMode === 'assets'}
-                onClick={() => setCalendarMode('assets')}
-              >
-                {t('dashboard.ui.simulation.assetsAndLiabilities')}
-              </button>
-            </div>
+            <small>
+              {lowestBalance
+                ? formatCurrencyAuto(lowestBalance.netWorth)
+                : t('dashboard.ui.simulation.registerAccounts')}
+            </small>
           </div>
-          {horizonMonths === 1 ? (
-            <div className="dashboard-calendar-weekdays" aria-hidden="true">
-              {weekdayHeaders.map((day, index) => (
-                <span key={`${day}-${index}`}>{day}</span>
-              ))}
-            </div>
-          ) : null}
-          <div
-            className={`dashboard-calendar-grid ${horizonMonths === 1 ? '' : 'is-monthly'}`}
-            role="list"
-          >
-            {horizonMonths === 1
-              ? Array.from({
-                  length: (new Date(`${rows[0]?.date}T00:00:00`).getDay() + 6) % 7
-                }).map((_, index) => (
-                  <span
-                    className="dashboard-calendar-empty"
-                    key={`empty-${index}`}
-                    aria-hidden="true"
-                  />
-                ))
-              : null}
-            {calendarRows.map((row, index) => {
-              const previous = calendarRows[index - 1];
-              const isMonthStart = Boolean(
-                previous && previous.date.slice(0, 7) !== row.date.slice(0, 7)
-              );
-              const amount = calendarMode === 'assets' ? row.netWorth : row.delta;
-              const intensity = 0.14 + (Math.abs(amount) / maxDelta) * 0.34;
-              const style = { '--calendar-intensity': intensity } as CSSProperties;
-              const amountLabel =
-                calendarMode === 'assets'
-                  ? t('dashboard.ui.simulation.netWorth')
-                  : t('dashboard.ui.simulation.estimatedBalance');
-              return (
-                <div
-                  role="listitem"
-                  className={`dashboard-calendar-day ${
-                    amount > 0 ? 'is-positive' : amount < 0 ? 'is-negative' : 'is-neutral'
-                  } ${isMonthStart ? 'is-month-start' : ''} ${
-                    row.events.length > 0 ? 'has-events' : ''
-                  }`.trim()}
-                  key={row.key}
-                  style={style}
-                  aria-label={`${formatDayMonth(row.date, locale)},${amountLabel} ${formatCurrency(
-                    amount
-                  )}${
-                    row.events.length > 0
-                      ? `,${row.events.map((event) => describeSimulationEvent(event, t)).join(';')}`
-                      : ''
-                  }`}
-                  title={[
-                    `${formatDayMonth(row.date, locale)} · ${formatCurrency(amount)}`,
-                    ...row.events.map((event) => describeSimulationEvent(event, t))
-                  ].join('\n')}
-                >
-                  {isMonthStart || horizonMonths > 1 ? (
-                    <em>{formatMonth(row.date, locale)}</em>
-                  ) : null}
-                  <b>{row.date.slice(-2).replace(/^0/, '')}</b>
-                  <small>
-                    {calendarMode === 'assets'
-                      ? formatCalendarAmount(row.netWorth)
-                      : formatCalendarAmount(row.delta)}
-                  </small>
-                  {row.events.length > 0 ? (
-                    <i className="dashboard-calendar-day-event-dot" aria-hidden="true" />
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-          <div className="dashboard-calendar-foot">
-            <span>
-              {t('dashboard.ui.simulation.calendarNetWorth', {
-                amount: formatCurrencyAuto(rows.at(-1)?.netWorth || 0)
-              })}
-            </span>
-            <span>
-              {t('dashboard.ui.simulation.calendarLiabilities', {
-                amount: formatCurrencyAuto(rows.at(-1)?.liabilities || 0)
-              })}
-            </span>
+          <div>
+            <span>{t('dashboard.ui.simulation.fastestDebtDrop')}</span>
+            <strong>
+              {fastestDebtDrop
+                ? formatMonthKey(fastestDebtDrop.key, locale)
+                : t('dashboard.ui.simulation.noRepayment')}
+            </strong>
+            <small>
+              {fastestDebtDrop
+                ? t('dashboard.ui.simulation.debtReduced', {
+                    amount: formatCurrencyAuto(Math.abs(fastestDebtDrop.amount))
+                  })
+                : t('dashboard.ui.simulation.addPlan')}
+            </small>
           </div>
         </div>
-      </div>
 
-      <div className="dashboard-forecast-bills">
-        <div className="dashboard-forecast-head">
-          <strong>{t('dashboard.ui.simulation.forecastTitle')}</strong>
-          {forecastBills.length > 0 ? (
-            <div className="dashboard-forecast-summary">
-              {forecastTotals.income > 0 ? (
-                <span>
-                  {t('dashboard.ui.simulation.forecastIncome')}
-                  <strong>{formatCurrencyAuto(forecastTotals.income)}</strong>
-                </span>
-              ) : null}
-              {forecastTotals.expense > 0 ? (
-                <span>
-                  {t('dashboard.ui.simulation.forecastExpense')}
-                  <strong>{formatCurrencyAuto(forecastTotals.expense)}</strong>
-                </span>
-              ) : null}
-              <span className="is-net">
-                {t('dashboard.ui.simulation.forecastNet')}
-                <strong>{formatCurrencyAuto(forecastNet)}</strong>
+        <div className="dashboard-asset-liability-layout">
+          <div className="dashboard-asset-liability-chart-wrap">
+            <div className="dashboard-asset-liability-summary">
+              <span>
+                <i className="is-asset" />
+                {t('dashboard.ui.simulation.assets')}{' '}
+                <strong>{formatCurrencyAuto(initialAssets)}</strong>
+              </span>
+              <span>
+                <i className="is-liability" />
+                {t('dashboard.ui.simulation.liabilities')}{' '}
+                <strong>{formatCurrencyAuto(initialLiabilities)}</strong>
               </span>
             </div>
-          ) : null}
-          {!formOpen && (
-            <button
-              type="button"
-              className="dashboard-forecast-open"
-              onClick={() => setFormOpen(true)}
-            >
-              <Plus size={16} aria-hidden="true" />
-              {t('dashboard.ui.simulation.forecastAdd')}
-            </button>
-          )}
-        </div>
-        {formOpen && (
-          <form
-            key={editingBillId}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') resetForecastForm();
-            }}
-            className="dashboard-forecast-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submitForecastBill();
-            }}
+            <Suspense fallback={<div aria-busy="true" />}>
+              <SimulationChart
+                rows={rows}
+                horizon={horizonMonths}
+                label={t('dashboard.ui.simulation.chartAria', { horizon: horizonLabel })}
+                title={t('dashboard.ui.simulation.chartTitle', { horizon: horizonLabel })}
+              />
+            </Suspense>
+          </div>
+
+          <div
+            className="dashboard-asset-liability-calendar"
+            role="group"
+            aria-label={t('dashboard.ui.simulation.calendarAria', { horizon: horizonLabel })}
           >
-            <input
-              className="dashboard-forecast-input"
-              type="text"
-              autoFocus
-              value={billName}
-              maxLength={24}
-              placeholder={t('dashboard.ui.simulation.forecastNamePlaceholder')}
-              aria-label={t('dashboard.ui.simulation.forecastNamePlaceholder')}
-              onChange={(event) => setBillName(event.target.value)}
-            />
-            <input
-              className="dashboard-forecast-input is-amount"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
-              value={billAmount}
-              placeholder={t('dashboard.ui.simulation.forecastAmountPlaceholder')}
-              aria-label={t('dashboard.ui.simulation.forecastAmountPlaceholder')}
-              {...(billErrorField === 'amount'
-                ? { 'aria-invalid': true as const, 'aria-describedby': FORECAST_BILL_ERROR_ID }
-                : {})}
-              onChange={(event) => setBillAmount(event.target.value)}
-            />
-            <input
-              className="dashboard-forecast-input is-date"
-              type="date"
-              value={billDate}
-              aria-label={t('dashboard.ui.simulation.forecastDateLabel')}
-              {...(billErrorField === 'date'
-                ? { 'aria-invalid': true as const, 'aria-describedby': FORECAST_BILL_ERROR_ID }
-                : {})}
-              onChange={(event) => setBillDate(event.target.value)}
-            />
-            <div
-              className="dashboard-forecast-toggle"
-              role="group"
-              aria-label={t('dashboard.ui.simulation.forecastDirectionAria')}
-            >
-              <button
-                type="button"
-                className={billDirection === 'expense' ? 'is-active' : ''}
-                aria-pressed={billDirection === 'expense'}
-                onClick={() => setBillDirection('expense')}
+            <div className="dashboard-calendar-head">
+              <strong>
+                {horizonMonths === 1
+                  ? t('dashboard.ui.simulation.oneMonth')
+                  : t('dashboard.ui.simulation.monthsOverview', { count: horizonMonths })}
+              </strong>
+              <div
+                className="dashboard-calendar-modes"
+                role="group"
+                aria-label={t('dashboard.ui.simulation.calendarModeAria')}
               >
-                {t('dashboard.ui.simulation.forecastExpense')}
-              </button>
-              <button
-                type="button"
-                className={billDirection === 'income' ? 'is-active' : ''}
-                aria-pressed={billDirection === 'income'}
-                onClick={() => setBillDirection('income')}
-              >
-                {t('dashboard.ui.simulation.forecastIncome')}
-              </button>
+                <button
+                  type="button"
+                  className={calendarMode === 'balance' ? 'is-active' : ''}
+                  aria-pressed={calendarMode === 'balance'}
+                  onClick={() => setCalendarMode('balance')}
+                >
+                  {t('dashboard.ui.simulation.balance')}
+                </button>
+                <button
+                  type="button"
+                  className={calendarMode === 'assets' ? 'is-active' : ''}
+                  aria-pressed={calendarMode === 'assets'}
+                  onClick={() => setCalendarMode('assets')}
+                >
+                  {t('dashboard.ui.simulation.assetsAndLiabilities')}
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              className="dashboard-forecast-repeat"
-              aria-pressed={billRepeat === 'monthly'}
-              onClick={() => setBillRepeat(billRepeat === 'monthly' ? 'once' : 'monthly')}
+            {horizonMonths === 1 ? (
+              <div className="dashboard-calendar-weekdays" aria-hidden="true">
+                {weekdayHeaders.map((day, index) => (
+                  <span key={`${day}-${index}`}>{day}</span>
+                ))}
+              </div>
+            ) : null}
+            <div
+              className={`dashboard-calendar-grid ${horizonMonths === 1 ? '' : 'is-monthly'}`}
+              role="list"
             >
-              {t('dashboard.ui.simulation.forecastMonthly')}
-            </button>
-            <button type="submit" className="dashboard-forecast-submit">
-              {editingBillId
-                ? t('dashboard.ui.simulation.forecastSave')
-                : t('dashboard.ui.simulation.forecastAdd')}
-            </button>
-            <button type="button" className="dashboard-forecast-cancel" onClick={resetForecastForm}>
-              {t('dashboard.ui.simulation.forecastCancel')}
-            </button>
-          </form>
-        )}
-
-        {billError ? (
-          <p id={FORECAST_BILL_ERROR_ID} className="dashboard-forecast-error" role="alert">
-            {billError}
-          </p>
-        ) : null}
-
-        {forecastBills.length > 0 ? (
-          <>
-            <ul className="dashboard-forecast-list">
-              {forecastBills.map((bill) => {
-                const occurrences = forecastOccurrences[bill.id] || 0;
-                const isEditing = editingBillId === bill.id;
-                // 与模型层同源:窗口外的判定只用一处,避免两个条件各说各话
-                const isOutOfWindow = forecastWindow.outOfWindowIds.includes(bill.id);
+              {horizonMonths === 1
+                ? Array.from({
+                    length: (new Date(`${rows[0]?.date}T00:00:00`).getDay() + 6) % 7
+                  }).map((_, index) => (
+                    <span
+                      className="dashboard-calendar-empty"
+                      key={`empty-${index}`}
+                      aria-hidden="true"
+                    />
+                  ))
+                : null}
+              {calendarRows.map((row, index) => {
+                const previous = calendarRows[index - 1];
+                const isMonthStart = Boolean(
+                  previous && previous.date.slice(0, 7) !== row.date.slice(0, 7)
+                );
+                const amount = calendarMode === 'assets' ? row.netWorth : row.delta;
+                const intensity = 0.14 + (Math.abs(amount) / maxDelta) * 0.34;
+                const style = { '--calendar-intensity': intensity } as CSSProperties;
+                const amountLabel =
+                  calendarMode === 'assets'
+                    ? t('dashboard.ui.simulation.netWorth')
+                    : t('dashboard.ui.simulation.estimatedBalance');
                 return (
-                  <li
-                    key={bill.id}
-                    className={`dashboard-forecast-item ${
-                      isOutOfWindow ? 'is-out-of-range' : ''
-                    } ${isEditing ? 'is-editing' : ''}`.trim()}
-                    title={
-                      isOutOfWindow ? t('dashboard.ui.simulation.forecastOutOfRange') : undefined
-                    }
+                  <div
+                    role="listitem"
+                    className={`dashboard-calendar-day ${
+                      amount > 0 ? 'is-positive' : amount < 0 ? 'is-negative' : 'is-neutral'
+                    } ${isMonthStart ? 'is-month-start' : ''} ${
+                      row.events.length > 0 ? 'has-events' : ''
+                    }`.trim()}
+                    key={row.key}
+                    style={style}
+                    aria-label={`${formatDayMonth(row.date, locale)},${amountLabel} ${formatCurrency(
+                      amount
+                    )}${
+                      row.events.length > 0
+                        ? `,${row.events.map((event) => describeSimulationEvent(event, t)).join(';')}`
+                        : ''
+                    }`}
+                    title={[
+                      `${formatDayMonth(row.date, locale)} · ${formatCurrency(amount)}`,
+                      ...row.events.map((event) => describeSimulationEvent(event, t))
+                    ].join('\n')}
                   >
-                    <button
-                      type="button"
-                      className="dashboard-forecast-item-name"
-                      aria-label={t('dashboard.ui.simulation.forecastEdit', { name: bill.name })}
-                      onClick={() => beginEditForecastBill(bill)}
-                    >
-                      {bill.name}
-                    </button>
-                    <span className="dashboard-forecast-item-date">
-                      {formatDayMonth(bill.date, locale)}
-                      {bill.repeat === 'monthly'
-                        ? ` · ${t('dashboard.ui.simulation.forecastMonthly')}`
-                        : ''}
-                    </span>
-                    {isOutOfWindow ? (
-                      // 文字标记必须有:只靠变淡,用户看不出「为什么日历里没有它」。
-                      <span className="dashboard-forecast-item-outofrange">
-                        {t('dashboard.ui.simulation.forecastOutOfRangeShort')}
-                      </span>
+                    {isMonthStart || horizonMonths > 1 ? (
+                      <em>{formatMonth(row.date, locale)}</em>
                     ) : null}
-                    <strong
-                      className={
-                        bill.direction === 'income'
-                          ? 'dashboard-forecast-item-amount is-income'
-                          : 'dashboard-forecast-item-amount is-expense'
-                      }
-                    >
-                      {bill.direction === 'income' ? '+' : '−'}
-                      {formatCurrencyAuto(bill.amount)}
-                    </strong>
-                    {occurrences > 1 ? (
-                      <em className="dashboard-forecast-item-times">×{occurrences}</em>
+                    <b>{row.date.slice(-2).replace(/^0/, '')}</b>
+                    <small>
+                      {calendarMode === 'assets'
+                        ? formatCalendarAmount(row.netWorth)
+                        : formatCalendarAmount(row.delta)}
+                    </small>
+                    {row.events.length > 0 ? (
+                      <i className="dashboard-calendar-day-event-dot" aria-hidden="true" />
                     ) : null}
-                    <button
-                      type="button"
-                      className="dashboard-forecast-item-remove"
-                      aria-label={t('dashboard.ui.simulation.forecastRemove', { name: bill.name })}
-                      title={t('dashboard.ui.simulation.forecastRemove', { name: bill.name })}
-                      onClick={() => {
-                        onRemoveForecastBill(bill.id);
-                        if (isEditing) resetForecastForm();
-                      }}
-                    >
-                      ✕
-                    </button>
-                  </li>
+                  </div>
                 );
               })}
-            </ul>
-            {forecastWindow.outOfWindowIds.length > 0 ? (
-              // 只说「不在区间」不够 —— 用户要的是「那我怎么才能看到它」。
-              // 日期在 12 个月窗口内的,给一个按钮直接切过去,不用自己找。
-              <p className="dashboard-forecast-outofrange-hint" role="note">
-                {reachableByLongestHorizon > 0
-                  ? t('dashboard.ui.simulation.forecastOutOfRangeHint', {
-                      count: reachableByLongestHorizon
-                    })
-                  : null}
-                {unreachableCount > 0
-                  ? t('dashboard.ui.simulation.forecastBeyondHorizonHint', {
-                      count: unreachableCount
-                    })
-                  : null}
-                {reachableByLongestHorizon > 0 && horizonMonths < 12 ? (
-                  <button
-                    type="button"
-                    className="dashboard-forecast-outofrange-action"
-                    onClick={() => onHorizonChange(12)}
-                  >
-                    {t('dashboard.ui.simulation.forecastOutOfRangeAction')}
-                  </button>
+            </div>
+            <div className="dashboard-calendar-foot">
+              <span>
+                {t('dashboard.ui.simulation.calendarNetWorth', {
+                  amount: formatCurrencyAuto(rows.at(-1)?.netWorth || 0)
+                })}
+              </span>
+              <span>
+                {t('dashboard.ui.simulation.calendarLiabilities', {
+                  amount: formatCurrencyAuto(rows.at(-1)?.liabilities || 0)
+                })}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="dashboard-forecast-bills">
+          <div className="dashboard-forecast-head">
+            <strong>{t('dashboard.ui.simulation.forecastTitle')}</strong>
+            {forecastBills.length > 0 ? (
+              <div className="dashboard-forecast-summary">
+                {forecastTotals.income > 0 ? (
+                  <span>
+                    {t('dashboard.ui.simulation.forecastIncome')}
+                    <strong>{formatCurrencyAuto(forecastTotals.income)}</strong>
+                  </span>
                 ) : null}
-              </p>
+                {forecastTotals.expense > 0 ? (
+                  <span>
+                    {t('dashboard.ui.simulation.forecastExpense')}
+                    <strong>{formatCurrencyAuto(forecastTotals.expense)}</strong>
+                  </span>
+                ) : null}
+                <span className="is-net">
+                  {t('dashboard.ui.simulation.forecastNet')}
+                  <strong>{formatCurrencyAuto(forecastNet)}</strong>
+                </span>
+              </div>
             ) : null}
-          </>
-        ) : null}
+            {!formOpen && (
+              <button
+                type="button"
+                className="dashboard-forecast-open"
+                onClick={() => setFormOpen(true)}
+              >
+                <Plus size={16} aria-hidden="true" />
+                {t('dashboard.ui.simulation.forecastAdd')}
+              </button>
+            )}
+          </div>
+          {formOpen && (
+            <form
+              key={editingBillId}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') resetForecastForm();
+              }}
+              className="dashboard-forecast-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                submitForecastBill();
+              }}
+            >
+              <input
+                className="dashboard-forecast-input"
+                type="text"
+                autoFocus
+                value={billName}
+                maxLength={24}
+                placeholder={t('dashboard.ui.simulation.forecastNamePlaceholder')}
+                aria-label={t('dashboard.ui.simulation.forecastNamePlaceholder')}
+                onChange={(event) => setBillName(event.target.value)}
+              />
+              <input
+                className="dashboard-forecast-input is-amount"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={billAmount}
+                placeholder={t('dashboard.ui.simulation.forecastAmountPlaceholder')}
+                aria-label={t('dashboard.ui.simulation.forecastAmountPlaceholder')}
+                {...(billErrorField === 'amount'
+                  ? { 'aria-invalid': true as const, 'aria-describedby': FORECAST_BILL_ERROR_ID }
+                  : {})}
+                onChange={(event) => setBillAmount(event.target.value)}
+              />
+              <input
+                className="dashboard-forecast-input is-date"
+                type="date"
+                value={billDate}
+                aria-label={t('dashboard.ui.simulation.forecastDateLabel')}
+                {...(billErrorField === 'date'
+                  ? { 'aria-invalid': true as const, 'aria-describedby': FORECAST_BILL_ERROR_ID }
+                  : {})}
+                onChange={(event) => setBillDate(event.target.value)}
+              />
+              <div
+                className="dashboard-forecast-toggle"
+                role="group"
+                aria-label={t('dashboard.ui.simulation.forecastDirectionAria')}
+              >
+                <button
+                  type="button"
+                  className={billDirection === 'expense' ? 'is-active' : ''}
+                  aria-pressed={billDirection === 'expense'}
+                  onClick={() => setBillDirection('expense')}
+                >
+                  {t('dashboard.ui.simulation.forecastExpense')}
+                </button>
+                <button
+                  type="button"
+                  className={billDirection === 'income' ? 'is-active' : ''}
+                  aria-pressed={billDirection === 'income'}
+                  onClick={() => setBillDirection('income')}
+                >
+                  {t('dashboard.ui.simulation.forecastIncome')}
+                </button>
+              </div>
+              <button
+                type="button"
+                className="dashboard-forecast-repeat"
+                aria-pressed={billRepeat === 'monthly'}
+                onClick={() => setBillRepeat(billRepeat === 'monthly' ? 'once' : 'monthly')}
+              >
+                {t('dashboard.ui.simulation.forecastMonthly')}
+              </button>
+              <button type="submit" className="dashboard-forecast-submit">
+                {editingBillId
+                  ? t('dashboard.ui.simulation.forecastSave')
+                  : t('dashboard.ui.simulation.forecastAdd')}
+              </button>
+              <button
+                type="button"
+                className="dashboard-forecast-cancel"
+                onClick={resetForecastForm}
+              >
+                {t('dashboard.ui.simulation.forecastCancel')}
+              </button>
+            </form>
+          )}
+
+          {billError ? (
+            <p id={FORECAST_BILL_ERROR_ID} className="dashboard-forecast-error" role="alert">
+              {billError}
+            </p>
+          ) : null}
+
+          {forecastBills.length > 0 ? (
+            <>
+              <ul className="dashboard-forecast-list">
+                {forecastBills.map((bill) => {
+                  const occurrences = forecastOccurrences[bill.id] || 0;
+                  const isEditing = editingBillId === bill.id;
+                  // 与模型层同源:窗口外的判定只用一处,避免两个条件各说各话
+                  const isOutOfWindow = forecastWindow.outOfWindowIds.includes(bill.id);
+                  return (
+                    <li
+                      key={bill.id}
+                      className={`dashboard-forecast-item ${
+                        isOutOfWindow ? 'is-out-of-range' : ''
+                      } ${isEditing ? 'is-editing' : ''}`.trim()}
+                      title={
+                        isOutOfWindow ? t('dashboard.ui.simulation.forecastOutOfRange') : undefined
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="dashboard-forecast-item-name"
+                        aria-label={t('dashboard.ui.simulation.forecastEdit', { name: bill.name })}
+                        onClick={() => beginEditForecastBill(bill)}
+                      >
+                        {bill.name}
+                      </button>
+                      <span className="dashboard-forecast-item-date">
+                        {formatDayMonth(bill.date, locale)}
+                        {bill.repeat === 'monthly'
+                          ? ` · ${t('dashboard.ui.simulation.forecastMonthly')}`
+                          : ''}
+                      </span>
+                      {isOutOfWindow ? (
+                        // 文字标记必须有:只靠变淡,用户看不出「为什么日历里没有它」。
+                        <span className="dashboard-forecast-item-outofrange">
+                          {t('dashboard.ui.simulation.forecastOutOfRangeShort')}
+                        </span>
+                      ) : null}
+                      <strong
+                        className={
+                          bill.direction === 'income'
+                            ? 'dashboard-forecast-item-amount is-income'
+                            : 'dashboard-forecast-item-amount is-expense'
+                        }
+                      >
+                        {bill.direction === 'income' ? '+' : '−'}
+                        {formatCurrencyAuto(bill.amount)}
+                      </strong>
+                      {occurrences > 1 ? (
+                        <em className="dashboard-forecast-item-times">×{occurrences}</em>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="dashboard-forecast-item-remove"
+                        aria-label={t('dashboard.ui.simulation.forecastRemove', {
+                          name: bill.name
+                        })}
+                        title={t('dashboard.ui.simulation.forecastRemove', { name: bill.name })}
+                        onClick={() => {
+                          onRemoveForecastBill(bill.id);
+                          if (isEditing) resetForecastForm();
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {forecastWindow.outOfWindowIds.length > 0 ? (
+                // 只说「不在区间」不够 —— 用户要的是「那我怎么才能看到它」。
+                // 日期在 12 个月窗口内的,给一个按钮直接切过去,不用自己找。
+                <p className="dashboard-forecast-outofrange-hint" role="note">
+                  {reachableByLongestHorizon > 0
+                    ? t('dashboard.ui.simulation.forecastOutOfRangeHint', {
+                        count: reachableByLongestHorizon
+                      })
+                    : null}
+                  {unreachableCount > 0
+                    ? t('dashboard.ui.simulation.forecastBeyondHorizonHint', {
+                        count: unreachableCount
+                      })
+                    : null}
+                  {reachableByLongestHorizon > 0 && horizonMonths < 12 ? (
+                    <button
+                      type="button"
+                      className="dashboard-forecast-outofrange-action"
+                      onClick={() => onHorizonChange(12)}
+                    >
+                      {t('dashboard.ui.simulation.forecastOutOfRangeAction')}
+                    </button>
+                  ) : null}
+                </p>
+              ) : null}
+            </>
+          ) : null}
+        </div>
       </div>
     </section>
   );
