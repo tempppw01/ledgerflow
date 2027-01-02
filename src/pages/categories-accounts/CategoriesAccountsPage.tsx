@@ -1339,6 +1339,7 @@ export function CategoriesAccountsPage() {
                 type="button"
                 className="primary ledger-create"
                 aria-expanded={showRootCategoryForm}
+                aria-controls={showRootCategoryForm ? 'category-root-create-form' : undefined}
                 onClick={() => setShowRootCategoryForm((value) => !value)}
               >
                 <Plus size={16} aria-hidden />
@@ -1347,7 +1348,11 @@ export function CategoriesAccountsPage() {
             </div>
           </div>
           {showRootCategoryForm ? (
-            <form onSubmit={submitCategory} className="category-root-create-form">
+            <form
+              id="category-root-create-form"
+              onSubmit={submitCategory}
+              className="category-root-create-form"
+            >
               <input
                 ref={categoryNameInputRef}
                 placeholder={

@@ -296,10 +296,17 @@ describe('CategoriesAccountsPage', () => {
     );
 
     expect(screen.queryByLabelText('新增分类名称')).not.toBeInTheDocument();
-    await user.click(
-      within(document.querySelector('.category-root-create-tools') as HTMLElement).getByRole(
-        'button'
-      )
+    const expandButton = within(
+      document.querySelector('.category-root-create-tools') as HTMLElement
+    ).getByRole('button');
+    expect(expandButton).toHaveAttribute('aria-expanded', 'false');
+    expect(expandButton).not.toHaveAttribute('aria-controls');
+    expect(document.getElementById('category-root-create-form')).toBeNull();
+    await user.click(expandButton);
+    expect(expandButton).toHaveAttribute('aria-expanded', 'true');
+    expect(expandButton).toHaveAttribute('aria-controls', 'category-root-create-form');
+    expect(document.getElementById('category-root-create-form')).toHaveClass(
+      'category-root-create-form'
     );
     const input = screen.getByLabelText('新增分类名称');
     await user.type(input, '出行');
@@ -312,6 +319,9 @@ describe('CategoriesAccountsPage', () => {
     const toast = document.querySelector('.toast') as HTMLElement;
     expect(toast).toHaveTextContent('已新增分类“出行”。');
     expect(toast).toHaveFocus();
+    expect(document.getElementById('category-root-create-form')).toBeNull();
+    expect(expandButton).toHaveAttribute('aria-expanded', 'false');
+    expect(expandButton).not.toHaveAttribute('aria-controls');
   });
 
   it('创建重复分类时播报错误、标出字段并把焦点移回输入框', async () => {
