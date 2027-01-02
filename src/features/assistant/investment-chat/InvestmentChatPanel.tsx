@@ -1796,6 +1796,7 @@ export function InvestmentChatPanel({
           className="investment-chat-floating-launcher"
           aria-label={tf('investmentAi.launcherOpen', '打开 AI 投资助手')}
           aria-expanded={false}
+          aria-controls="investment-chat-floating-panel"
           onClick={() => setFloatingOpen(true)}
         >
           <span className="investment-chat-floating-launcher-icon" aria-hidden="true">
@@ -1817,6 +1818,7 @@ export function InvestmentChatPanel({
 
       <section
         ref={floatingPanelRef}
+        id={floating ? 'investment-chat-floating-panel' : undefined}
         className={`chat-investment-panel ${
           isCompact ? 'is-compact' : ''
         } ${messages.length === 0 ? 'is-empty' : ''} ${activeTurnMessageId ? 'has-active-turn' : ''} ${

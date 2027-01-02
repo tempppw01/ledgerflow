@@ -283,17 +283,24 @@ describe('Investment assistant chat', () => {
 
     const launcher = screen.getByRole('button', { name: '打开 AI 投资助手' });
     expect(launcher).toBeInTheDocument();
+    expect(launcher).toHaveAttribute('aria-expanded', 'false');
+    expect(launcher).toHaveAttribute('aria-controls', 'investment-chat-floating-panel');
+    const floatingPanel = document.getElementById('investment-chat-floating-panel');
+    expect(floatingPanel).toHaveClass('is-floating-hidden');
     expect(container.querySelector('.chat-investment-panel')).toHaveClass('is-floating-hidden');
 
     fireEvent.click(launcher);
 
     expect(screen.getByText('已同步持仓、自选与今日行情')).toBeInTheDocument();
     expect(screen.getByLabelText('基金分析输入框')).toBeInTheDocument();
+    expect(document.getElementById('investment-chat-floating-panel')).toBe(floatingPanel);
+    expect(floatingPanel).not.toHaveClass('is-floating-hidden');
     expect(screen.queryByRole('button', { name: '打开 AI 投资助手' })).not.toBeInTheDocument();
 
     fireEvent.pointerDown(document.body);
 
     expect(screen.getByRole('button', { name: '打开 AI 投资助手' })).toBeInTheDocument();
+    expect(floatingPanel).toHaveClass('is-floating-hidden');
 
     fireEvent.click(screen.getByRole('button', { name: '打开 AI 投资助手' }));
     const pinButton = screen.getByRole('button', { name: '置顶 AI 投资助手' });
