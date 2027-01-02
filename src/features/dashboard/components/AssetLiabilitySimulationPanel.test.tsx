@@ -137,4 +137,48 @@ describe('AssetLiabilitySimulationPanel 的日历模式切换', () => {
     expect(buttons[1]).toHaveAttribute('aria-pressed', 'true');
     expect(buttons[1]).toHaveClass('is-active');
   });
+
+  it('日历日期格以列表项暴露日期、金额与事件的完整可访问名称', () => {
+    const { container } = render(
+      <AssetLiabilitySimulationPanel
+        rows={[
+          {
+            key: '2026-04-01',
+            date: '2026-04-01',
+            label: '4月1日',
+            weekday: '周三',
+            assets: 1000,
+            liabilities: 0,
+            netWorth: 1000,
+            delta: 0,
+            assetDelta: 0,
+            liabilityDelta: 0,
+            events: [],
+            forecastDelta: 0,
+            forecastBillIds: []
+          }
+        ]}
+        initialAssets={1000}
+        initialLiabilities={0}
+        horizonMonths={1}
+        onHorizonChange={() => undefined}
+        forecastBills={[]}
+        onAddForecastBill={() => 'forecast-bill-test'}
+        onUpdateForecastBill={() => undefined}
+        onRemoveForecastBill={() => undefined}
+      />
+    );
+
+    const calendar = container.querySelector('.dashboard-asset-liability-calendar') as HTMLElement;
+    expect(calendar).toHaveAttribute('role', 'group');
+    const grid = container.querySelector('.dashboard-calendar-grid') as HTMLElement;
+    expect(grid).toHaveAttribute('role', 'list');
+    const days = Array.from(container.querySelectorAll('.dashboard-calendar-day'));
+    expect(days).toHaveLength(1);
+    expect(days[0]).toHaveAttribute('role', 'listitem');
+    expect(days[0]).toHaveAttribute('aria-label');
+    const placeholders = Array.from(container.querySelectorAll('.dashboard-calendar-empty'));
+    expect(placeholders.length).toBeGreaterThan(0);
+    expect(placeholders.every((node) => node.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
 });

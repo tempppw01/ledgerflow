@@ -311,6 +311,7 @@ export function AssetLiabilitySimulationPanel({
 
         <div
           className="dashboard-asset-liability-calendar"
+          role="group"
           aria-label={t('dashboard.ui.simulation.calendarAria', { horizon: horizonLabel })}
         >
           <div className="dashboard-calendar-head">
@@ -349,12 +350,19 @@ export function AssetLiabilitySimulationPanel({
               ))}
             </div>
           ) : null}
-          <div className={`dashboard-calendar-grid ${horizonMonths === 1 ? '' : 'is-monthly'}`}>
+          <div
+            className={`dashboard-calendar-grid ${horizonMonths === 1 ? '' : 'is-monthly'}`}
+            role="list"
+          >
             {horizonMonths === 1
               ? Array.from({
                   length: (new Date(`${rows[0]?.date}T00:00:00`).getDay() + 6) % 7
                 }).map((_, index) => (
-                  <span className="dashboard-calendar-empty" key={`empty-${index}`} />
+                  <span
+                    className="dashboard-calendar-empty"
+                    key={`empty-${index}`}
+                    aria-hidden="true"
+                  />
                 ))
               : null}
             {calendarRows.map((row, index) => {
@@ -371,6 +379,7 @@ export function AssetLiabilitySimulationPanel({
                   : t('dashboard.ui.simulation.estimatedBalance');
               return (
                 <div
+                  role="listitem"
                   className={`dashboard-calendar-day ${
                     amount > 0 ? 'is-positive' : amount < 0 ? 'is-negative' : 'is-neutral'
                   } ${isMonthStart ? 'is-month-start' : ''} ${
