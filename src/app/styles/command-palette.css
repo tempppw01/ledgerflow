@@ -84,8 +84,8 @@
 }
 
 .command-palette-search:focus-within {
-  border-bottom-color: color-mix(in srgb, var(--color-primary) 65%, var(--color-border));
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--color-primary) 45%, transparent);
+  border-bottom-color: var(--color-primary-text);
+  box-shadow: inset 0 -2px 0 var(--color-primary-text);
 }
 
 .command-palette-search input {

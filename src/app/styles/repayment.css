@@ -508,7 +508,8 @@
 .repayment-overview-health .finance-metric-help:focus-visible {
   border-color: var(--color-primary);
   color: var(--color-primary-text);
-  outline: none;
+  outline: 2px solid var(--color-primary-text);
+  outline-offset: 2px;
 }
 
 .repayment-health-explanation {
@@ -559,7 +560,8 @@
 .repayment-health-explanation-head button:focus-visible {
   background: var(--color-bg-subtle);
   color: var(--color-text-primary);
-  outline: none;
+  outline: 2px solid var(--color-primary-text);
+  outline-offset: -2px;
 }
 
 .repayment-health-explanation p {
@@ -1195,7 +1197,7 @@
   font-size: 14px;
 }
 .repayment-agent-input-row input:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 1px;
 }
 .repayment-agent-input-row button {

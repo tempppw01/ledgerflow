@@ -117,7 +117,7 @@
   }
   .mobile-nav-drawer .mobile-nav-grid-item:focus-visible,
   .mobile-nav-drawer .mobile-nav-insight-link:focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 2px solid var(--color-primary-text);
     outline-offset: 2px;
   }
   .mobile-nav-drawer .mobile-nav-insight-card {

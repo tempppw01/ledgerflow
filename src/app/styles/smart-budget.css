@@ -618,8 +618,8 @@
 }
 
 .sb-amount-input:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: var(--vi-focus-ring);
+  border-color: var(--color-primary-text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-text) 24%, transparent);
 }
 
 /* ---- 向导 ---- */

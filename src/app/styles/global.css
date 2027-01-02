@@ -19,9 +19,13 @@
  * 在深色主题上只有约 1.0–1.3:1 的对比度 —— 键盘用户根本看不出焦点在哪。
  * 这里统一给一个高对比焦点环;组件自带的 `.x:focus-visible` 规则(选择器更具体)
  * 仍然优先,所以不会破坏已有设计。
+ *
+ * 颜色用 --color-primary-text 而不是 --color-primary:浅色主题下 #f59e0b 对白底只有
+ * 2.15:1,低于非文本对比度 3:1;--color-primary-text(#8a4a00)对白底 6.86:1,而深色
+ * 主题与各强调色主题里它本来就会切回高对比的亮色,一套写法覆盖全部主题。
  */
 :focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -210,9 +214,10 @@ body {
 }
 
 .sidebar-collapse-btn:focus-visible {
-  outline: none;
+  outline: 2px solid var(--color-primary-text);
+  outline-offset: 2px;
   border-color: transparent;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  box-shadow: none;
 }
 
 .mobile-nav-toggle {
@@ -241,7 +246,7 @@ body {
 }
 
 .mobile-nav-toggle:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-primary) 42%, transparent);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
   border-color: transparent;
   box-shadow: none;
@@ -491,7 +496,7 @@ body {
 }
 
 .sidebar-section-toggle:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -829,7 +834,7 @@ body {
   border-radius: 8px;
   background: var(--color-primary);
   color: var(--color-on-primary);
-  outline: 2px solid var(--color-on-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -3325,7 +3330,7 @@ tr:last-child td {
 }
 
 .transaction-mobile-item:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -4013,7 +4018,7 @@ small.mono {
 }
 
 .welcome-toggle-btn:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 3px;
 }
 
@@ -7756,7 +7761,7 @@ small.mono {
 }
 
 .import-confirm-all summary:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -8594,7 +8599,7 @@ input[type='date']:focus {
 }
 
 .quick-add-rule-suggestion button:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -8635,7 +8640,7 @@ input[type='date']:focus {
 }
 
 .transaction-edit-rule-suggestion button:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -10715,7 +10720,7 @@ body.exchange-resizing {
 }
 
 .category-inline-add-form input:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 1px;
 }
 
@@ -12306,7 +12311,7 @@ body.categories-accounts-resizing {
 }
 
 .settings-websearch-provider-card:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -16425,7 +16430,7 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 }
 
 .smart-budget-choice-card:has(input:focus-visible) {
-  outline: 2px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -17895,8 +17900,8 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 }
 
 .finance-debt-form-control:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  border-color: var(--color-primary-text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-text) 24%, transparent);
   outline: none;
 }
 
@@ -18611,8 +18616,8 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 }
 
 .finance-debt-form-control:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  border-color: var(--color-primary-text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-text) 24%, transparent);
   outline: none;
 }
 
@@ -20675,7 +20680,7 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 }
 
 .repayment-timeline-action:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-primary) 54%, transparent);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -22203,8 +22208,8 @@ select.debt-form-input {
 }
 
 .repayment-income-field:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-color: var(--color-primary-text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-text) 24%, transparent);
 }
 
 .repayment-income-currency {
@@ -23385,7 +23390,7 @@ select.debt-form-input {
 }
 
 .ledger-health-issue-link:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -23426,7 +23431,7 @@ select.debt-form-input {
 }
 
 .ledger-health-more-details summary:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -23475,7 +23480,7 @@ select.debt-form-input {
 }
 
 .ledger-health-actions button:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -23553,7 +23558,7 @@ select.debt-form-input {
 }
 
 .category-rules-head-actions button:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -23747,7 +23752,7 @@ select.debt-form-input {
 }
 
 .category-rules-undo:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -23949,7 +23954,7 @@ select.debt-form-input {
 }
 
 .category-rule-delete:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -24022,7 +24027,7 @@ select.debt-form-input {
 }
 
 .category-rules-backfill-trigger:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
 }
 
@@ -24130,7 +24135,7 @@ select.debt-form-input {
 }
 
 .category-rules-backfill-more summary:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-text);
   outline-offset: 2px;
   border-radius: 4px;
 }
