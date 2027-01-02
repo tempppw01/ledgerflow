@@ -321,12 +321,13 @@ export function AssetLiabilitySimulationPanel({
             </strong>
             <div
               className="dashboard-calendar-modes"
-              role="tablist"
+              role="group"
               aria-label={t('dashboard.ui.simulation.calendarModeAria')}
             >
               <button
                 type="button"
                 className={calendarMode === 'balance' ? 'is-active' : ''}
+                aria-pressed={calendarMode === 'balance'}
                 onClick={() => setCalendarMode('balance')}
               >
                 {t('dashboard.ui.simulation.balance')}
@@ -334,6 +335,7 @@ export function AssetLiabilitySimulationPanel({
               <button
                 type="button"
                 className={calendarMode === 'assets' ? 'is-active' : ''}
+                aria-pressed={calendarMode === 'assets'}
                 onClick={() => setCalendarMode('assets')}
               >
                 {t('dashboard.ui.simulation.assetsAndLiabilities')}

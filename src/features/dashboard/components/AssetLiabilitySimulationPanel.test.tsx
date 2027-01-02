@@ -107,3 +107,34 @@ describe('AssetLiabilitySimulationPanel 的错误关联到字段', () => {
     expect(amount).not.toHaveAttribute('aria-invalid');
   });
 });
+
+describe('AssetLiabilitySimulationPanel 的日历模式切换', () => {
+  it('用命名分组与 aria-pressed 表达当前显示方式', () => {
+    const { container } = render(
+      <AssetLiabilitySimulationPanel
+        rows={[]}
+        initialAssets={1000}
+        initialLiabilities={0}
+        horizonMonths={1}
+        onHorizonChange={() => undefined}
+        forecastBills={[]}
+        onAddForecastBill={() => 'forecast-bill-test'}
+        onUpdateForecastBill={() => undefined}
+        onRemoveForecastBill={() => undefined}
+      />
+    );
+
+    const group = container.querySelector('.dashboard-calendar-modes') as HTMLElement;
+    expect(group).toHaveAttribute('role', 'group');
+    const buttons = Array.from(group.querySelectorAll('button'));
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(buttons[1]).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(buttons[1]);
+
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
+    expect(buttons[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(buttons[1]).toHaveClass('is-active');
+  });
+});

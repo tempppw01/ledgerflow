@@ -60,10 +60,15 @@ export function TrendChart({
               </button>
             </div>
           ) : null}
-          <div className="dashboard-segment-control">
+          <div
+            className="dashboard-segment-control"
+            role="group"
+            aria-label={t('dashboard.ui.granularityAria')}
+          >
             <button
               type="button"
               className={trendGranularity === 'week' ? 'active' : ''}
+              aria-pressed={trendGranularity === 'week'}
               onClick={() => onTrendGranularityChange('week')}
             >
               {t('dashboard.ui.granularityDay')}
@@ -71,6 +76,7 @@ export function TrendChart({
             <button
               type="button"
               className={trendGranularity === 'month' ? 'active' : ''}
+              aria-pressed={trendGranularity === 'month'}
               onClick={() => onTrendGranularityChange('month')}
             >
               {t('dashboard.ui.granularityMonth')}
@@ -78,6 +84,7 @@ export function TrendChart({
             <button
               type="button"
               className={trendGranularity === 'year' ? 'active' : ''}
+              aria-pressed={trendGranularity === 'year'}
               onClick={() => onTrendGranularityChange('year')}
             >
               {t('dashboard.ui.granularityYear')}

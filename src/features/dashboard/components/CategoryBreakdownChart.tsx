@@ -41,10 +41,15 @@ export function CategoryBreakdownChart({
     <article className="panel dashboard-unified-card" style={{ margin: 0 }}>
       <div className="dashboard-section-header dashboard-section-header-tight">
         <h4>{t('dashboard.ui.categoryStructure')}</h4>
-        <div className="dashboard-segment-control">
+        <div
+          className="dashboard-segment-control"
+          role="group"
+          aria-label={t('dashboard.ui.structureViewAria')}
+        >
           <button
             type="button"
             className={cashflowView === 'expense' ? 'active' : ''}
+            aria-pressed={cashflowView === 'expense'}
             onClick={() => onCashflowViewChange('expense')}
           >
             {t('dashboard.ui.expenseStructure')}
@@ -52,6 +57,7 @@ export function CategoryBreakdownChart({
           <button
             type="button"
             className={cashflowView === 'income' ? 'active' : ''}
+            aria-pressed={cashflowView === 'income'}
             onClick={() => onCashflowViewChange('income')}
           >
             {t('dashboard.ui.incomeStructure')}
@@ -59,6 +65,7 @@ export function CategoryBreakdownChart({
           <button
             type="button"
             className={cashflowView === 'net' ? 'active' : ''}
+            aria-pressed={cashflowView === 'net'}
             onClick={() => onCashflowViewChange('net')}
           >
             {t('dashboard.ui.netStructure')}
@@ -94,7 +101,11 @@ export function CategoryBreakdownChart({
               <em>{activeCategoryItem.percent.toFixed(1)}%</em>
             </div>
           </div>
-          <div className="dashboard-donut-list" role="list" aria-label={t('dashboard.ui.categoryLinkageList')}>
+          <div
+            className="dashboard-donut-list"
+            role="list"
+            aria-label={t('dashboard.ui.categoryLinkageList')}
+          >
             {cashflowCategoryRows.map((item) => {
               const isActive = activeCategoryItem.name === item.name;
               return (
