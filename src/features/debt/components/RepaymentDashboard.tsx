@@ -6,6 +6,7 @@ import type { DebtItem, RepaymentRecord } from '../model/debtMetrics';
 import { getRepaymentBreakdownColor, getRepaymentOverview } from '../model/repaymentOverview';
 import { formatCurrency, formatCurrencyAuto } from '../../../shared/lib/format';
 import { roundMoney } from '../../../shared/lib/money';
+import { prefersReducedMotion } from '../../../shared/lib/motion';
 
 interface RepaymentDashboardProps {
   debts: DebtItem[];
@@ -35,6 +36,10 @@ function useMountedProgress(target: number, durationMs = 700) {
     startRef.current = null;
     if (frameRef.current) {
       cancelAnimationFrame(frameRef.current);
+    }
+    if (prefersReducedMotion()) {
+      setValue(target);
+      return;
     }
 
     const step = (now: number) => {

@@ -15,6 +15,7 @@ import {
 import { useMenuKeyboard } from '../../../shared/lib/useMenuKeyboard';
 import type { CSSProperties } from 'react';
 import { useTFallback, type TfFallback } from '../../../shared/lib/useTFallback';
+import { preferredScrollBehavior } from '../../../shared/lib/motion';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import type { InvestmentAiAgentAction } from '../../../entities/investment/types';
@@ -900,8 +901,8 @@ export function InvestmentChatComposer({
 
     if (messagesArea) targets.add(messagesArea);
     if (supportColumn) targets.add(supportColumn);
-    targets.forEach((target) => target.scrollTo({ top: 0, behavior: 'smooth' }));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    targets.forEach((target) => target.scrollTo({ top: 0, behavior: preferredScrollBehavior() }));
+    window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
   }, []);
 
   return (
@@ -1706,7 +1707,9 @@ export function InvestmentChatPanel({
 
   const scrollToMessage = useCallback(
     (messageId: string, block: ScrollLogicalPosition = 'start') => {
-      messageRefs.current.get(messageId)?.scrollIntoView?.({ behavior: 'smooth', block });
+      messageRefs.current
+        .get(messageId)
+        ?.scrollIntoView?.({ behavior: preferredScrollBehavior(), block });
     },
     []
   );
@@ -1755,7 +1758,7 @@ export function InvestmentChatPanel({
     const messageElement = messageRefs.current.get(pendingScrollMessageId);
     if (!messageElement) return;
 
-    messageElement.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    messageElement.scrollIntoView?.({ behavior: preferredScrollBehavior(), block: 'start' });
     setPendingScrollMessageId(null);
   }, [messages, pendingScrollMessageId]);
 

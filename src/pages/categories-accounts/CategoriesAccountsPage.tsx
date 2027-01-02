@@ -25,6 +25,7 @@ import './workspace.css';
 import { findDuplicateCategory, useFinanceStore } from '../../shared/store/useFinanceStore';
 import { formatCurrencyFixed2 } from '../../shared/lib/format';
 import { useTFallback } from '../../shared/lib/useTFallback';
+import { preferredScrollBehavior } from '../../shared/lib/motion';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { Toast } from '../../shared/ui/Toast';
@@ -272,7 +273,7 @@ export function CategoriesAccountsPage() {
     const scrollTimer = window.setTimeout(() => {
       document
         .getElementById(`account-card-${highlightAccountId}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        ?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
     }, 180);
     const clearTimer = window.setTimeout(() => {
       const next = new URLSearchParams(searchParams);

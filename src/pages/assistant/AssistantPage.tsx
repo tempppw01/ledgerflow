@@ -1,4 +1,5 @@
 import { roundMoney } from '../../shared/lib/money';
+import { preferredScrollBehavior } from '../../shared/lib/motion';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import {
   FormEvent,
@@ -1555,7 +1556,7 @@ export function AssistantPage() {
   // 每次状态或消息变化后,自动将视图滚动到底部,保持聊天体验。
   useEffect(() => {
     if (!didInitialScrollRef.current) return; // 首次由上面那次瞬间落位负责
-    scrollMessagesToEnd('smooth');
+    scrollMessagesToEnd(preferredScrollBehavior());
   }, [wb.status, wb.rawContent, wb.rawReasoning, wb.entries.length, wb.error, scrollMessagesToEnd]);
 
   // 当 {t('assistant.ui.assistantMode')}/AI 记账收到新的助手回复时,始终自动滚到底部。
@@ -1563,7 +1564,7 @@ export function AssistantPage() {
     const latestMessage = chatHistory[chatHistory.length - 1];
     if (!latestMessage || latestMessage.role !== 'assistant') return;
     if (!didInitialScrollRef.current) return; // 首次由上面那次瞬间落位负责
-    scrollMessagesToEnd('smooth');
+    scrollMessagesToEnd(preferredScrollBehavior());
   }, [chatHistory, mode, scrollMessagesToEnd]);
 
   useEffect(() => {

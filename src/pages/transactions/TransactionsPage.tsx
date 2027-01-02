@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTFallback, type TfFallback } from '../../shared/lib/useTFallback';
+import { preferredScrollBehavior, prefersReducedMotion } from '../../shared/lib/motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { sendAiChat } from '../../features/assistant/api/openaiCompatibleClient';
 import {
@@ -888,7 +889,7 @@ export function TransactionsPage() {
     const rowTimer = window.setTimeout(
       () => {
         const row = document.getElementById(`transaction-row-${highlight}`);
-        row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
       },
       targetIndex >= 0 ? 240 : 180
     );
@@ -2741,6 +2742,10 @@ export function TransactionsPage() {
 
   useEffect(() => {
     if (!categoryPieData.length) return;
+    if (prefersReducedMotion()) {
+      setPieAnimationProgress(1);
+      return;
+    }
     let raf = 0;
     let start = 0;
     const duration = 420;
