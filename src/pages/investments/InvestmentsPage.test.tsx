@@ -996,6 +996,14 @@ describe('InvestmentsPage', () => {
     await openInvestmentWorkspace('板块监控');
     expect((await screen.findAllByText('银行')).length).toBeGreaterThan(1);
     expect(screen.getByRole('heading', { name: 'A 股行业涨跌' })).toBeInTheDocument();
+    const industryFilters = screen.getByRole('toolbar', { name: '热门行业筛选' });
+    const allHot = within(industryFilters).getByRole('button', { name: '全部热门' });
+    const bankHot = within(industryFilters).getByRole('button', { name: '银行' });
+    expect(allHot).toHaveAttribute('aria-pressed', 'true');
+    expect(bankHot).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(bankHot);
+    expect(bankHot).toHaveAttribute('aria-pressed', 'true');
+    expect(allHot).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('可以切换大盘历史区间并运行定投模拟', async () => {
@@ -1096,7 +1104,24 @@ describe('InvestmentsPage', () => {
     expect(
       within(screen.getByLabelText('全球主要指数行情')).getAllByRole('button', { pressed: true })
     ).toHaveLength(1);
+    const chartModeGroup = screen.getByRole('group', { name: '走势图模式' });
+    expect(within(chartModeGroup).getByRole('button', { name: '分时' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(within(chartModeGroup).getByRole('button', { name: 'K 线' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
     await userEvent.click(screen.getByRole('button', { name: 'K 线' }));
+    expect(within(chartModeGroup).getByRole('button', { name: 'K 线' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(within(chartModeGroup).getByRole('button', { name: '分时' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
 
     const chart = await screen.findByRole('img', { name: '道琼斯K线图' });
     expect(chart.querySelectorAll('.investments-global-kline-volume-bar')).toHaveLength(3);
@@ -1119,6 +1144,16 @@ describe('InvestmentsPage', () => {
     expect(screen.getByRole('status', { name: 'K线详情' })).toHaveTextContent('高');
     expect(screen.getByRole('status', { name: 'K线详情' })).toHaveTextContent('低');
     expect(screen.getByRole('status', { name: 'K线详情' })).toHaveTextContent('量');
+
+    const chartRangeGroup = screen.getByRole('group', { name: '历史趋势范围' });
+    const oneMonth = within(chartRangeGroup).getByRole('button', { name: '1 月' });
+    expect(oneMonth).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(oneMonth);
+    expect(oneMonth).toHaveAttribute('aria-pressed', 'true');
+    expect(within(chartModeGroup).getByRole('button', { name: '分时' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 
   it('可以增删改自选题材并保留数据来源', async () => {

@@ -2988,11 +2988,13 @@ function MarketOverviewPanel({
             </div>
             <div
               className="investments-global-trend-toggle"
+              role="group"
               aria-label={tf('investments.market.chartModeAria', '走势图模式')}
             >
               <button
                 type="button"
                 className={globalChartMode === 'line' ? 'is-active' : ''}
+                aria-pressed={globalChartMode === 'line'}
                 onClick={() => setGlobalChartMode('line')}
               >
                 {tf('investments.market.modeIntraday', '分时')}
@@ -3000,12 +3002,14 @@ function MarketOverviewPanel({
               <button
                 type="button"
                 className={globalChartMode === 'kline' ? 'is-active' : ''}
+                aria-pressed={globalChartMode === 'kline'}
                 onClick={() => setGlobalChartMode('kline')}
               >
                 {tf('investments.market.modeCandle', 'K 线')}
               </button>
               <div
                 className="investments-global-trend-range"
+                role="group"
                 aria-label={tf('investments.market.chartRangeAria', '历史趋势范围')}
               >
                 {(
@@ -3019,6 +3023,7 @@ function MarketOverviewPanel({
                     key={range}
                     type="button"
                     className={globalTrendRange === range ? 'is-active' : ''}
+                    aria-pressed={globalTrendRange === range}
                     onClick={() => {
                       setGlobalTrendRange(range);
                       setGlobalChartMode('line');
@@ -4107,6 +4112,7 @@ function MarketBoardsPanel({
                 key={filter.id}
                 type="button"
                 className={hotIndustry === filter.id ? 'is-active' : ''}
+                aria-pressed={hotIndustry === filter.id}
                 onClick={() => {
                   setExpandedBoardCode('');
                   setPage(0);
