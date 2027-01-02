@@ -656,6 +656,7 @@ export function FinancialAnalysisPage() {
           </div>
           <div
             className="financial-analysis-range-switcher"
+            role="group"
             aria-label={t('financialAnalysis.range.aria')}
           >
             {FINANCIAL_ANALYSIS_RANGE_OPTIONS.map((item) => (
@@ -663,6 +664,7 @@ export function FinancialAnalysisPage() {
                 key={item.key}
                 type="button"
                 className={item.key === rangeKey ? 'active' : ''}
+                aria-pressed={item.key === rangeKey}
                 onClick={() => setRangeKey(item.key)}
               >
                 {t('financialAnalysis.range.' + item.key)}

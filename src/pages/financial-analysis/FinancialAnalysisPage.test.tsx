@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account } from '../../entities/account/types';
@@ -177,6 +177,39 @@ describe('FinancialAnalysisPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '查看交易记录' }));
     expect(navigateMock).toHaveBeenCalledWith('/transactions');
+  });
+
+  it('分析周期切换用命名分组与 aria-pressed 表达当前选中区间', () => {
+    financeStoreMock.state = {
+      ...financeStoreMock.state,
+      transactions: [
+        {
+          id: 'tx-range-switcher',
+          date: '2026-04-20',
+          type: 'expense',
+          categoryId: 'cat-food',
+          accountId: 'acc-cash',
+          amount: 20,
+          note: '午餐',
+          tags: []
+        }
+      ]
+    };
+    renderPage();
+
+    const group = screen.getByRole('group', { name: '分析周期切换' });
+    const monthButton = within(group).getByRole('button', { name: '本月' });
+    const thirtyDaysButton = within(group).getByRole('button', { name: '近30天' });
+    const ninetyDaysButton = within(group).getByRole('button', { name: '近90天' });
+
+    expect(thirtyDaysButton).toHaveAttribute('aria-pressed', 'true');
+    expect(monthButton).toHaveAttribute('aria-pressed', 'false');
+    expect(ninetyDaysButton).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(ninetyDaysButton);
+
+    expect(ninetyDaysButton).toHaveAttribute('aria-pressed', 'true');
+    expect(thirtyDaysButton).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('应提供过去/现在/未来的闭环动作入口', () => {
