@@ -312,7 +312,7 @@ export function FinancePage() {
         {news.length > 0 && (
           <div className="finance-news-editorial-layout">
             {activeNews ? (
-              <article className="finance-news-lead">
+              <article id="finance-news-lead" className="finance-news-lead">
                 <span className="finance-news-kicker">
                   {t('finance.ui.todayFocus', { source: activeNews.source })}
                 </span>
@@ -330,7 +330,11 @@ export function FinancePage() {
                 </div>
               </article>
             ) : null}
-            <div className="finance-news-compact-list">
+            <div
+              className="finance-news-compact-list"
+              role="group"
+              aria-label={t('finance.ui.newsListAria')}
+            >
               {/*
                 标题在窄栏里会单行省略(实测 1440px 下省 14px,390px 下省到 622px)。
                 title 挂在**整行按钮**上而不是里面那个 strong 上:悬停任意位置都能看到全标题,
@@ -341,6 +345,8 @@ export function FinancePage() {
                   key={item.id}
                   type="button"
                   className={`finance-news-compact-item ${activeNews?.id === item.id ? 'is-active' : ''}`}
+                  aria-pressed={activeNews?.id === item.id}
+                  aria-controls="finance-news-lead"
                   title={item.title}
                   onClick={() => setActiveNewsId(item.id)}
                 >

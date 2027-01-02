@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { FinancePage } from './FinancePage';
@@ -42,8 +42,18 @@ describe('FinancePage', () => {
     render(<FinancePage />);
     await screen.findByRole('heading', { name: news.title });
     expect(screen.getByRole('link', { name: /打开原文/ })).toHaveAttribute('href', news.link);
-    expect(screen.getAllByRole('button', { name: /财政部公告/ })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: /东方财富/ }));
+    const newsList = screen.getByRole('group', { name: '市场资讯列表' });
+    const originButton = within(newsList).getByRole('button', { name: /财政部公告/ });
+    const eastButton = within(newsList).getByRole('button', { name: /东方财富/ });
+    expect(within(newsList).getAllByRole('button', { name: /财政部公告/ })).toHaveLength(1);
+    expect(originButton).toHaveAttribute('aria-pressed', 'true');
+    expect(originButton).toHaveAttribute('aria-controls', 'finance-news-lead');
+    expect(eastButton).toHaveAttribute('aria-pressed', 'false');
+    expect(document.getElementById('finance-news-lead')).toHaveTextContent(news.title);
+    fireEvent.click(eastButton);
+    expect(eastButton).toHaveAttribute('aria-pressed', 'true');
+    expect(originButton).toHaveAttribute('aria-pressed', 'false');
+    expect(document.getElementById('finance-news-lead')).toHaveTextContent('市场快讯一');
     expect(screen.getByRole('link', { name: /打开原文/ })).toHaveAttribute(
       'href',
       'https://finance.eastmoney.com/a/2.html'

@@ -1434,6 +1434,7 @@
       "refresh": "刷新",
       "refreshing": "刷新中...",
       "noNews": "该栏目暂无资讯。",
+      "newsListAria": "市场资讯列表",
       "loadFailed": "暂时无法更新资讯。",
       "todayFocus": "{{source}}",
       "noSummary": "这条资讯没有摘要，请点击下方链接阅读原文。",

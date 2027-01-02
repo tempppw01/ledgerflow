@@ -1440,6 +1440,7 @@
       "refresh": "Refresh",
       "refreshing": "Refreshing…",
       "noNews": "No articles in this category.",
+      "newsListAria": "Market news list",
       "loadFailed": "Could not refresh market news.",
       "todayFocus": "{{source}}",
       "noSummary": "This article does not provide a summary. Open the original article below.",
