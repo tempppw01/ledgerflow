@@ -124,11 +124,14 @@ describe('BalanceChangesPage', () => {
     renderPage();
 
     const netBefore = screen.getByText('净变动').nextElementSibling?.textContent;
-    const pageInfoBefore = screen.getByText(/第 \d+ \/ \d+ 页/).textContent;
+    const pageInfo = () => document.querySelector('.balance-change-page-info') as HTMLElement;
+    const pageInfoBefore = pageInfo().textContent;
 
     fireEvent.click(screen.getByRole('button', { name: '下一页' }));
 
-    expect(screen.getByText(/第 \d+ \/ \d+ 页/).textContent).not.toBe(pageInfoBefore);
+    expect(pageInfo().textContent).not.toBe(pageInfoBefore);
+    const status = document.querySelector('[role="status"]') as HTMLElement;
+    expect(status).toHaveTextContent('当前 40 笔记录 · 第 2 / 2 页 · 共 40 天');
     // 汇总口径不变(重构前这里会变,因为只统计当页)
     expect(screen.getByText('净变动').nextElementSibling?.textContent).toBe(netBefore);
     expect(screen.getByText('笔数').nextElementSibling?.textContent).toBe('40');
@@ -235,15 +238,23 @@ describe('BalanceChangesPage', () => {
 
     renderPage();
 
+    const status = document.querySelector('[role="status"]') as HTMLElement;
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toHaveTextContent('当前 2 笔记录 · 第 1 / 1 页 · 共 1 天');
+
     fireEvent.change(screen.getByLabelText('类型'), { target: { value: 'manual-adjustment' } });
 
     expect(screen.getByText('手动调整')).toBeInTheDocument();
     expect(screen.queryByText('支出记录')).not.toBeInTheDocument();
+    expect(document.querySelector('[role="status"]')).toBe(status);
+    expect(status).toHaveTextContent('当前 1 笔记录 · 第 1 / 1 页 · 共 1 天');
 
     // 关键字搜不到时是「没有匹配的记录」,而不是「暂无明细」
     fireEvent.change(screen.getByLabelText('搜索'), { target: { value: '不存在的关键字' } });
     expect(screen.getByText('没有匹配的记录')).toBeInTheDocument();
     expect(screen.queryByText('暂无余额变动明细')).not.toBeInTheDocument();
+    expect(document.querySelector('[role="status"]')).toBe(status);
+    expect(status).toHaveTextContent('当前 0 笔记录 · 第 1 / 1 页 · 共 0 天');
   });
 
   it('展开某一行显示余额变化路径与关联原单', () => {
@@ -306,8 +317,11 @@ describe('BalanceChangesPage', () => {
     // 值受 URL 参数驱动:若没写进 URL,受控输入会立刻被重置为空
     expect(searchInput.value).toBe('支出');
     expect(screen.getByText('支出记录')).toBeInTheDocument();
+    // 可见分页信息不再重复播报,状态播报统一交给筛选区下方常驻的结果计数区。
     const pageInfo = document.querySelector('.balance-change-page-info') as HTMLElement;
-    expect(pageInfo).toHaveAttribute('role', 'status');
-    expect(pageInfo).toHaveAttribute('aria-live', 'polite');
+    expect(pageInfo).not.toHaveAttribute('role');
+    const status = document.querySelector('[role="status"]') as HTMLElement;
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toHaveTextContent('当前 1 笔记录 · 第 1 / 1 页 · 共 1 天');
   });
 });

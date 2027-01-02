@@ -1880,7 +1880,9 @@
       "next": "下一页",
       "last": "末页",
       "daysSize": "{{value}} 天",
-      "summary": "第 {{page}} / {{total}} 页 · 共 {{days}} 天"
+      "summary": "第 {{page}} / {{total}} 页 · 共 {{days}} 天",
+      "resultStatus": "当前 {{count}} 笔记录 · 第 {{page}} / {{total}} 页 · 共 {{days}} 天",
+      "resultStatusOne": "当前 {{count}} 笔记录 · 第 {{page}} / {{total}} 页 · 共 {{days}} 天"
     },
     "filters": {
       "search": "搜索",

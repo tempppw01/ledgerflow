@@ -484,6 +484,29 @@ export function BalanceChangesPage() {
         </label>
       </div>
 
+      {/*
+       * 筛选或翻页后,记录数、页码和天数会一起变化;筛到 0 条时结果分支会换成空态,
+       * 所以状态区放在分支外常驻,保证每次变化都由同一个节点播报。
+       */}
+      {hasAnyEntry ? (
+        <p className="visually-hidden" role="status" aria-live="polite">
+          {fill(
+            tf(
+              rows.length === 1
+                ? 'balanceChanges.pagination.resultStatusOne'
+                : 'balanceChanges.pagination.resultStatus',
+              '当前 {{count}} 笔记录 · 第 {{page}} / {{total}} 页 · 共 {{days}} 天'
+            ),
+            {
+              count: rows.length,
+              page: safePage,
+              total: totalPages,
+              days: dayGroups.length
+            }
+          )}
+        </p>
+      ) : null}
+
       {!hasAnyEntry ? (
         <EmptyState
           title={tf('balanceChanges.empty.title', '暂无余额变动明细')}
@@ -622,7 +645,7 @@ export function BalanceChangesPage() {
                 ))}
               </select>
             </label>
-            <span className="balance-change-page-info" role="status" aria-live="polite">
+            <span className="balance-change-page-info">
               {fill(
                 tf(
                   'balanceChanges.pagination.summary',

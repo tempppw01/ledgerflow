@@ -1895,7 +1895,9 @@
       "next": "Next",
       "last": "Last",
       "daysSize": "{{value}} days",
-      "summary": "Page {{page}} of {{total}} · {{days}} days"
+      "summary": "Page {{page}} of {{total}} · {{days}} days",
+      "resultStatus": "Showing {{count}} records · page {{page}} of {{total}} · {{days}} days",
+      "resultStatusOne": "Showing {{count}} record · page {{page}} of {{total}} · {{days}} days"
     },
     "filters": {
       "search": "Search",
