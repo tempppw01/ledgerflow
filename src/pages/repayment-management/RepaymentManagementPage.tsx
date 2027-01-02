@@ -4284,6 +4284,7 @@ export function RepaymentManagementPage() {
               id="repayment-debt-dialog"
               className="dialog repayment-debt-modal"
               role="dialog"
+              aria-modal="true"
               aria-label={
                 editingDebtId
                   ? tf('repayment.form.editTitle', '编辑负债')

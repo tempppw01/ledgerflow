@@ -137,6 +137,7 @@ describe('RepaymentManagementPage', () => {
 
     const dialog = screen.getByRole('dialog', { name: '新增负债' });
     expect(dialog).toHaveAttribute('id', 'repayment-debt-dialog');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(addButton).toHaveAttribute('aria-controls', 'repayment-debt-dialog');
     expect(screen.getByLabelText('负债状态')).toHaveValue('active');
     expect(screen.getByText('进行中')).toBeInTheDocument();
