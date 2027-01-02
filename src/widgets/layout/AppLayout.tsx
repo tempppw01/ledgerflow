@@ -962,6 +962,7 @@ export function AppLayout() {
                 className={`topbar-account-trigger motion-pill-btn ${accountMenuOpen ? 'active' : ''}`.trim()}
                 onClick={() => setAccountMenuOpen((open) => !open)}
                 aria-haspopup="menu"
+                aria-controls={accountMenuOpen ? 'topbar-account-menu' : undefined}
                 aria-expanded={accountMenuOpen}
                 aria-label={isDemo ? tf('demo.label', '演示模式') : user.displayName || user.email}
               >
@@ -988,6 +989,7 @@ export function AppLayout() {
               {accountMenuOpen ? (
                 <div
                   ref={accountMenuListRef}
+                  id="topbar-account-menu"
                   className="topbar-account-menu"
                   role="menu"
                   aria-label={tFallback('layout.accountMenuAria', '账号菜单')}
