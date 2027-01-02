@@ -990,7 +990,6 @@ export function InvestmentChatComposer({
         className={`chat-input-form investments-ai-composer ${
           composerExpanded ? 'is-expanded' : 'is-compact'
         }`}
-        aria-expanded={composerExpanded}
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           void submitPrompt();

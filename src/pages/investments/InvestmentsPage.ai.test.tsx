@@ -600,10 +600,14 @@ describe('Investment assistant chat', () => {
     const composer = input.closest('form');
 
     expect(composer).toHaveClass('is-compact');
+    // 展开/收缩只是聚焦驱动的视觉状态,form 角色也不支持 aria-expanded,不能冒充可展开控件。
+    expect(composer).not.toHaveAttribute('aria-expanded');
     fireEvent.focus(input);
     expect(composer).toHaveClass('is-expanded');
+    expect(composer).not.toHaveAttribute('aria-expanded');
     fireEvent.blur(input);
     expect(composer).toHaveClass('is-compact');
+    expect(composer).not.toHaveAttribute('aria-expanded');
   });
 
   it('scrolls the newly sent message into view and collapses the composer', async () => {
