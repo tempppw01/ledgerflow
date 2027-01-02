@@ -356,6 +356,13 @@ body {
   box-shadow: none;
 }
 
+.sidebar-section-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
 .sidebar-section + .sidebar-section {
   border-top: 1px solid color-mix(in srgb, var(--color-divider) 68%, transparent);
 }

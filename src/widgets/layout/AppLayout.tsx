@@ -790,67 +790,76 @@ export function AppLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          {navSections.map((section) => (
-            <div key={section.title} className="sidebar-section">
-              {collapsed ? null : (
-                <button
-                  type="button"
-                  className={`sidebar-section-toggle${expandedSections[section.title] ? ' is-expanded' : ''}`}
-                  aria-expanded={expandedSections[section.title]}
-                  onClick={() =>
-                    setExpandedSections((prev) => ({
-                      ...prev,
-                      [section.title]: !prev[section.title]
-                    }))
-                  }
-                >
-                  <span className="sidebar-section-title">{section.title}</span>
-                  <span className="sidebar-section-chevron" aria-hidden="true">
-                    <ChevronDown size={14} />
-                  </span>
-                </button>
-              )}
-              {(collapsed || expandedSections[section.title]) &&
-                section.items.map((item) => {
-                  const link = (
-                    <NavLink
-                      key={`${section.title}-${item.label}`}
-                      to={item.to}
-                      end={item.end}
-                      className={({ isActive }) =>
-                        isActive
-                          ? 'sidebar-link active motion-pill-btn'
-                          : 'sidebar-link motion-pill-btn'
-                      }
-                      title={item.label}
-                      aria-label={item.label}
-                    >
-                      {renderNavIcon(item, 'sidebar-link-icon')}
-                      {collapsed ? null : <span className="sidebar-link-label">{item.label}</span>}
-                    </NavLink>
-                  );
-                  if (collapsed || item.to !== '/transactions') return link;
-                  const params = new URLSearchParams(
-                    location.pathname === item.to ? location.search : ''
-                  );
-                  params.set('quickAdd', '1');
-                  return (
-                    <div key={item.to} className="sidebar-transactions">
-                      {link}
-                      <Link
-                        className="sidebar-quick-add"
-                        to={{ pathname: item.to, search: params.toString() }}
-                        replace={location.pathname === item.to}
-                        aria-label={tf('dashboard.ui.addTransaction', '记一笔')}
-                        title={tf('dashboard.ui.addTransaction', '记一笔')}
-                      >
-                        <Plus size={15} aria-hidden="true" />
-                      </Link>
-                    </div>
-                  );
-                })}
-            </div>
-          ))}
+          {navSections.map((section, index) => {
+            const itemsId = `sidebar-section-items-${index}`;
+            return (
+              <div key={section.title} className="sidebar-section">
+                {collapsed ? null : (
+                  <button
+                    type="button"
+                    className={`sidebar-section-toggle${expandedSections[section.title] ? ' is-expanded' : ''}`}
+                    aria-expanded={expandedSections[section.title]}
+                    aria-controls={expandedSections[section.title] ? itemsId : undefined}
+                    onClick={() =>
+                      setExpandedSections((prev) => ({
+                        ...prev,
+                        [section.title]: !prev[section.title]
+                      }))
+                    }
+                  >
+                    <span className="sidebar-section-title">{section.title}</span>
+                    <span className="sidebar-section-chevron" aria-hidden="true">
+                      <ChevronDown size={14} />
+                    </span>
+                  </button>
+                )}
+                {collapsed || expandedSections[section.title] ? (
+                  <div id={collapsed ? undefined : itemsId} className="sidebar-section-items">
+                    {section.items.map((item) => {
+                      const link = (
+                        <NavLink
+                          key={`${section.title}-${item.label}`}
+                          to={item.to}
+                          end={item.end}
+                          className={({ isActive }) =>
+                            isActive
+                              ? 'sidebar-link active motion-pill-btn'
+                              : 'sidebar-link motion-pill-btn'
+                          }
+                          title={item.label}
+                          aria-label={item.label}
+                        >
+                          {renderNavIcon(item, 'sidebar-link-icon')}
+                          {collapsed ? null : (
+                            <span className="sidebar-link-label">{item.label}</span>
+                          )}
+                        </NavLink>
+                      );
+                      if (collapsed || item.to !== '/transactions') return link;
+                      const params = new URLSearchParams(
+                        location.pathname === item.to ? location.search : ''
+                      );
+                      params.set('quickAdd', '1');
+                      return (
+                        <div key={item.to} className="sidebar-transactions">
+                          {link}
+                          <Link
+                            className="sidebar-quick-add"
+                            to={{ pathname: item.to, search: params.toString() }}
+                            replace={location.pathname === item.to}
+                            aria-label={tf('dashboard.ui.addTransaction', '记一笔')}
+                            title={tf('dashboard.ui.addTransaction', '记一笔')}
+                          >
+                            <Plus size={15} aria-hidden="true" />
+                          </Link>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </nav>
 
         {!collapsed ? (
