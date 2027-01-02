@@ -1308,7 +1308,7 @@
 }
 
 /* HIG: 触屏默认命中尺寸 44×44。还款记录图标按钮、提交按钮与压力期次滑杆在窄屏放大。 */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .repayment-record-icon-button {
     width: 44px;
     min-width: 44px;
@@ -1320,5 +1320,13 @@
   }
   .debt-pressure-period input[type='range'] {
     height: 44px;
+  }
+  .repayment-agent-input-row input {
+    min-height: 44px;
+  }
+  .repayment-agent-quick button,
+  .debt-pressure-controls button,
+  .finance-debt-item button {
+    min-height: 44px;
   }
 }

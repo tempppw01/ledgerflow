@@ -129,7 +129,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .us-extended-window {
     font-size: 11px;
   }

@@ -4076,7 +4076,7 @@
 }
 
 /* HIG: 触屏默认命中尺寸 44×44。报表页操作/区间切换与财经分类标签在窄屏抬高。 */
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .financial-analysis-range-switcher button,
   .financial-analysis-actions button,
   .financial-analysis-ai-bar button {
@@ -4084,7 +4084,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .finance-category-tabs button,
   .finance-news-refresh-button {
     min-height: 44px;
@@ -4095,5 +4095,17 @@
 @media (max-width: 768px) {
   .transaction-ledger-surface .transaction-page-nav button {
     min-height: 44px;
+  }
+  .transaction-filter-trigger,
+  .transaction-sort-btn {
+    min-height: 44px;
+  }
+  /* 覆盖 @container transaction-filters (max-width:760px) 的 34px 规则。 */
+  .transaction-filters-secondary-row .transaction-filter-trigger {
+    min-height: 44px;
+  }
+  /* 画像按钮文字在 ::after 中(基础字号为 0),需显式保证 44×44 命中宽度。 */
+  .financial-analysis-profile-actions .financial-analysis-profile-action {
+    min-width: 44px;
   }
 }

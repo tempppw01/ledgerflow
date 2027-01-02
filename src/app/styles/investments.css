@@ -8512,7 +8512,11 @@
 
 /* Mobile touch targets: keep the dense console compact on desktop while giving
    phone-sized controls a finger-friendly hit box. */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  .investments-console-tabs button,
+  .investments-ai-inline-btn {
+    min-height: 44px;
+  }
   .investments-global-clock-actions button {
     min-height: 44px;
     padding-inline: 12px;
@@ -9243,7 +9247,7 @@
 }
 
 /* HIG: 移动端最小字号 11pt。全球行情卡、全球市场时钟与折叠时间轴的 10px 辅助文字在窄屏抬高。 */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .investments-global-quote-name span,
   .investments-global-quote-card > span,
   .investments-global-quote-card > .investments-global-quote-time,
@@ -9252,9 +9256,17 @@
     font-size: 11px;
   }
   /* 市场休市提示的 details > summary 同样按 44px 触屏默认命中高度。 */
-  .investments-market-closure-banner summary {
+  .investments-market-closure-banner summary,
+  .investments-market-history-disclosure summary {
     display: flex;
     align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* HIG: 触屏默认命中尺寸 44×44。基础规则在文件前部(min-height:30px),需在其后覆盖。 */
+@media (max-width: 768px) {
+  .investments-ai-inline-btn {
     min-height: 44px;
   }
 }

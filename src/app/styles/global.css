@@ -24247,7 +24247,7 @@ select.debt-form-input {
 }
 
 /* HIG: 移动端最小字号 11pt。还款徽标/子标签、浮动标签与资讯时间在窄屏从 10px 抬到 11px。 */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .repayment-ring-sub,
   .repayment-timeline-action-group small,
   .repayment-debt-due-badge,
@@ -24268,9 +24268,12 @@ select.debt-form-input {
   .transaction-ledger-surface .transaction-page-nav button {
     min-height: 44px;
   }
+  .settings-accent-option {
+    min-height: 44px;
+  }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .category-kind-switch button {
     min-height: 44px;
   }

@@ -904,3 +904,25 @@ body:has(.workspace-notice) .workspace {
     min-height: 44px;
   }
 }
+
+/* HIG: 触屏默认命中尺寸 44×44,平板 768px 同样生效。 */
+@media (max-width: 768px) {
+  .workspace-notice .demo-mode-notice button,
+  .workspace-notice .demo-mode-notice.is-actions-open .demo-mode-notice-actions button {
+    min-height: 44px;
+  }
+  .workspace-topbar .topbar-account-trigger {
+    min-height: 44px;
+  }
+  .dashboard-intro-actions button {
+    min-height: 44px;
+  }
+  .dashboard-intro-heading .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .debug-log-fab {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

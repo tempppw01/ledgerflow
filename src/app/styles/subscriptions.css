@@ -904,7 +904,7 @@
 }
 
 /* HIG: 触屏默认命中尺寸 44×44。订阅卡片操作与「更多」在窄屏抬高。 */
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .subscriptions-actions-inline button {
     min-height: 44px;
   }
@@ -915,5 +915,10 @@
     min-width: 44px;
     min-height: 44px;
     padding: 0 10px;
+  }
+  .subscriptions-attention-action,
+  .subscriptions-form-toggle,
+  .subscriptions-panel-head button {
+    min-height: 44px;
   }
 }

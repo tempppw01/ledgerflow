@@ -608,3 +608,16 @@
   color: var(--color-text-tertiary);
   font-size: var(--font-xs);
 }
+
+/* HIG: 触屏默认命中尺寸 44px(平板 641~768px 同样生效;不触发手机端折叠列布局)。 */
+@media (max-width: 768px) {
+  .balance-change-summary-toggle {
+    min-height: 44px;
+    padding: 0;
+    margin-block: 0;
+  }
+  .balance-change-field input,
+  .balance-change-field select {
+    min-height: 44px;
+  }
+}

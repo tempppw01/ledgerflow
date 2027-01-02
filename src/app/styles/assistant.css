@@ -5638,7 +5638,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .chat-input-form-collapsible.is-compact .chat-input-textarea {
     min-height: 46px;
     max-height: 46px;

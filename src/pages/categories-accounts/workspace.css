@@ -327,3 +327,34 @@
     font-size: 17px;
   }
 }
+
+/* HIG: 触屏默认命中尺寸 44×44。分类管理在 721~768px 平板容器下补上手机端同样的放大规则。 */
+@container (max-width: 768px) {
+  .ledger-nav .categories-console-tabs button {
+    min-height: 44px;
+  }
+  .ledger-settings .ledger-search input {
+    height: 44px;
+  }
+  .ledger-settings .category-kind-switch button {
+    min-height: 44px;
+  }
+  .ledger-settings .category-node-main.is-toggle {
+    min-height: 44px;
+  }
+  .ledger-settings .category-node-actions > :is(.category-action, .category-icon-action) {
+    width: 44px;
+    height: 44px;
+  }
+  .ledger-settings .category-count-chip {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ledger-settings .category-layout-switch button {
+    width: 44px;
+    height: 44px;
+  }
+  .ledger-settings .ledger-create {
+    height: 44px;
+  }
+}
