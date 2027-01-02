@@ -5626,3 +5626,22 @@
     height: 36px;
   }
 }
+
+/* HIG: 触屏默认命中尺寸 44×44。模式切换、前往设置与紧凑输入框在窄屏抬高。 */
+@media (max-width: 768px) {
+  .chat-mode-switch-options button,
+  .chat-mode-switch-options button.active {
+    min-height: 44px;
+  }
+  .chat-key-required-link {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 720px) {
+  .chat-input-form-collapsible.is-compact .chat-input-textarea {
+    min-height: 46px;
+    max-height: 46px;
+    padding: 12px 0;
+  }
+}

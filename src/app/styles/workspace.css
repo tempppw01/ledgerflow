@@ -686,6 +686,10 @@ body:has(.workspace-notice) .workspace {
     min-height: 44px;
     padding: 6px;
   }
+  .dashboard-intro-heading .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
   .dashboard-monthly {
     padding-block: 12px;
   }

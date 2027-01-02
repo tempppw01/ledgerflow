@@ -1715,3 +1715,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* HIG: 触屏默认命中尺寸 44×44。 */
+@media (max-width: 720px) {
+  .sb-btn {
+    min-height: 44px;
+  }
+}

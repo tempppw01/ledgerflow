@@ -18480,8 +18480,10 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
    触屏上手指点不准,只在粗指针下加宽。 */
 @media (pointer: coarse) {
   .finance-metric-help {
-    width: 32px;
-    height: 32px;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    font-size: 15px;
   }
 }
 
@@ -24253,4 +24255,38 @@ select.debt-form-input {
   .finance-news-lead-meta small {
     font-size: 11px;
   }
+}
+
+/* HIG: 触屏默认命中尺寸 44×44(设置标签/返回、交易分页、分类类型切换与还款页按钮/筛选)。 */
+@media (max-width: 768px) {
+  .settings-console-tabs button,
+  .settings-page-close,
+  .transaction-page-nav button,
+  .transaction-page-size select {
+    min-height: 44px;
+  }
+  .transaction-ledger-surface .transaction-page-nav button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .category-kind-switch button {
+    min-height: 44px;
+  }
+  .repayment-debt-list-btn,
+  .repayment-debt-detail-actions button,
+  .repayment-modal-close {
+    min-height: 44px;
+  }
+  .repayment-debt-list-tools select {
+    height: 44px;
+  }
+  .repayment-debt-more-details > summary {
+    min-height: 44px;
+  }
+  .repayment-income-field input {
+    min-height: 44px;
+  }
+  /* 健康度说明按钮在粗指针下的 44×44 命中尺寸见上方 @media (pointer: coarse)。 */
 }

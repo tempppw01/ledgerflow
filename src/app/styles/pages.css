@@ -4074,3 +4074,26 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* HIG: 触屏默认命中尺寸 44×44。报表页操作/区间切换与财经分类标签在窄屏抬高。 */
+@media (max-width: 720px) {
+  .financial-analysis-range-switcher button,
+  .financial-analysis-actions button,
+  .financial-analysis-ai-bar button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .finance-category-tabs button,
+  .finance-news-refresh-button {
+    min-height: 44px;
+  }
+}
+
+/* pages.css 在 global.css 之后加载,交易分页按钮的更高特异性规则需在这里覆盖到 44px。 */
+@media (max-width: 768px) {
+  .transaction-ledger-surface .transaction-page-nav button {
+    min-height: 44px;
+  }
+}

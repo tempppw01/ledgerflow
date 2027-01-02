@@ -1580,8 +1580,12 @@
 
 /* HIG: 移动端最小字号 11pt。桌面日历的 10px 紧凑数字在窄屏放大到 11px。 */
 @media (max-width: 640px) {
-  .dashboard-calendar-day small,
+  .dashboard-calendar-day small {
+    font-size: 11px;
+  }
   .dashboard-calendar-modes button {
+    min-height: 44px;
+    min-width: 44px;
     font-size: 11px;
   }
 }

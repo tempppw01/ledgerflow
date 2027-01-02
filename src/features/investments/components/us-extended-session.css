@@ -133,4 +133,13 @@
   .us-extended-window {
     font-size: 11px;
   }
+  .us-extended summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 5px 0;
+  }
+  .us-extended-setting {
+    min-height: 44px;
+  }
 }

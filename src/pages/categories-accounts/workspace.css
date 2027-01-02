@@ -276,10 +276,16 @@
   }
   .ledger-nav .categories-console-tabs button {
     flex: 1 0 auto;
-    min-height: 42px;
+    min-height: 44px;
     padding: 6px;
     font-size: 13px;
     gap: 4px;
+  }
+  .ledger-settings .ledger-search input {
+    height: 44px;
+  }
+  .ledger-settings .category-kind-switch button {
+    min-height: 44px;
   }
   /* HIG: 触屏默认命中尺寸 44×44;分类行的编辑/新建子分类/更多与计数徽标在窄屏放大。 */
   .ledger-settings .category-node-actions > :is(.category-action, .category-icon-action) {

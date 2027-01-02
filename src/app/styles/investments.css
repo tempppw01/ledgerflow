@@ -9200,7 +9200,7 @@
   }
 
   .investments-ai-inline-btn {
-    min-height: 28px;
+    min-height: 44px;
     padding-inline: 8px;
     font-size: 11px;
   }
@@ -9250,5 +9250,11 @@
   .investments-global-clock-eyebrow,
   .investments-global-timeline-summary > strong {
     font-size: 11px;
+  }
+  /* 市场休市提示的 details > summary 同样按 44px 触屏默认命中高度。 */
+  .investments-market-closure-banner summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
