@@ -2672,7 +2672,7 @@ tr:last-child td {
   background: transparent;
   color: inherit;
   padding: 0;
-  min-height: 24px;
+  min-height: 28px;
   border-radius: 0;
   justify-content: flex-start;
   font-size: inherit;
@@ -10867,7 +10867,7 @@ body.exchange-resizing {
 .category-count-chip {
   /* 原来是有边框、有底色的胶囊,是每一行里最抢眼的元素 —— 但它只是次要信息。
      改成低调文本:无边框、无底色,只在 hover/focus 时浮现点击反馈。 */
-  height: 24px;
+  height: 28px;
   padding: 0 6px;
   border: 0;
   border-radius: 6px;

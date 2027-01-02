@@ -8734,11 +8734,12 @@
   display: inline-grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  /* HIG: macOS 默认控件 28×28(原 20px 仅达最低值)。 */
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--color-primary) 24%, var(--color-border-light));
-  border-radius: 5px;
+  border-radius: 7px;
   background: color-mix(in srgb, var(--color-primary-bg) 76%, var(--color-bg-elevated));
   color: var(--color-primary-text);
   cursor: pointer;
@@ -8758,17 +8759,12 @@
   opacity: 1;
 }
 
-/* 20px 的「让 AI 分析」小按钮在触屏上点不准,粗指针下放大到 28px,图标同步放大。 */
+/* 触屏上按 HIG 默认命中尺寸放大到 44×44,图标同步放大。 */
 @media (pointer: coarse) {
   .investments-position-ai-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
-  }
-
-  .investments-position-ai-btn .chat-svg-icon {
-    width: 14px;
-    height: 14px;
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
   }
 }
 
@@ -8784,13 +8780,21 @@
 }
 
 .investments-position-ai-btn .chat-svg-icon {
-  width: 11px;
-  height: 11px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* 必须排在基础图标规则之后,否则同特异性的 14px 会覆盖触屏的 18px。 */
+@media (pointer: coarse) {
+  .investments-position-ai-btn .chat-svg-icon {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 .investments-watch-card-ai-actions .investments-watch-analyze-btn .chat-svg-icon {

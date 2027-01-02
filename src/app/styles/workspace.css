@@ -55,12 +55,13 @@
 .sidebar-quick-add {
   position: absolute;
   top: 50%;
-  right: 6px;
+  right: 4px;
   transform: translateY(-50%);
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  /* HIG: macOS 默认控件 28×28;伪元素仍额外外扩 4px,热区 36×36。 */
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--color-primary);
   color: var(--color-on-primary);
