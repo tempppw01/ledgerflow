@@ -17752,12 +17752,12 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
   cursor: help;
 }
@@ -18465,12 +18465,12 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
   cursor: help;
 }
@@ -18480,6 +18480,7 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 @media (pointer: coarse) {
   .finance-metric-help {
     width: 32px;
+    height: 32px;
   }
 }
 
@@ -20647,8 +20648,8 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 }
 
 .repayment-timeline-action {
-  min-height: 27px;
-  padding: 4px 7px;
+  min-height: 32px;
+  padding: 6px 9px;
   border: 1px solid color-mix(in srgb, var(--color-primary) 36%, var(--color-border));
   border-radius: 6px;
   background: color-mix(in srgb, var(--color-primary-bg) 56%, var(--color-bg-elevated));
@@ -20676,6 +20677,12 @@ body:has([role='dialog'][aria-modal='true']) .sql-sync-notice {
 .repayment-timeline-action:disabled {
   cursor: default;
   opacity: 0.48;
+}
+
+@media (pointer: coarse) {
+  .repayment-timeline-action {
+    min-height: 44px;
+  }
 }
 
 .repayment-timeline-item.is-paid .repayment-timeline-status strong {

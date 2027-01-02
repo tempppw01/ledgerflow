@@ -1657,6 +1657,8 @@ function GlobalMarketClock({ onChinaFirst }: { onChinaFirst: (first: boolean) =>
         <div
           id="investments-global-timeline"
           className="investments-global-timeline-summary"
+          role="group"
+          tabIndex={0}
           aria-label={tf('investments.clock.summaryAria', '折叠的全球市场时间轴')}
         >
           <strong>{tf('investments.clock.timelineTitle', '交易时间轴')}</strong>

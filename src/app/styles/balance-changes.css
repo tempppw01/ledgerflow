@@ -330,7 +330,11 @@
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  padding: 0;
+  /* 文字行高只有 19.5px:补到 28px 命中高度(macOS 默认控件尺寸),
+     上下负外边距把这 8px 收回行盒,表格行高不变、不会压到相邻行。 */
+  min-height: 28px;
+  padding: 4px 0;
+  margin-block: -4px;
   border: 0;
   background: transparent;
   color: inherit;

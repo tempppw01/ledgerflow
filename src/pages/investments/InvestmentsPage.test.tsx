@@ -431,14 +431,13 @@ describe('InvestmentsPage', () => {
     expect(
       screen.getByTestId('market-session-status').querySelector('.investments-global-clock-zone')
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('折叠的全球市场时间轴')).toBeInTheDocument();
+    const timelineSummary = screen.getByRole('group', { name: '折叠的全球市场时间轴' });
+    expect(timelineSummary).toBeInTheDocument();
+    expect(timelineSummary).toHaveAttribute('tabindex', '0');
     const timelineToggle = screen.getByRole('button', { name: '展开时间轴' });
     expect(timelineToggle).toHaveAttribute('aria-expanded', 'false');
     expect(timelineToggle).toHaveAttribute('aria-controls', 'investments-global-timeline');
-    expect(screen.getByLabelText('折叠的全球市场时间轴')).toHaveAttribute(
-      'id',
-      'investments-global-timeline'
-    );
+    expect(timelineSummary).toHaveAttribute('id', 'investments-global-timeline');
     await userEvent.click(timelineToggle);
     expect(timelineToggle).toHaveAccessibleName('收起时间轴');
     expect(timelineToggle).toHaveAttribute('aria-expanded', 'true');

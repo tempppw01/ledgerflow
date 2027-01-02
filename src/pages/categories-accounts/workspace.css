@@ -42,9 +42,14 @@
   min-height: 52px;
   font-size: 15px;
 }
+/*
+ * 激活标签的文字不能直接用 --color-primary(#f59e0b):它是填充用的琥珀色,
+ * 在浅色底上只有约 2:1,低于 WCAG AA / HIG 的 4.5:1。颜色身份交给下划线,
+ * 文字改用随主题适配的 --color-primary-text(浅色 #8a4a00,约 6:1)。
+ */
 .ledger-nav .categories-console-tabs button.is-active,
 .ledger-nav .categories-console-tabs button.is-active span {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 .ledger-search {
   position: relative;

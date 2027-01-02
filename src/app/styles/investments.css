@@ -1719,7 +1719,7 @@
   border-bottom: 2px solid color-mix(in srgb, var(--market-color) 46%, transparent);
   color: var(--color-text-tertiary);
   font-family: var(--font-number);
-  font-size: 9px;
+  font-size: 11px;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1729,6 +1729,11 @@
   border-bottom-color: var(--market-color);
   color: var(--market-color);
   font-weight: 800;
+}
+
+.investments-global-timeline-summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .investments-global-market-status {
@@ -1766,14 +1771,15 @@
 .investments-global-market-status small {
   color: var(--color-text-tertiary);
   font-family: var(--font-number);
-  font-size: 9px;
+  /* 本地时间与状态低于 HIG 的桌面 10px / 移动 11px 最小字号,统一抬到 11px。 */
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .investments-global-market-status b {
   grid-column: 2;
   color: var(--color-text-tertiary);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1;
 }
 
@@ -8483,9 +8489,24 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /*
+   * 7 个市场并列时,390px 下每格只剩约 37px;原来把字号压到 8px 硬塞,
+   * 低于 HIG 移动端 11px 最小字号。改为保持 11px、每格按内容取宽,
+   * 让摘要条自身横向滚动 —— 字号可读、市场名与时间都完整,页面不产生横向溢出。
+   */
+  .investments-global-timeline-summary {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    gap: 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
   .investments-global-timeline-summary > span {
-    font-size: 8px;
-    padding: 3px 4px;
+    font-size: 11px;
+    padding: 3px 6px;
   }
 }
 
