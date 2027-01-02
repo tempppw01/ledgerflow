@@ -569,6 +569,8 @@
     "searchCategory": "カテゴリを検索",
     "searchAccount": "口座名や種類で検索",
     "searchTag": "タグを検索",
+    "searchResultCount": "{count} 件一致しました",
+    "searchResultCountOne": "{count} 件一致しました",
     "noMatch": "一致する項目はありません",
     "clear": "検索をクリア",
     "categoryTab": "カテゴリ",
