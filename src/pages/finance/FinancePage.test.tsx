@@ -60,6 +60,43 @@ describe('FinancePage', () => {
     );
     expect(sendAiChat).not.toHaveBeenCalled();
   });
+  it('分类标签通过 id 关联资讯面板,并随点击与方向键更新面板名称', async () => {
+    render(<FinancePage />);
+    await screen.findByRole('heading', { name: news.title });
+
+    const tablist = screen.getByRole('tablist', { name: '资讯栏目' });
+    expect(within(tablist).getAllByRole('tab')).toHaveLength(6);
+    const yaowenTab = within(tablist).getByRole('tab', { name: '财经要闻' });
+    expect(yaowenTab).toHaveAttribute('id', 'finance-category-tab-yaowen');
+    expect(yaowenTab).toHaveAttribute('aria-controls', 'finance-category-panel');
+    expect(yaowenTab).toHaveAttribute('aria-selected', 'true');
+
+    const panel = screen.getByRole('tabpanel', { name: '财经要闻' });
+    expect(panel).toHaveAttribute('id', 'finance-category-panel');
+    expect(panel).toHaveAttribute('aria-labelledby', 'finance-category-tab-yaowen');
+    expect(panel).toHaveAttribute('tabindex', '0');
+    expect(within(panel).getByRole('group', { name: '市场资讯列表' })).toBeInTheDocument();
+
+    fireEvent.click(within(tablist).getByRole('tab', { name: '宏观经济' }));
+
+    const macroTab = within(tablist).getByRole('tab', { name: '宏观经济' });
+    expect(macroTab).toHaveAttribute('aria-selected', 'true');
+    expect(yaowenTab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tabpanel', { name: '宏观经济' })).toHaveAttribute(
+      'aria-labelledby',
+      'finance-category-tab-macro'
+    );
+
+    fireEvent.keyDown(macroTab, { key: 'ArrowRight' });
+
+    const industryTab = within(tablist).getByRole('tab', { name: '产经新闻' });
+    expect(industryTab).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(industryTab);
+    expect(screen.getByRole('tabpanel', { name: '产经新闻' })).toHaveAttribute(
+      'aria-labelledby',
+      'finance-category-tab-industry'
+    );
+  });
   it('keeps the feed summary if the longer preview fails', async () => {
     vi.mocked(fetch).mockImplementation(async (url) => {
       if (String(url).includes('news-excerpt')) return new Response('', { status: 503 });
@@ -113,5 +150,8 @@ describe('FinancePage', () => {
     const loading = screen.getByText('正在获取市场资讯…');
     expect(loading).toHaveAttribute('role', 'status');
     expect(loading).toHaveAttribute('aria-live', 'polite');
+    const panel = screen.getByRole('tabpanel', { name: '财经要闻' });
+    expect(panel).toHaveAttribute('id', 'finance-category-panel');
+    expect(panel).toContainElement(loading);
   });
 });

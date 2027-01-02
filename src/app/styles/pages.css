@@ -3871,6 +3871,13 @@
   margin: 0 0 12px;
 }
 
+.finance-news-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vi-section-gap);
+  min-width: 0;
+}
+
 .finance-category-tabs {
   display: flex;
   flex-wrap: wrap;

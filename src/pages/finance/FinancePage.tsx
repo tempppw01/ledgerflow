@@ -255,6 +255,8 @@ export function FinancePage() {
                 key={item.value}
                 type="button"
                 role="tab"
+                id={`finance-category-tab-${item.value}`}
+                aria-controls="finance-category-panel"
                 aria-selected={category === item.value}
                 tabIndex={categoryTabs.tabIndexFor(item.value)}
                 className={category === item.value ? 'is-active' : ''}
@@ -276,92 +278,100 @@ export function FinancePage() {
           </button>
         </div>
 
-        {loading ? (
-          <p className="finance-news-loading muted" role="status" aria-live="polite">
-            {t('finance.ui.loading')}
-          </p>
-        ) : null}
-        {errorKey ? (
-          <div className="finance-news-status" role="status" aria-live="polite">
-            <span>{t(errorKey)}</span>
-            {showingCache && cachedAt ? (
-              <small>
-                {t('finance.ui.cachedNews', { time: formatCacheTime(cachedAt, i18n.language) })}
-              </small>
-            ) : null}
-            <button
-              type="button"
-              className="secondary"
-              disabled={loading}
-              onClick={() => setRefreshToken((value) => value + 1)}
-            >
-              {t('common.retry')}
-            </button>
-          </div>
-        ) : null}
+        <div
+          id="finance-category-panel"
+          className="finance-news-panel"
+          role="tabpanel"
+          aria-labelledby={`finance-category-tab-${category}`}
+          tabIndex={0}
+        >
+          {loading ? (
+            <p className="finance-news-loading muted" role="status" aria-live="polite">
+              {t('finance.ui.loading')}
+            </p>
+          ) : null}
+          {errorKey ? (
+            <div className="finance-news-status" role="status" aria-live="polite">
+              <span>{t(errorKey)}</span>
+              {showingCache && cachedAt ? (
+                <small>
+                  {t('finance.ui.cachedNews', { time: formatCacheTime(cachedAt, i18n.language) })}
+                </small>
+              ) : null}
+              <button
+                type="button"
+                className="secondary"
+                disabled={loading}
+                onClick={() => setRefreshToken((value) => value + 1)}
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          ) : null}
 
-        {brief && (
-          <section className="market-brief" role="status">
-            <strong>
-              <Sparkles size={16} aria-hidden="true" />
-              {t('finance.ui.brief')}
-            </strong>
-            <p>{brief}</p>
-          </section>
-        )}
-        {news.length > 0 && (
-          <div className="finance-news-editorial-layout">
-            {activeNews ? (
-              <article id="finance-news-lead" className="finance-news-lead">
-                <span className="finance-news-kicker">
-                  {t('finance.ui.todayFocus', { source: activeNews.source })}
-                </span>
-                <h3>{activeNews.title}</h3>
-                <p>
-                  {preview?.link === activeNews.link
-                    ? preview.text
-                    : activeNews.summary || t('finance.ui.noSummary')}
-                </p>
-                <div className="finance-news-lead-meta">
-                  <small>{formatPublishedAt(activeNews.publishedAt, i18n.language)}</small>
-                  <a href={activeNews.link} target="_blank" rel="noreferrer">
-                    {t('finance.ui.openOriginal')} ↗
-                  </a>
-                </div>
-              </article>
-            ) : null}
-            <div
-              className="finance-news-compact-list"
-              role="group"
-              aria-label={t('finance.ui.newsListAria')}
-            >
-              {/*
+          {brief && (
+            <section className="market-brief" role="status">
+              <strong>
+                <Sparkles size={16} aria-hidden="true" />
+                {t('finance.ui.brief')}
+              </strong>
+              <p>{brief}</p>
+            </section>
+          )}
+          {news.length > 0 && (
+            <div className="finance-news-editorial-layout">
+              {activeNews ? (
+                <article id="finance-news-lead" className="finance-news-lead">
+                  <span className="finance-news-kicker">
+                    {t('finance.ui.todayFocus', { source: activeNews.source })}
+                  </span>
+                  <h3>{activeNews.title}</h3>
+                  <p>
+                    {preview?.link === activeNews.link
+                      ? preview.text
+                      : activeNews.summary || t('finance.ui.noSummary')}
+                  </p>
+                  <div className="finance-news-lead-meta">
+                    <small>{formatPublishedAt(activeNews.publishedAt, i18n.language)}</small>
+                    <a href={activeNews.link} target="_blank" rel="noreferrer">
+                      {t('finance.ui.openOriginal')} ↗
+                    </a>
+                  </div>
+                </article>
+              ) : null}
+              <div
+                className="finance-news-compact-list"
+                role="group"
+                aria-label={t('finance.ui.newsListAria')}
+              >
+                {/*
                 标题在窄栏里会单行省略(实测 1440px 下省 14px,390px 下省到 622px)。
                 title 挂在**整行按钮**上而不是里面那个 strong 上:悬停任意位置都能看到全标题,
                 命中区域与可点区域一致。
               */}
-              {news.map((item, index) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`finance-news-compact-item ${activeNews?.id === item.id ? 'is-active' : ''}`}
-                  aria-pressed={activeNews?.id === item.id}
-                  aria-controls="finance-news-lead"
-                  title={item.title}
-                  onClick={() => setActiveNewsId(item.id)}
-                >
-                  <span className="finance-news-index">{String(index + 1).padStart(2, '0')}</span>
-                  <span className="finance-news-item-copy">
-                    <strong>{item.title}</strong>
-                    <small>
-                      {item.source} · {formatPublishedAt(item.publishedAt, i18n.language)}
-                    </small>
-                  </span>
-                </button>
-              ))}
+                {news.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`finance-news-compact-item ${activeNews?.id === item.id ? 'is-active' : ''}`}
+                    aria-pressed={activeNews?.id === item.id}
+                    aria-controls="finance-news-lead"
+                    title={item.title}
+                    onClick={() => setActiveNewsId(item.id)}
+                  >
+                    <span className="finance-news-index">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="finance-news-item-copy">
+                      <strong>{item.title}</strong>
+                      <small>
+                        {item.source} · {formatPublishedAt(item.publishedAt, i18n.language)}
+                      </small>
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </section>
     </div>
   );
