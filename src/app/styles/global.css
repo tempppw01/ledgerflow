@@ -24242,3 +24242,14 @@ select.debt-form-input {
     justify-self: start;
   }
 }
+
+/* HIG: 移动端最小字号 11pt。还款徽标/子标签、浮动标签与资讯时间在窄屏从 10px 抬到 11px。 */
+@media (max-width: 640px) {
+  .repayment-ring-sub,
+  .repayment-timeline-action-group small,
+  .repayment-debt-due-badge,
+  .finance-input-floating-label,
+  .finance-news-lead-meta small {
+    font-size: 11px;
+  }
+}

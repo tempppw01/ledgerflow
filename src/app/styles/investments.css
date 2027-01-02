@@ -9198,7 +9198,7 @@
   .investments-ai-inline-btn {
     min-height: 28px;
     padding-inline: 8px;
-    font-size: 10px;
+    font-size: 11px;
   }
 }
 
@@ -9236,4 +9236,15 @@
 
 .investments-global-quote-extended .is-down {
   color: var(--color-down, #1a7f37);
+}
+
+/* HIG: 移动端最小字号 11pt。全球行情卡、全球市场时钟与折叠时间轴的 10px 辅助文字在窄屏抬高。 */
+@media (max-width: 640px) {
+  .investments-global-quote-name span,
+  .investments-global-quote-card > span,
+  .investments-global-quote-card > .investments-global-quote-time,
+  .investments-global-clock-eyebrow,
+  .investments-global-timeline-summary > strong {
+    font-size: 11px;
+  }
 }
