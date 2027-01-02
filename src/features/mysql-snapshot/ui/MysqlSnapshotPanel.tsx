@@ -183,6 +183,7 @@ export function MysqlSnapshotPanel({
             type="button"
             className="database-technical-options-toggle"
             aria-expanded={technicalOptionsOpen}
+            aria-controls={technicalOptionsOpen ? 'mysql-snapshot-technical-options' : undefined}
             onClick={() => setTechnicalOptionsOpen((current) => !current)}
           >
             {technicalOptionsOpen
@@ -190,7 +191,11 @@ export function MysqlSnapshotPanel({
               : tf('dataBackup.snapshot.advanced', '技术设置')}
           </button>
           {technicalOptionsOpen ? (
-            <div className="field" style={{ marginBottom: 0 }}>
+            <div
+              id="mysql-snapshot-technical-options"
+              className="field"
+              style={{ marginBottom: 0 }}
+            >
               <label>{tf('dataBackup.snapshot.token', '服务访问令牌')}</label>
               <PasswordInput
                 value={apiToken}
