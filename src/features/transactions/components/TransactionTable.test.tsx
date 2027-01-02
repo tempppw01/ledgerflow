@@ -541,6 +541,57 @@ describe('TransactionTable', () => {
     expect(screen.getByRole('button', { name: '末页' })).toBeInTheDocument();
     expect(screen.getByText(/汇总（当前页 2 条）/)).toBeInTheDocument();
     expect(screen.getByText(/金额合计 ¥250.00/)).toBeInTheDocument();
+    const paginationStatus = document.querySelector(
+      '.transaction-pagination-status'
+    ) as HTMLElement;
+    expect(paginationStatus).toHaveAttribute('role', 'status');
+    expect(paginationStatus).toHaveAttribute('aria-live', 'polite');
+    expect(paginationStatus).toHaveTextContent('当前 2 条 / 全部 2 条 · 第 2 / 3 页');
+  });
+
+  it('翻页进入加载态时分页状态区保持挂载并更新播报', () => {
+    const tableProps = {
+      ...baseProps,
+      rows: [
+        {
+          item: {
+            id: 'tx-pager-status',
+            date: '2026-03-10',
+            type: 'income' as const,
+            categoryId: 'cat-1',
+            accountId: 'acc-1',
+            amount: 200,
+            note: '工资',
+            tags: []
+          },
+          categoryName: '收入',
+          accountName: '银行卡'
+        }
+      ],
+      total: 18,
+      filteredTotal: 18,
+      page: 1,
+      pages: 3,
+      pageSize: 8,
+      pageSizeOptions: [8, 20],
+      loading: false,
+      hasFilters: false,
+      selectedIds: [],
+      bulkSelectionEnabled: false,
+      canSelectAllOnPage: false,
+      allPageSelected: false,
+      sortKey: 'date' as const,
+      sortDirection: 'desc' as const
+    };
+    const { rerender } = render(<TransactionTable {...tableProps} />);
+    const status = document.querySelector('.transaction-pagination-status') as HTMLElement;
+
+    expect(status).toHaveTextContent('当前 18 条 / 全部 18 条 · 第 1 / 3 页');
+
+    rerender(<TransactionTable {...tableProps} page={2} loading />);
+
+    expect(document.querySelector('.transaction-pagination-status')).toBe(status);
+    expect(status).toHaveTextContent('当前 18 条 / 全部 18 条 · 第 2 / 3 页');
   });
 
   it('隐私模式下应隐藏金额与商家订单号', () => {

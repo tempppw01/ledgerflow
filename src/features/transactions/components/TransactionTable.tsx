@@ -644,6 +644,19 @@ export function TransactionTable({
 
   return (
     <section className="panel transaction-ledger-surface">
+      {/*
+       * 分页变化会先进入骨架屏加载态,把状态区放在加载分支之外才能保证节点不被重建;
+       * 否则新插入的 live region 不会可靠播报翻页后的汇总与页码。
+       */}
+      <span className="transaction-pagination-status" role="status" aria-live="polite">
+        {tf('transactions.table.pager.summary', '当前 {filtered} 条 / 全部 {total} 条')
+          .replace('{filtered}', String(filteredTotal))
+          .replace('{total}', String(total))}
+        {' · '}
+        {tf('transactions.table.pager.indicator', '第 {page} / {pages} 页')
+          .replace('{page}', String(page))
+          .replace('{pages}', String(pages))}
+      </span>
       {loading ? (
         <TableSkeleton rows={6} columns={8} />
       ) : errorMessage ? (
