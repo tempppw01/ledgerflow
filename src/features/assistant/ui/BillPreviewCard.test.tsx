@@ -245,7 +245,16 @@ describe('BillPreviewCard', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+    const editButton = screen.getByRole('button', { name: '编辑' });
+    expect(editButton).toHaveAttribute('aria-expanded', 'false');
+    expect(editButton).not.toHaveAttribute('aria-controls');
+    expect(document.getElementById('bill-preview-edit-draft-invalid-currency')).toBeNull();
+    fireEvent.click(editButton);
+    expect(editButton).toHaveAttribute('aria-expanded', 'true');
+    expect(editButton).toHaveAttribute('aria-controls', 'bill-preview-edit-draft-invalid-currency');
+    expect(document.getElementById('bill-preview-edit-draft-invalid-currency')).toHaveClass(
+      'chat-bill-edit-grid'
+    );
     const currencySelect = screen.getByRole('combobox', { name: '币种' });
 
     expect(currencySelect).toHaveValue('US');

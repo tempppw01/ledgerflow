@@ -8,8 +8,10 @@ import type { DraftBillEntry } from '../workbench/workbenchTypes';
  * 保存成功后预览卡会整体收起,卡上的「加入订阅管理」按钮也随之消失 ——
  * 这是最后一次能提醒用户「这几笔像是订阅」的时机,所以文案要说清动作。
  */
-const SUBSCRIPTION_REMINDER_FALLBACK = '有 {count} 笔像是订阅：保存后这张卡片会收起，要加入订阅管理请先点上面的「加入订阅管理」。';
-const SUBSCRIPTION_REMINDER_FALLBACK_ONE = '有 1 笔像是订阅：保存后这张卡片会收起，要加入订阅管理请先点上面的「加入订阅管理」。';
+const SUBSCRIPTION_REMINDER_FALLBACK =
+  '有 {count} 笔像是订阅：保存后这张卡片会收起，要加入订阅管理请先点上面的「加入订阅管理」。';
+const SUBSCRIPTION_REMINDER_FALLBACK_ONE =
+  '有 1 笔像是订阅：保存后这张卡片会收起，要加入订阅管理请先点上面的「加入订阅管理」。';
 import type { Account } from '../../../entities/account/types';
 import {
   isSupportedLedgerCurrency,
@@ -74,7 +76,10 @@ function issueText(entry: DraftBillEntry, tf: TfFallback): string {
   return entry.issues
     .map((item) =>
       item.needsReview
-        ? tf('billPreview.issue.needsReview', '需人工确认：{message}').replace('{message}', item.message)
+        ? tf('billPreview.issue.needsReview', '需人工确认：{message}').replace(
+            '{message}',
+            item.message
+          )
         : item.message
     )
     .join('；');
@@ -170,10 +175,15 @@ export function BillPreviewCard({
     <section className="chat-bill-preview" aria-label={tf('billPreview.cardAria', '账单确认')}>
       <header className="chat-bill-preview-header">
         <div>
-          <span className="chat-bill-preview-kicker">{tf('billPreview.kicker', '账单已整理好')}</span>
+          <span className="chat-bill-preview-kicker">
+            {tf('billPreview.kicker', '账单已整理好')}
+          </span>
           <h3>
-          {tf('billPreview.pendingCount', '{count} 笔待确认').replace('{count}', String(entries.length))}
-        </h3>
+            {tf('billPreview.pendingCount', '{count} 笔待确认').replace(
+              '{count}',
+              String(entries.length)
+            )}
+          </h3>
         </div>
         <button type="button" className="chat-bill-check-duplicates" onClick={onCheckDuplicates}>
           {tf('billPreview.checkDuplicates', '检查重复')}
@@ -182,7 +192,10 @@ export function BillPreviewCard({
 
       {duplicateCount > 0 ? (
         <p className="chat-dup-alert" role="status">
-          {tf('billPreview.duplicateWarning', '有 {count} 笔可能已记过，保存前建议核对一下。').replace('{count}', String(duplicateCount))}
+          {tf(
+            'billPreview.duplicateWarning',
+            '有 {count} 笔可能已记过，保存前建议核对一下。'
+          ).replace('{count}', String(duplicateCount))}
         </p>
       ) : (
         <p className="chat-dup-alert subtle" role="status">
@@ -220,25 +233,41 @@ export function BillPreviewCard({
                   type="checkbox"
                   checked={item.selected}
                   onChange={(event) => onUpdateEntry?.(item.id, { selected: event.target.checked })}
-                  aria-label={tf('billPreview.rowCheckboxAria', '勾选第 {index} 笔账单').replace('{index}', String(index + 1))}
+                  aria-label={tf('billPreview.rowCheckboxAria', '勾选第 {index} 笔账单').replace(
+                    '{index}',
+                    String(index + 1)
+                  )}
                 />
               </label>
 
               <div className="chat-bill-row-copy">
-                <strong>{item.note?.trim() || item.category || tf('billPreview.emptyNote', '未填写备注')}</strong>
+                <strong>
+                  {item.note?.trim() || item.category || tf('billPreview.emptyNote', '未填写备注')}
+                </strong>
                 <small>
                   {resolveTransactionLocalDay(item.date)} <span aria-hidden="true">·</span>{' '}
                   {getTypeLabel(item.type, tf)}
-                  <span aria-hidden="true">·</span> {item.category || tf('billPreview.uncategorized', '未分类')}
-                  <span aria-hidden="true">·</span> {accountLabel.label || tf('billPreview.noAccount', '未指定账户')}
-                  {accountLabel.label && accountLabel.inferred ? tf('billPreview.autoMatched', '(自动匹配)') : ''}
+                  <span aria-hidden="true">·</span>{' '}
+                  {item.category || tf('billPreview.uncategorized', '未分类')}
+                  <span aria-hidden="true">·</span>{' '}
+                  {accountLabel.label || tf('billPreview.noAccount', '未指定账户')}
+                  {accountLabel.label && accountLabel.inferred
+                    ? tf('billPreview.autoMatched', '(自动匹配)')
+                    : ''}
                 </small>
                 {item.originalAmountText || item.subscriptionSuggestion ? (
                   <div className="chat-bill-row-extra">
                     {item.originalAmountText ? (
-                      <span>{tf('billPreview.originalAmount', '原始金额：{value}').replace('{value}', item.originalAmountText)}</span>
+                      <span>
+                        {tf('billPreview.originalAmount', '原始金额：{value}').replace(
+                          '{value}',
+                          item.originalAmountText
+                        )}
+                      </span>
                     ) : null}
-                    {item.subscriptionSuggestion ? <span>{tf('billPreview.subscriptionHint', '可加入订阅管理')}</span> : null}
+                    {item.subscriptionSuggestion ? (
+                      <span>{tf('billPreview.subscriptionHint', '可加入订阅管理')}</span>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -257,9 +286,15 @@ export function BillPreviewCard({
                       : tf('billPreview.originalCurrencyAmount', '原币金额')}
                   </small>
                 ) : null}
-                {item.duplicateTxId ? <span className="chat-dup-badge">{tf('billPreview.duplicateBadge', '可能重复')}</span> : null}
+                {item.duplicateTxId ? (
+                  <span className="chat-dup-badge">
+                    {tf('billPreview.duplicateBadge', '可能重复')}
+                  </span>
+                ) : null}
                 {item.duplicateReason === 'batch' ? (
-                  <span className="chat-dup-badge">{tf('billPreview.duplicateBatchBadge', '同批次重复')}</span>
+                  <span className="chat-dup-badge">
+                    {tf('billPreview.duplicateBatchBadge', '同批次重复')}
+                  </span>
                 ) : null}
                 {onUpdateEntry || onRemoveEntry ? (
                   <div className="chat-bill-row-actions">
@@ -268,8 +303,11 @@ export function BillPreviewCard({
                         type="button"
                         onClick={() => setEditingId(editing ? null : item.id)}
                         aria-expanded={editing}
+                        aria-controls={editing ? `bill-preview-edit-${item.id}` : undefined}
                       >
-                        {editing ? tf('billPreview.collapse', '收起') : tf('billPreview.edit', '编辑')}
+                        {editing
+                          ? tf('billPreview.collapse', '收起')
+                          : tf('billPreview.edit', '编辑')}
                       </button>
                     ) : null}
                     {onRemoveEntry ? (
@@ -283,14 +321,23 @@ export function BillPreviewCard({
 
               {item.issues.length > 0 || showCurrencyConfirmation ? (
                 <div className="chat-bill-issue">
-                  <span>{item.issues.length > 0 ? issueText(item, tf) : tf('billPreview.currencyReview', '需人工确认:币种')}</span>
+                  <span>
+                    {item.issues.length > 0
+                      ? issueText(item, tf)
+                      : tf('billPreview.currencyReview', '需人工确认:币种')}
+                  </span>
                   {showCurrencyConfirmation && foreignCurrency && onUpdateEntry ? (
                     <div
                       className="chat-bill-currency-convert"
                       role="group"
-                      aria-label={tf('billPreview.convertAria', '{currency} 折算为人民币').replace('{currency}', normalizedCurrency)}
+                      aria-label={tf('billPreview.convertAria', '{currency} 折算为人民币').replace(
+                        '{currency}',
+                        normalizedCurrency
+                      )}
                     >
-                      <label htmlFor={`conversion-${item.id}`}>{tf('billPreview.cnyAmountLabel', '人民币入账金额')}</label>
+                      <label htmlFor={`conversion-${item.id}`}>
+                        {tf('billPreview.cnyAmountLabel', '人民币入账金额')}
+                      </label>
                       <input
                         id={`conversion-${item.id}`}
                         type="number"
@@ -334,7 +381,7 @@ export function BillPreviewCard({
               ) : null}
 
               {editing ? (
-                <div className="chat-bill-edit-grid">
+                <div id={`bill-preview-edit-${item.id}`} className="chat-bill-edit-grid">
                   <label>
                     {tf('billPreview.field.type', '类型')}
                     <select
