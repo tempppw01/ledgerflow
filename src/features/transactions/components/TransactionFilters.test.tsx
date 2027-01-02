@@ -221,8 +221,19 @@ describe('TransactionFilters', () => {
   it('从工具栏打开导入中心入口', () => {
     const onOpenImportCenter = vi.fn();
     renderFilters({ onOpenImportCenter });
-    fireEvent.click(screen.getByRole('button', { name: '导入账单' }));
+    const importButton = screen.getByRole('button', { name: '导入账单' });
+    expect(importButton).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(importButton).not.toHaveAttribute('aria-controls');
+    fireEvent.click(importButton);
     expect(onOpenImportCenter).toHaveBeenCalledTimes(1);
+  });
+
+  it('导入中心对话框打开时工具栏入口关联对话框 id', () => {
+    renderFilters({ importCenterOpen: true });
+
+    const importButton = screen.getByRole('button', { name: '导入账单' });
+    expect(importButton).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(importButton).toHaveAttribute('aria-controls', 'bill-import-center-dialog');
   });
 
   it('点击完成后关闭高级筛选对话框', () => {

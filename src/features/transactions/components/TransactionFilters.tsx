@@ -40,6 +40,8 @@ interface TransactionFiltersProps {
   onDateToChange: (value: string) => void;
   onClear: () => void;
   onOpenImportCenter: () => void;
+  /** 账单导入中心对话框是否正由本页打开 —— 用于把导入入口关联到对话框 id。 */
+  importCenterOpen?: boolean;
   columnOptions: Array<{ key: TransactionColumnKey; label: string }>;
   /** 当前真实列序 —— 列序原来只能拖表头,WCAG 2.5.7 要求有非拖拽入口。 */
   columnOrder: TransactionColumnKey[];
@@ -73,6 +75,7 @@ export function TransactionFilters({
   onDateToChange,
   onClear,
   onOpenImportCenter,
+  importCenterOpen = false,
   columnOptions,
   columnOrder,
   visibleColumns,
@@ -459,6 +462,8 @@ export function TransactionFilters({
           type="button"
           className="transaction-filter-trigger transaction-filter-import-trigger"
           onClick={onOpenImportCenter}
+          aria-haspopup="dialog"
+          aria-controls={importCenterOpen ? 'bill-import-center-dialog' : undefined}
           aria-label={tf('transactions.importCenter.open', '导入账单')}
           title={tf('transactions.importCenter.open', '导入账单')}
         >

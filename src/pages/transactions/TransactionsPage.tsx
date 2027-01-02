@@ -3274,6 +3274,7 @@ export function TransactionsPage() {
           onDateToChange={setDateTo}
           onClear={clearAllFilters}
           onOpenImportCenter={() => openImportCenter()}
+          importCenterOpen={importCenterOpen}
           columnOptions={columnOptions}
           columnOrder={columnOrder}
           visibleColumns={visibleColumns}
@@ -3494,7 +3495,12 @@ export function TransactionsPage() {
                       <Plus size={15} aria-hidden="true" />
                       {t('transactions.ui.addTransaction')}
                     </button>
-                    <button type="button" onClick={() => openImportCenter()}>
+                    <button
+                      type="button"
+                      onClick={() => openImportCenter()}
+                      aria-haspopup="dialog"
+                      aria-controls={importCenterOpen ? 'bill-import-center-dialog' : undefined}
+                    >
                       <FileUp size={15} aria-hidden="true" />
                       {t('transactions.ui.importBill')}
                     </button>

@@ -85,6 +85,7 @@ export function BillImportCenterDialog({
     <div className="bill-import-dialog-backdrop" onClick={onClose}>
       <div
         ref={dialogRef}
+        id="bill-import-center-dialog"
         className="bill-import-dialog"
         role="dialog"
         aria-modal="true"
